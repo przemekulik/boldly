@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+// Catalog: what Boldly sells. Terms follow docs/glossary.md.
+package boldly.catalog.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Read-only access to voyages and the starships and destinations they involve.
+service CatalogService {
+  // Lists voyages, soonest departure first.
+  rpc ListVoyages(ListVoyagesRequest) returns (ListVoyagesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Returns one voyage by ID. Fails with NOT_FOUND if it doesn't exist.
+  rpc GetVoyage(GetVoyageRequest) returns (GetVoyageResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ListVoyagesRequest {
+  // Max voyages to return. 0 means the server default.
+  int32 page_size = 1;
+  // Token from a previous response's next_page_token. Empty for the first page.
+  string page_token = 2;
+}
+
+message ListVoyagesResponse {
+  repeated Voyage voyages = 1;
+  // Pass as page_token to get the next page. Empty when there are no more pages.
+  string next_page_token = 2;
+}
+
+message GetVoyageRequest {
+  string id = 1;
+}
+
+message GetVoyageResponse {
+  Voyage voyage = 1;
+}
+
+// One scheduled departure of a starship. The thing a guest books.
+message Voyage {
+  string id = 1;
+  // Marketing name, e.g. "Nebula Rim Expedition".
+  string name = 2;
+  Starship starship = 3;
+  google.protobuf.Timestamp departs_at = 4;
+  google.protobuf.Timestamp returns_at = 5;
+  VoyageStatus status = 6;
+  // Port calls in visiting order.
+  repeated PortCall itinerary = 7;
+}
+
+enum VoyageStatus {
+  VOYAGE_STATUS_UNSPECIFIED = 0;
+  VOYAGE_STATUS_SCHEDULED = 1;
+  VOYAGE_STATUS_DELAYED = 2;
+  VOYAGE_STATUS_CANCELLED = 3;
+  VOYAGE_STATUS_COMPLETED = 4;
+}
+
+// A vessel that carries guests.
+message Starship {
+  string id = 1;
+  string name = 2;
+  // Registry code, e.g. "BSV-1701".
+  string registry = 3;
+}
+
+// One stop of a voyage at a destination.
+message PortCall {
+  Destination destination = 1;
+  google.protobuf.Timestamp arrives_at = 2;
+  google.protobuf.Timestamp departs_at = 3;
+}
+
+// A place a starship can stop.
+message Destination {
+  string id = 1;
+  string name = 2;
+  DestinationKind kind = 3;
+}
+
+enum DestinationKind {
+  DESTINATION_KIND_UNSPECIFIED = 0;
+  DESTINATION_KIND_PLANET = 1;
+  DESTINATION_KIND_MOON = 2;
+  DESTINATION_KIND_STATION = 3;
+}

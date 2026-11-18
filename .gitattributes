@@ -1,0 +1,2 @@
+# Collapse generated code in GitHub diffs
+gen/** linguist-generated=true

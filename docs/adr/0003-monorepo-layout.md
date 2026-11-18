@@ -13,6 +13,7 @@ Top-level layout:
 
 ```
 proto/              protobuf contract (Buf), engine <-> adapters
+gen/go/             Go code generated from proto/ (committed; see ADR 0005)
 engine/             Go: domain modules (catalog, inventory, booking, customer, pricing, partners, operations)
 adapters/<style>/   one folder per API style: rest, graphql, mcp, realtime, events
 ui/<app>/           React SPAs: web, ops

@@ -1,4 +1,6 @@
 [tools]
 buf = "1.75.0"
 go = "1.27.4"
+"go:connectrpc.com/connect/cmd/protoc-gen-connect-go" = "1.21.1"
+"go:google.golang.org/protobuf/cmd/protoc-gen-go" = "1.36.12"
 task = "3.54.0"

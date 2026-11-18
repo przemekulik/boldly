@@ -1,0 +1,16 @@
+version: v2
+# Managed mode sets go_package for us, so .proto files stay language-neutral.
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: github.com/przemekulik/boldly/gen/go
+# Plugin versions are pinned in mise.toml; keep them in step with go.mod.
+plugins:
+  - local: protoc-gen-go
+    out: gen/go
+    opt: paths=source_relative
+  - local: protoc-gen-connect-go
+    out: gen/go
+    opt: paths=source_relative
+clean: true
