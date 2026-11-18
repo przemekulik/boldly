@@ -1,0 +1,38 @@
+# Secrets and local config (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+kubeconfig*
+mise.local.toml
+.claude/settings.local.json
+
+# Build output
+bin/
+dist/
+build/
+coverage/
+*.out
+*.test
+
+# Go
+go.work.sum
+
+# Node / TypeScript
+node_modules/
+*.tsbuildinfo
+.vite/
+
+# Rust
+target/
+
+# Tooling caches
+.task/
+
+# Editors and OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+*.swp
