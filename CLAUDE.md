@@ -29,3 +29,7 @@ Full plan and roadmap: [docs/PLAN.md](docs/PLAN.md). Decisions and their reasons
 
 ## Working agreement
 - Each significant decision gets an ADR in `docs/adr/NNNN-title.md` with Context / Decision / Consequences.
+
+## Conventions
+- File names (ADR 0004): tool/language convention first (`Taskfile.yaml`, Go/Rust `snake_case`, TS `kebab-case`), otherwise lowercase `kebab-case`. YAML is always `.yaml`.
+- Domain terms come from [docs/glossary.md](docs/glossary.md). Use them unchanged in code, APIs and UI.
