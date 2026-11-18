@@ -36,3 +36,6 @@ target/
 !.vscode/extensions.json
 .DS_Store
 *.swp
+
+# Personal Claude Code instructions for this repo
+CLAUDE.local.md
