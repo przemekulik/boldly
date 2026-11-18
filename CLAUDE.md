@@ -1,0 +1,31 @@
+# Boldly
+
+A demo platform for API-management and AI-gateway "before/after" demos. It is vendor-neutral. The fictional company, Boldly, runs expedition cruises to the frontier of space. Boldly is the successor to the archived nodetours project.
+
+Full plan and roadmap: [docs/PLAN.md](docs/PLAN.md). Decisions and their reasons: [docs/adr/](docs/adr/).
+
+## Key decisions (details in ADR 0001)
+- A Go **engine** owns PostgreSQL and all business logic. It exposes a protobuf/Connect contract.
+- Each public API style is a thin, stateless **adapter** with its own image. Adapters can be turned on/off and scaled independently:
+  - REST (Go, OpenAPI-first)
+  - GraphQL (Rust)
+  - MCP (TypeScript)
+  - realtime WS/SSE (Go)
+  - events (Go, Watermill + CloudEvents/AsyncAPI)
+- UIs are React + Vite SPAs (TanStack, shadcn/ui) served as static files. They are API consumers like any other: `web` (public) and `ops` (back-office).
+- Keycloak is the IdP. Adapters use `AUTH_MODE=app|gateway|off`.
+- Observability: OpenTelemetry sent to Grafana LGTM, with dashboards as code.
+- Delivery:
+  - monorepo
+  - GitHub Actions → GHCR, with cosign, SBOM and Trivy
+  - Argo CD on kind with Kustomize
+  - docker compose profiles as the fallback
+- Demos must be **resettable**: deterministic seeds with dates relative to today, plus `task demo:reset`.
+- Keep early phases simple. East-west security (netpol, mesh) waits until phase 12.
+
+## Story rules
+- An original universe that is unmistakably Star Trek-inspired, but uses **no** Star Trek names, ships, species, logos or quotes. This applies in both public and private demos.
+- Shore excursions are called "treks", as a common noun. Never pair "trek" with Star/Space.
+
+## Working agreement
+- Each significant decision gets an ADR in `docs/adr/NNNN-title.md` with Context / Decision / Consequences.
