@@ -87,14 +87,14 @@ NodeTours (archived) is a ~1.3k-line Express app: cruises/rooms/customers/bookin
 ### Story & name
 Build an original universe that is unmistakably Star Trek-flavoured. A "™ Paramount" note doesn't grant a licence, and gateway demos are commercial use, so actual Star Trek names, ships, species and logos are out.
 - **Allowed:** generic sci-fi tropes nobody owns (starships, FTL, stations, alien species, first-contact sites, nebula tours) plus homage that nerds will catch:
-  - a registry-number style for ships (but not `NCC-`)
+  - a registry-number style for starships (`BSV-1701`, never `NCC-`)
   - punny seed data
   - error messages like "hailing frequencies closed" for 503s
   - itinerary jokes
 - **Decision: play it safe.** Original names only, in public and private demos. The homage has to be obvious enough that nerds instantly recognise the inspiration, without using any name, logo or quote. There is no Star Trek seed pack.
 
 The domain:
-- **Voyages** on **ships** with cabin classes and deck capacity.
+- **Voyages** on **starships** with cabin classes and capacity per class. Canonical terms live in [glossary.md](glossary.md).
 - **Itineraries** of port calls at planets and stations.
 - **Shore excursions** as bookable add-ons with their own capacity.
 - **Dynamic pricing** and multi-currency (credits ↔ EUR/USD).
@@ -106,7 +106,7 @@ The domain:
 - **Disruption events** ("ion storm delays voyage") that drive the event and realtime demos.
 
 All four consumer types are in scope, phased in below.
-**Name: Boldly** ("Boldly — expeditions to the frontier"). Repo `boldly`, modules `boldly-engine`, `boldly-rest`, `boldly-graphql`, `boldly-mcp`, … Shore excursions are called **treks** in the product (e.g. "Nebula Rim Trek"), which is a common word used as a noun, never paired with Star/Space. Before going public, run a quick trademark search for "Boldly" in software/travel classes during phase 0.
+**Name: Boldly** ("Boldly — expeditions to the frontier"). Repo `boldly`, modules `boldly-engine`, `boldly-rest`, `boldly-graphql`, `boldly-mcp`, … Shore excursions are called **treks** in the product (e.g. "Nebula Rim Trek"), which is a common word used as a noun, never paired with Star/Space. Trademark check: see [ADR 0002](adr/0002-name-boldly.md).
 
 ---
 

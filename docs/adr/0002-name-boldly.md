@@ -14,7 +14,7 @@ A quick trademark search (US aggregators, not a lawyer's clearance) on 2026-11-1
 ## Decision
 - Use **Boldly** as the fictional company name in demos and the repo.
 - Never use "boldly go" (or "go boldly") as a tagline: it's both the Star Trek quote and a registered software mark.
-- Tagline stays "Boldly: expeditions to the frontier".
+- Tagline stays "Boldly — expeditions to the frontier".
 
 ## Consequences
 - Low risk: a fictional company in demos, not a product sold under that name.

@@ -11,7 +11,7 @@ A context owns its terms; other contexts refer to them by ID only.
 |---|---|---|
 | **Starship** | A vessel that carries guests. Has a name and a registry code (e.g. `BSV-1701`). In code: `starship`. | — |
 | **Cabin class** | A category of quarters on a starship (Berth, Stateroom, Flag Suite), with a guest capacity per cabin and a cabin count. | Individual cabins: we don't model cabin numbers. |
-| **Destination** | A place a ship can stop: a planet, moon or station. Has environment facts (gravity, atmosphere). | Port call |
+| **Destination** | A place a starship can stop: a planet, moon or station. Has environment facts (gravity, atmosphere). | Port call |
 | **Voyage** | One scheduled departure of a starship: dates, itinerary, status. The thing a guest books. | Itinerary (the route) |
 | **Itinerary** | The ordered list of port calls of a voyage. | — |
 | **Port call** | One stop of a voyage at a destination, with arrival and departure times. | Destination (the place) |
