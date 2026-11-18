@@ -7,6 +7,16 @@ tasks:
       - task --list
     silent: true
 
+  up:
+    desc: Start the local stack (docker compose)
+    cmds:
+      - docker compose -f deploy/compose/compose.yaml up -d --wait
+
+  down:
+    desc: Stop the local stack and delete its data
+    cmds:
+      - docker compose -f deploy/compose/compose.yaml down -v
+
   gen:
     desc: Lint proto/ and regenerate code into gen/
     cmds:
