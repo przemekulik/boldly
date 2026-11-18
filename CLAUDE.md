@@ -33,3 +33,4 @@ Full plan and roadmap: [docs/PLAN.md](docs/PLAN.md). Decisions and their reasons
 ## Conventions
 - File names (ADR 0004): tool/language convention first (`Taskfile.yaml`, Go/Rust `snake_case`, TS `kebab-case`), otherwise lowercase `kebab-case`. YAML is always `.yaml`.
 - Domain terms come from [docs/glossary.md](docs/glossary.md). Use them unchanged in code, APIs and UI.
+- Commits follow Conventional Commits: `type(scope): description`. Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`. Scope is the area (`proto`, `deploy`, `engine`, `rest`, …).
