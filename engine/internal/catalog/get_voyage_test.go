@@ -1,0 +1,108 @@
+// Integration tests for GetVoyage, against a test database.
+
+package catalog
+
+import (
+	"context"
+	"testing"
+
+	"connectrpc.com/connect"
+	"github.com/google/go-cmp/cmp"
+	"google.golang.org/protobuf/testing/protocmp"
+
+	"github.com/przemekulik/boldly/engine/internal/testdb"
+	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
+)
+
+func TestGetVoyage(t *testing.T) {
+	svc, _ := newService(t, testdb.Seeded)
+
+	// The whole expected message for the seed's delayed voyage, built from the seed's values.
+	departs, departsGSD := ts(day(45, "09:00"))
+	returns, returnsGSD := ts(day(50, "18:00"))
+	arr1, arr1GSD := ts(day(46, "08:00"))
+	dep1, dep1GSD := ts(day(46, "18:00"))
+	arr2, arr2GSD := ts(day(48, "08:00"))
+	dep2, dep2GSD := ts(day(48, "20:00"))
+	seravi := &catalogv1.Voyage{
+		Id:   "00000003-0000-7000-8000-000000000004",
+		Name: "Seravi Moonrise Pilgrimage",
+		Starship: &catalogv1.Starship{
+			Id: "00000001-0000-7000-8000-000000000003", Name: "Intrepid", Registry: "BSV-7465",
+		},
+		DepartsAt: departs, DepartsAtGsd: departsGSD,
+		ReturnsAt: returns, ReturnsAtGsd: returnsGSD,
+		Status: catalogv1.VoyageStatus_VOYAGE_STATUS_DELAYED,
+		Itinerary: []*catalogv1.PortCall{
+			{
+				Destination: &catalogv1.Destination{
+					Id: "00000002-0000-7000-8000-000000000003", Name: "Antares IV", Kind: catalogv1.DestinationKind_DESTINATION_KIND_PLANET,
+				},
+				ArrivesAt: arr1, ArrivesAtGsd: arr1GSD, DepartsAt: dep1, DepartsAtGsd: dep1GSD,
+			},
+			{
+				Destination: &catalogv1.Destination{
+					Id: "00000002-0000-7000-8000-000000000004", Name: "Ishara", Kind: catalogv1.DestinationKind_DESTINATION_KIND_MOON,
+				},
+				ArrivesAt: arr2, ArrivesAtGsd: arr2GSD, DepartsAt: dep2, DepartsAtGsd: dep2GSD,
+			},
+		},
+	}
+
+	tests := []struct {
+		name     string
+		id       string
+		want     *catalogv1.Voyage // checked when wantCode is 0
+		wantCode connect.Code      // 0 means success
+	}{
+		{name: "existing voyage is returned in full", id: seravi.GetId(), want: seravi},
+		{name: "unknown id gives not_found", id: "00000003-0000-7000-8000-000000000099", wantCode: connect.CodeNotFound},
+		{name: "malformed id gives invalid_argument", id: "abc", wantCode: connect.CodeInvalidArgument},
+		{name: "empty id gives invalid_argument", id: "", wantCode: connect.CodeInvalidArgument},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res, err := svc.GetVoyage(context.Background(), connect.NewRequest(&catalogv1.GetVoyageRequest{Id: tt.id}))
+			if tt.wantCode != 0 {
+				if connect.CodeOf(err) != tt.wantCode {
+					t.Fatalf("got error %v, want code %v", err, tt.wantCode)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			// protocmp.Transform teaches cmp how to compare protobuf messages.
+			if diff := cmp.Diff(tt.want, res.Msg.GetVoyage(), protocmp.Transform()); diff != "" {
+				t.Errorf("voyage (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// Edge cases the seed doesn't cover.
+
+func TestVoyageWithoutPortCalls(t *testing.T) {
+	svc, pool := newService(t, testdb.Empty)
+	ctx := context.Background()
+	_, err := pool.Exec(ctx, `
+		INSERT INTO starship (id, name, registry) VALUES ('00000001-0000-7000-8000-0000000000aa', 'Test Ship', 'BSV-0001');
+		INSERT INTO voyage (id, name, starship_id, departs_at, returns_at)
+		VALUES ('00000003-0000-7000-8000-0000000000aa', 'Nonstop', '00000001-0000-7000-8000-0000000000aa', now(), now() + interval '1 day');`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := svc.GetVoyage(ctx, connect.NewRequest(&catalogv1.GetVoyageRequest{Id: "00000003-0000-7000-8000-0000000000aa"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := res.Msg.GetVoyage()
+	if len(v.GetItinerary()) != 0 {
+		t.Errorf("got %d port calls, want none", len(v.GetItinerary()))
+	}
+	// Status was left to the column default ('scheduled').
+	if v.GetStatus() != catalogv1.VoyageStatus_VOYAGE_STATUS_SCHEDULED {
+		t.Errorf("status = %v, want SCHEDULED", v.GetStatus())
+	}
+}

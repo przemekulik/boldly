@@ -1,4 +1,5 @@
-// Command engine runs the Boldly engine: all business logic, served over Connect.
+// main and run: starting and stopping the engine.
+
 package main
 
 import (
@@ -14,10 +15,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-
-	"github.com/przemekulik/boldly/engine/internal/catalog"
-	"github.com/przemekulik/boldly/engine/internal/db"
-	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
 )
 
 func main() {
@@ -76,12 +73,4 @@ func run(ctx context.Context) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
-}
-
-// newHandler builds the router: it decides which code answers which address.
-// run uses it for the real server; main_test.go uses it for a test server.
-func newHandler(pool *pgxpool.Pool) http.Handler {
-	mux := http.NewServeMux()
-	mux.Handle(catalogv1connect.NewCatalogServiceHandler(catalog.NewService(db.New(pool))))
-	return mux
 }

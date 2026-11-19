@@ -1,3 +1,5 @@
+// The page token: the bookmark that lets clients fetch the voyage list one page at a time.
+
 package catalog
 
 import (

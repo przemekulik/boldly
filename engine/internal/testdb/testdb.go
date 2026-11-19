@@ -130,6 +130,8 @@ func New(t *testing.T, template string) *pgxpool.Pool {
 	return pool
 }
 
+// --- Helpers ---
+
 func dbURL(name string) string {
 	u, _ := url.Parse(baseURL)
 	u.Path = "/" + name

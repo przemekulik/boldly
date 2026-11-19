@@ -55,8 +55,8 @@ tasks:
     cmds:
       - go test ./...
 
-  test:unit:
-    desc: Run only the fast tests that need no Docker
+  test:quick:
+    desc: Run only the tests that need no Docker (quick feedback while coding)
     cmds:
       - go test -short ./...
 

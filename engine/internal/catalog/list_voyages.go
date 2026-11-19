@@ -1,0 +1,59 @@
+// ListVoyages: the voyage list, one page at a time.
+
+package catalog
+
+import (
+	"context"
+	"errors"
+
+	"connectrpc.com/connect"
+
+	"github.com/przemekulik/boldly/engine/internal/db"
+	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
+)
+
+const (
+	defaultPageSize = 20  // when the client sends page_size 0
+	maxPageSize     = 100 // larger requests are reduced to this
+)
+
+func (s *Service) ListVoyages(
+	ctx context.Context,
+	req *connect.Request[catalogv1.ListVoyagesRequest],
+) (*connect.Response[catalogv1.ListVoyagesResponse], error) {
+	size := req.Msg.GetPageSize()
+	switch {
+	case size < 0:
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("page_size must not be negative"))
+	case size == 0:
+		size = defaultPageSize
+	case size > maxPageSize:
+		size = maxPageSize
+	}
+	after, err := decodePageToken(req.Msg.GetPageToken())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+
+	// Ask for one voyage more than the page holds: if it comes back, there is a next page.
+	rows, err := s.q.ListVoyages(ctx, db.ListVoyagesParams{
+		AfterDepartsAt: after.departsAt,
+		AfterID:        after.id,
+		PageSize:       size + 1,
+	})
+	if err != nil {
+		return nil, internal(err)
+	}
+	nextPageToken := "" // empty = this is the last page
+	if len(rows) > int(size) {
+		rows = rows[:size] // drop the extra voyage; it starts the next page
+		last := rows[len(rows)-1].Voyage
+		nextPageToken = encodePageToken(pagePosition{departsAt: last.DepartsAt, id: last.ID})
+	}
+
+	voyages, err := s.toVoyages(ctx, rows)
+	if err != nil {
+		return nil, internal(err)
+	}
+	return connect.NewResponse(&catalogv1.ListVoyagesResponse{Voyages: voyages, NextPageToken: nextPageToken}), nil
+}

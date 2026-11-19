@@ -1,6 +1,6 @@
-package catalog
+// Unit tests for the page token (page_token.go). No database needed, so they also run in task test:quick.
 
-// Unit tests for the page bookmark: no database needed, so they also run with -short.
+package catalog
 
 import (
 	"encoding/base64"
@@ -30,12 +30,12 @@ func TestDecodePageToken(t *testing.T) {
 		token   string
 		wantErr bool
 	}{
-		{"empty means first page", "", false},
-		{"not base64", "%%%", true},
-		{"no separator", b64("2030-01-04T09:00:00Z"), true},
-		{"bad time", b64("yesterday|00000003-0000-7000-8000-000000000001"), true},
-		{"bad id", b64("2030-01-04T09:00:00Z|abc"), true},
-		{"valid", b64("2030-01-04T09:00:00Z|00000003-0000-7000-8000-000000000001"), false},
+		{"empty token gives the first page", "", false},
+		{"not base64 is rejected", "%%%", true},
+		{"no separator is rejected", b64("2030-01-04T09:00:00Z"), true},
+		{"bad time is rejected", b64("yesterday|00000003-0000-7000-8000-000000000001"), true},
+		{"bad id is rejected", b64("2030-01-04T09:00:00Z|abc"), true},
+		{"valid token is accepted", b64("2030-01-04T09:00:00Z|00000003-0000-7000-8000-000000000001"), false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
