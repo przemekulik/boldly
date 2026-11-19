@@ -27,6 +27,11 @@ tasks:
     cmds:
       - goose up
 
+  db:seed:
+    desc: Replace catalog data with the baseline scenario (dates relative to today)
+    cmds:
+      - docker compose -f deploy/compose/compose.yaml exec -T postgres psql -q -U boldly -v ON_ERROR_STOP=1 < engine/seeds/baseline.sql
+
   db:status:
     desc: Show which migrations are applied
     env: *goose
