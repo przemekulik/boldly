@@ -25,6 +25,7 @@ Full plan and roadmap: [docs/PLAN.md](docs/PLAN.md). Decisions and their reasons
 
 ## Story rules
 - An original universe that is unmistakably Star Trek-inspired, but uses **no** Star Trek names, ships, species, logos or quotes. This applies in both public and private demos.
+- How close we get: Trek *conventions* are fine (registry codes, "Prime", Roman-numeral planets, ion storms, stardate-style times). Ordinary words are fine unless the combination recreates a Trek element (e.g. *Enterprise* + `1701`). Never use words Trek invented (species, technology, Starfleet). Species may share archetypes (stoic logicians, honour-bound warriors), never a Trek species' whole package. Test: would anyone's legal team even ask?
 - Shore excursions are called "treks", as a common noun. Never pair "trek" with Star/Space.
 
 ## Working agreement
