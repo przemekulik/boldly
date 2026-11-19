@@ -60,3 +60,8 @@ A context owns its terms; other contexts refer to them by ID only.
 |---|---|
 | **Disruption** | An event that changes a voyage (e.g. "ion storm delays departure 6 h"). Drives the events and realtime demos. |
 | **Scenario pack** | A named, deterministic seed data set (`baseline`, `peak-season`, `disruption`) with dates relative to today. |
+
+## Shared: used by every context
+| Term | Meaning |
+|---|---|
+| **Galactic Standard Date (GSD)** | Boldly's in-universe date, shown next to real timestamps, e.g. `GSD 3026.882`. Formula: (UTC year + 1000) + fraction of the year elapsed, truncated to 3 decimals. Computed only in the engine, so every API shows the same value. API fields end in `_gsd`. |

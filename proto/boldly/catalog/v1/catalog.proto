@@ -45,8 +45,13 @@ message Voyage {
   // Marketing name, e.g. "Nebula Rim Expedition".
   string name = 2;
   Starship starship = 3;
+  // Dates are grouped here for readability; field numbers are identity, not order.
   google.protobuf.Timestamp departs_at = 4;
+  // departs_at as a Galactic Standard Date, e.g. "3026.882". See docs/glossary.md.
+  string departs_at_gsd = 8;
   google.protobuf.Timestamp returns_at = 5;
+  // returns_at as a Galactic Standard Date.
+  string returns_at_gsd = 9;
   VoyageStatus status = 6;
   // Port calls in visiting order.
   repeated PortCall itinerary = 7;
@@ -72,7 +77,11 @@ message Starship {
 message PortCall {
   Destination destination = 1;
   google.protobuf.Timestamp arrives_at = 2;
+  // arrives_at as a Galactic Standard Date.
+  string arrives_at_gsd = 4;
   google.protobuf.Timestamp departs_at = 3;
+  // departs_at as a Galactic Standard Date.
+  string departs_at_gsd = 5;
 }
 
 // A place a starship can stop.

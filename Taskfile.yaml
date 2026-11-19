@@ -43,6 +43,11 @@ tasks:
     cmds:
       - go run ./engine/cmd/engine
 
+  test:
+    desc: Run all Go tests
+    cmds:
+      - go test ./...
+
   gen:
     desc: Lint proto/ and regenerate code into gen/
     cmds:

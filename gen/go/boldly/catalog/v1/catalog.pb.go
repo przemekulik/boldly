@@ -331,11 +331,16 @@ type Voyage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Marketing name, e.g. "Nebula Rim Expedition".
-	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Starship  *Starship              `protobuf:"bytes,3,opt,name=starship,proto3" json:"starship,omitempty"`
+	Name     string    `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Starship *Starship `protobuf:"bytes,3,opt,name=starship,proto3" json:"starship,omitempty"`
+	// Dates are grouped here for readability; field numbers are identity, not order.
 	DepartsAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=departs_at,json=departsAt,proto3" json:"departs_at,omitempty"`
-	ReturnsAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=returns_at,json=returnsAt,proto3" json:"returns_at,omitempty"`
-	Status    VoyageStatus           `protobuf:"varint,6,opt,name=status,proto3,enum=boldly.catalog.v1.VoyageStatus" json:"status,omitempty"`
+	// departs_at as a Galactic Standard Date, e.g. "3026.882". See docs/glossary.md.
+	DepartsAtGsd string                 `protobuf:"bytes,8,opt,name=departs_at_gsd,json=departsAtGsd,proto3" json:"departs_at_gsd,omitempty"`
+	ReturnsAt    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=returns_at,json=returnsAt,proto3" json:"returns_at,omitempty"`
+	// returns_at as a Galactic Standard Date.
+	ReturnsAtGsd string       `protobuf:"bytes,9,opt,name=returns_at_gsd,json=returnsAtGsd,proto3" json:"returns_at_gsd,omitempty"`
+	Status       VoyageStatus `protobuf:"varint,6,opt,name=status,proto3,enum=boldly.catalog.v1.VoyageStatus" json:"status,omitempty"`
 	// Port calls in visiting order.
 	Itinerary     []*PortCall `protobuf:"bytes,7,rep,name=itinerary,proto3" json:"itinerary,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -400,11 +405,25 @@ func (x *Voyage) GetDepartsAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Voyage) GetDepartsAtGsd() string {
+	if x != nil {
+		return x.DepartsAtGsd
+	}
+	return ""
+}
+
 func (x *Voyage) GetReturnsAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.ReturnsAt
 	}
 	return nil
+}
+
+func (x *Voyage) GetReturnsAtGsd() string {
+	if x != nil {
+		return x.ReturnsAtGsd
+	}
+	return ""
 }
 
 func (x *Voyage) GetStatus() VoyageStatus {
@@ -485,10 +504,14 @@ func (x *Starship) GetRegistry() string {
 
 // One stop of a voyage at a destination.
 type PortCall struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Destination   *Destination           `protobuf:"bytes,1,opt,name=destination,proto3" json:"destination,omitempty"`
-	ArrivesAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=arrives_at,json=arrivesAt,proto3" json:"arrives_at,omitempty"`
-	DepartsAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=departs_at,json=departsAt,proto3" json:"departs_at,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Destination *Destination           `protobuf:"bytes,1,opt,name=destination,proto3" json:"destination,omitempty"`
+	ArrivesAt   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=arrives_at,json=arrivesAt,proto3" json:"arrives_at,omitempty"`
+	// arrives_at as a Galactic Standard Date.
+	ArrivesAtGsd string                 `protobuf:"bytes,4,opt,name=arrives_at_gsd,json=arrivesAtGsd,proto3" json:"arrives_at_gsd,omitempty"`
+	DepartsAt    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=departs_at,json=departsAt,proto3" json:"departs_at,omitempty"`
+	// departs_at as a Galactic Standard Date.
+	DepartsAtGsd  string `protobuf:"bytes,5,opt,name=departs_at_gsd,json=departsAtGsd,proto3" json:"departs_at_gsd,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -537,11 +560,25 @@ func (x *PortCall) GetArrivesAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *PortCall) GetArrivesAtGsd() string {
+	if x != nil {
+		return x.ArrivesAtGsd
+	}
+	return ""
+}
+
 func (x *PortCall) GetDepartsAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.DepartsAt
 	}
 	return nil
+}
+
+func (x *PortCall) GetDepartsAtGsd() string {
+	if x != nil {
+		return x.DepartsAtGsd
+	}
+	return ""
 }
 
 // A place a starship can stop.
@@ -620,27 +657,31 @@ const file_boldly_catalog_v1_catalog_proto_rawDesc = "" +
 	"\x10GetVoyageRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"F\n" +
 	"\x11GetVoyageResponse\x121\n" +
-	"\x06voyage\x18\x01 \x01(\v2\x19.boldly.catalog.v1.VoyageR\x06voyage\"\xcf\x02\n" +
+	"\x06voyage\x18\x01 \x01(\v2\x19.boldly.catalog.v1.VoyageR\x06voyage\"\x9b\x03\n" +
 	"\x06Voyage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x127\n" +
 	"\bstarship\x18\x03 \x01(\v2\x1b.boldly.catalog.v1.StarshipR\bstarship\x129\n" +
 	"\n" +
-	"departs_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tdepartsAt\x129\n" +
+	"departs_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tdepartsAt\x12$\n" +
+	"\x0edeparts_at_gsd\x18\b \x01(\tR\fdepartsAtGsd\x129\n" +
 	"\n" +
-	"returns_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\treturnsAt\x127\n" +
+	"returns_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\treturnsAt\x12$\n" +
+	"\x0ereturns_at_gsd\x18\t \x01(\tR\freturnsAtGsd\x127\n" +
 	"\x06status\x18\x06 \x01(\x0e2\x1f.boldly.catalog.v1.VoyageStatusR\x06status\x129\n" +
 	"\titinerary\x18\a \x03(\v2\x1b.boldly.catalog.v1.PortCallR\titinerary\"J\n" +
 	"\bStarship\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
-	"\bregistry\x18\x03 \x01(\tR\bregistry\"\xc2\x01\n" +
+	"\bregistry\x18\x03 \x01(\tR\bregistry\"\x8e\x02\n" +
 	"\bPortCall\x12@\n" +
 	"\vdestination\x18\x01 \x01(\v2\x1e.boldly.catalog.v1.DestinationR\vdestination\x129\n" +
 	"\n" +
-	"arrives_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tarrivesAt\x129\n" +
+	"arrives_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tarrivesAt\x12$\n" +
+	"\x0earrives_at_gsd\x18\x04 \x01(\tR\farrivesAtGsd\x129\n" +
 	"\n" +
-	"departs_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tdepartsAt\"i\n" +
+	"departs_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tdepartsAt\x12$\n" +
+	"\x0edeparts_at_gsd\x18\x05 \x01(\tR\fdepartsAtGsd\"i\n" +
 	"\vDestination\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x126\n" +

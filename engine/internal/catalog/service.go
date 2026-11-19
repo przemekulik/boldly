@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/przemekulik/boldly/engine/internal/gsd"
 	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
 	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
 )
@@ -41,6 +42,7 @@ func (s *Service) GetVoyage(
 
 func demoVoyage() *catalogv1.Voyage {
 	departs := time.Now().UTC().AddDate(0, 0, 14)
+	returns := departs.AddDate(0, 0, 10)
 	return &catalogv1.Voyage{
 		Id:   "00000003-0000-7000-8000-000000000002",
 		Name: "Tau Ceti Frontier Expedition",
@@ -49,8 +51,10 @@ func demoVoyage() *catalogv1.Voyage {
 			Name:     "Endeavour",
 			Registry: "BSV-1701",
 		},
-		DepartsAt: timestamppb.New(departs),
-		ReturnsAt: timestamppb.New(departs.AddDate(0, 0, 10)),
-		Status:    catalogv1.VoyageStatus_VOYAGE_STATUS_SCHEDULED,
+		DepartsAt:    timestamppb.New(departs),
+		ReturnsAt:    timestamppb.New(returns),
+		DepartsAtGsd: gsd.Format(departs),
+		ReturnsAtGsd: gsd.Format(returns),
+		Status:       catalogv1.VoyageStatus_VOYAGE_STATUS_SCHEDULED,
 	}
 }
