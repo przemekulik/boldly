@@ -49,10 +49,11 @@ tasks:
       - go test ./...
 
   gen:
-    desc: Lint proto/ and regenerate code into gen/
+    desc: Regenerate code (proto → gen/, SQL queries → engine/internal/db)
     cmds:
       - buf lint
       - buf generate
+      - sqlc generate
 
   setup:
     desc: Install the pinned tool versions from mise.toml

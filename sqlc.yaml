@@ -1,0 +1,18 @@
+version: "2"
+sql:
+  - engine: postgresql
+    # sqlc learns the tables from our migrations; it ignores the "-- +goose Down" parts.
+    schema: engine/migrations
+    # One .sql file per bounded context (catalog.sql now; booking.sql later).
+    queries: engine/queries
+    gen:
+      go:
+        package: db
+        out: engine/internal/db
+        sql_package: pgx/v5
+        overrides:
+          # Plain Go types instead of pgx wrappers: the proto wants strings and times.
+          - db_type: uuid
+            go_type: string
+          - db_type: timestamptz
+            go_type: time.Time
