@@ -36,3 +36,4 @@ Full plan and roadmap: [docs/PLAN.md](docs/PLAN.md). Decisions and their reasons
 - Domain terms come from [docs/glossary.md](docs/glossary.md). Use them unchanged in code, APIs and UI.
 - Commits follow Conventional Commits: `type(scope): description`. Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`. Scope is the area (`proto`, `deploy`, `engine`, `rest`, …).
 - Local settings have working defaults in the files; personal overrides (e.g. `POSTGRES_PORT`) go in the gitignored `mise.local.toml` under `[env]`.
+- Every new environment variable gets a row in the README "Configuration" table in the same commit.

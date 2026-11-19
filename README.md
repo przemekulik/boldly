@@ -1,0 +1,56 @@
+# Boldly
+
+**Boldly — expeditions to the frontier.** A fictional company that runs expedition cruises to the edge of known space,
+built as a vendor-neutral platform for API-management and AI-gateway "before/after" demos.
+
+A Go **engine** holds all business logic and owns PostgreSQL. Thin, stateless **adapters** (REST, GraphQL, MCP, realtime, events)
+expose it in different API styles. See [docs/PLAN.md](docs/PLAN.md) for the roadmap and [docs/adr/](docs/adr/) for the decisions.
+
+> Status: early. Phase 1 (walking skeleton) is in progress: the engine serves a stub catalog; REST, compose wiring and CI are next.
+
+## Prerequisites
+Developed and tested on **macOS (Apple silicon) with zsh**. Linux should work as is; on Windows, use WSL2.
+Commands below show zsh; where your OS or shell differs, the linked tool docs cover the alternatives.
+
+- A Docker-compatible runtime: Docker Desktop, Rancher Desktop, OrbStack, …
+- [mise](https://mise.jdx.dev/getting-started.html), which installs every other tool at the version pinned in [mise.toml](mise.toml).
+  Activate it in your shell (zsh shown; other shells: see the mise getting-started guide):
+  - Terminal: add `eval "$(mise activate zsh)"` to `~/.zshrc`
+  - IDEs such as VS Code also need mise's shims on `PATH`: add `eval "$(mise activate zsh --shims)"` to `~/.zprofile`
+    and restart the IDE (other setups: [mise IDE integration](https://mise.jdx.dev/ide-integration.html))
+
+## Quick start
+```sh
+mise install          # install the pinned tools (go, task, buf, goose, …)
+task up               # start Postgres in docker compose
+task db:migrate       # create the schema
+task db:seed          # load the baseline scenario
+task engine           # run the engine on :8080
+```
+
+In a second terminal:
+```sh
+curl -X POST localhost:8080/boldly.catalog.v1.CatalogService/ListVoyages \
+  -H 'Content-Type: application/json' -d '{}'
+```
+
+Run `task` to list every task. `task down` stops the stack and deletes its data.
+
+## Configuration
+Everything works with the defaults. To override a value on your machine, set it under `[env]` in a
+`mise.local.toml` file (gitignored), for example `POSTGRES_PORT = "55432"`.
+
+| Variable | Used by | Default | Meaning |
+|---|---|---|---|
+| `POSTGRES_PORT` | compose, `db:*` tasks | `5432` | Host port of the local Postgres |
+| `POSTGRES_PASSWORD` | compose, `db:*` tasks | `boldly` | Password of the local dev database (not a secret) |
+| `ENGINE_PORT` | engine | `8080` | Port the engine listens on |
+
+## Repository layout
+| Path | What |
+|---|---|
+| `proto/` | The engine's protobuf contract ([ADR 0005](docs/adr/0005-protobuf-contract.md)) |
+| `gen/go/` | Go code generated from `proto/` (`task gen`) |
+| `engine/` | The engine: `cmd/` entry point, `internal/` domain code, `migrations/`, `seeds/` |
+| `deploy/compose/` | Local stack |
+| `docs/` | Plan, [glossary](docs/glossary.md), ADRs |
