@@ -12,7 +12,13 @@ expose it in different API styles. See [docs/PLAN.md](docs/PLAN.md) for the road
 Developed and tested on **macOS (Apple silicon) with zsh**. Linux should work as is; on Windows, use WSL2.
 Commands below show zsh; where your OS or shell differs, the linked tool docs cover the alternatives.
 
-- A Docker-compatible runtime: Docker Desktop, Rancher Desktop, OrbStack, …
+- A Docker-compatible runtime: Docker Desktop, Rancher Desktop, OrbStack, … Tests start their own Postgres in it
+  (Testcontainers). With Rancher Desktop, tell Testcontainers where Docker is, in `mise.local.toml`:
+  ```toml
+  [env]
+  DOCKER_HOST = "unix://{{env.HOME}}/.rd/docker.sock"
+  TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE = "/var/run/docker.sock"
+  ```
 - [mise](https://mise.jdx.dev/getting-started.html), which installs every other tool at the version pinned in [mise.toml](mise.toml).
   Activate it in your shell (zsh shown; other shells: see the mise getting-started guide):
   - Terminal: add `eval "$(mise activate zsh)"` to `~/.zshrc`
@@ -24,7 +30,8 @@ Commands below show zsh; where your OS or shell differs, the linked tool docs co
 mise install          # install the pinned tools (go, task, buf, goose, …)
 task up               # start Postgres in docker compose
 task db:migrate       # create the schema
-task db:seed          # load the baseline scenario
+task db:seed          # load the baseline scenario (dates count from today;
+                      # task db:seed TODAY=2026-12-01 counts from that date, e.g. to rehearse a demo)
 task engine           # run the engine on :8080
 ```
 
@@ -45,6 +52,8 @@ Everything works with the defaults. To override a value on your machine, set it 
 | `POSTGRES_PORT` | compose, `db:*` tasks | `5432` | Host port of the local Postgres |
 | `POSTGRES_PASSWORD` | compose, `db:*` tasks | `boldly` | Password of the local dev database (not a secret) |
 | `ENGINE_PORT` | engine | `8080` | Port the engine listens on |
+| `POSTGRES_IMAGE` | compose, tests | `postgres:18.7-alpine` (in `mise.toml`) | Postgres image; declared once so compose and tests can't drift apart |
+| `DATABASE_URL` | engine | set by `task engine` from the two `POSTGRES_*` values | Postgres connection string; the engine won't start without it |
 
 ## Repository layout
 | Path | What |

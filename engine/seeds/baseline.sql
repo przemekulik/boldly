@@ -20,9 +20,14 @@ INSERT INTO destination (id, name, kind) VALUES
     ('00000002-0000-7000-8000-000000000004', 'Ishara',           'moon'),    -- Seravi monasteries, moon of Antares IV
     ('00000002-0000-7000-8000-000000000005', 'Tau Ceti Outpost', 'station'); -- the frontier
 
--- d(n, 'hh:mm') reads as "n days from today at hh:mm UTC".
+-- "Today" for all demo dates: the setting boldly.today if it is given
+-- (task db:seed TODAY=2026-12-01, and the tests), otherwise the real date (UTC).
+-- d(n, 'hh:mm') reads as "n days from that today, at hh:mm UTC".
 CREATE FUNCTION pg_temp.d(days int, at time) RETURNS timestamptz
-    LANGUAGE sql AS $$ SELECT ((current_date + days) + at) AT TIME ZONE 'UTC' $$;
+    LANGUAGE sql AS $$
+    SELECT ((coalesce(nullif(current_setting('boldly.today', true), '')::date, current_date) + days) + at)
+           AT TIME ZONE 'UTC'
+    $$;
 
 INSERT INTO voyage (id, name, starship_id, departs_at, returns_at, status) VALUES
     ('00000003-0000-7000-8000-000000000001', 'Ostrani Bazaar Weekender',

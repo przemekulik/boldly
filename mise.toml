@@ -6,3 +6,7 @@ go = "1.27.4"
 "go:google.golang.org/protobuf/cmd/protoc-gen-go" = "1.36.12"
 sqlc = "1.31.1"
 task = "3.54.0"
+
+[env]
+# Container images used in more than one place (compose and tests), declared once.
+POSTGRES_IMAGE = "postgres:18.7-alpine"

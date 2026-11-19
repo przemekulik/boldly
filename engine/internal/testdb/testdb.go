@@ -1,0 +1,163 @@
+// Package testdb gives tests a real Postgres (in Docker, via Testcontainers),
+// with our migrations and the demo seed. Only tests import it, so it never
+// becomes part of the engine program.
+//
+// Use: call Start once in TestMain, then New in each test.
+package testdb
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"log"
+	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	_ "github.com/jackc/pgx/v5/stdlib" // only for its side effect: registers the "pgx" driver that goose uses
+	"github.com/pressly/goose/v3"
+	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres" // alias: this is Testcontainers, not a Postgres driver
+)
+
+// Template databases, prepared once by Start. Each test gets its own copy (see New),
+// so tests can't affect each other.
+const (
+	Seeded = "boldly"       // migrations + baseline seed
+	Empty  = "boldly_empty" // migrations only
+)
+
+// Today is the date the demo seed counts from in tests. It is fixed, so every test run
+// gets exactly the same data, even when tests run across midnight.
+var Today = time.Date(2030, time.January, 1, 0, 0, 0, 0, time.UTC)
+
+// baseURL points at the test container; empty when tests run with -short.
+var baseURL string
+
+var dbCounter atomic.Int64
+
+// engineDir is the engine/ folder, found from this file's own location,
+// so the migrations and seed are found whichever folder the tests run from.
+var engineDir = func() string {
+	_, thisFile, _, _ := runtime.Caller(0) // the path of this source file
+	return filepath.Join(filepath.Dir(thisFile), "..", "..")
+}()
+
+// Start runs Postgres in Docker and prepares the template databases.
+// Call it once from TestMain, after flag.Parse(); call the returned function at the end.
+// With -short it does nothing, and New makes each test skip itself.
+func Start() (stop func()) {
+	if testing.Short() {
+		return func() {}
+	}
+
+	ctx := context.Background()
+	image := os.Getenv("POSTGRES_IMAGE")
+	if image == "" {
+		log.Fatal("POSTGRES_IMAGE is not set (it comes from mise.toml; run tests through mise or task)")
+	}
+	ctr, err := tcpostgres.Run(ctx, image,
+		tcpostgres.WithDatabase(Seeded),
+		tcpostgres.WithUsername("boldly"),
+		tcpostgres.WithPassword("boldly"),
+		tcpostgres.BasicWaitStrategies(),
+	)
+	if err != nil {
+		log.Fatalf("start postgres (is Docker running?): %v", err)
+	}
+	baseURL = ctr.MustConnectionString(ctx, "sslmode=disable")
+
+	// 1. Seeded template: migrations, then the seed through psql, exactly like task db:seed
+	//    (the seed uses psql commands such as \t, which only psql understands).
+	if err := migrate(ctx, dbURL(Seeded)); err != nil {
+		log.Fatalf("migrate: %v", err)
+	}
+	seed := filepath.Join(engineDir, "seeds", "baseline.sql")
+	if err := ctr.CopyFileToContainer(ctx, seed, "/tmp/baseline.sql", 0o644); err != nil {
+		log.Fatalf("copy seed: %v", err)
+	}
+	setToday := fmt.Sprintf("SET boldly.today = '%s'", Today.Format(time.DateOnly))
+	if code, _, err := ctr.Exec(ctx, []string{"psql", "-q", "-U", "boldly", "-d", Seeded, "-v", "ON_ERROR_STOP=1", "-c", setToday, "-f", "/tmp/baseline.sql"}); err != nil || code != 0 {
+		log.Fatalf("seed: exit %d, %v", code, err)
+	}
+
+	// 2. Empty template: migrations only.
+	if err := adminExec(ctx, "CREATE DATABASE "+Empty); err != nil {
+		log.Fatalf("create empty template: %v", err)
+	}
+	if err := migrate(ctx, dbURL(Empty)); err != nil {
+		log.Fatalf("migrate empty: %v", err)
+	}
+
+	return func() { _ = ctr.Terminate(ctx) }
+}
+
+// URL gives one test its own fresh database, copied from a template, and returns its address.
+// Postgres copies a template database in milliseconds; the copy is deleted when the test ends.
+func URL(t *testing.T, template string) string {
+	t.Helper() // failures are reported at the caller's line, not here
+	if testing.Short() {
+		t.Skip("integration test: needs Docker (skipped with -short)")
+	}
+	ctx := context.Background()
+	name := fmt.Sprintf("test_%d", dbCounter.Add(1))
+	if err := adminExec(ctx, fmt.Sprintf("CREATE DATABASE %s TEMPLATE %s", name, template)); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { // runs after the test, pass or fail
+		// This fails if a connection to the database is still open,
+		// so it also catches code that forgot to close its connections.
+		if err := adminExec(ctx, "DROP DATABASE "+name); err != nil {
+			t.Errorf("drop %s: %v", name, err)
+		}
+	})
+	return dbURL(name)
+}
+
+// New is like URL, but returns a connection pool to the fresh database.
+func New(t *testing.T, template string) *pgxpool.Pool {
+	t.Helper()
+	pool, err := pgxpool.New(context.Background(), URL(t, template))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close) // cleanups run last-registered-first, so this closes before the database is deleted
+	return pool
+}
+
+func dbURL(name string) string {
+	u, _ := url.Parse(baseURL)
+	u.Path = "/" + name
+	return u.String()
+}
+
+// adminExec runs a statement from the "postgres" maintenance database,
+// because you can't create or drop a database while connected to it.
+func adminExec(ctx context.Context, stmt string) error {
+	conn, err := pgx.Connect(ctx, dbURL("postgres"))
+	if err != nil {
+		return err
+	}
+	defer conn.Close(ctx)
+	_, err = conn.Exec(ctx, stmt)
+	return err
+}
+
+func migrate(ctx context.Context, url string) error {
+	sqlDB, err := sql.Open("pgx", url)
+	if err != nil {
+		return err
+	}
+	defer sqlDB.Close()
+	p, err := goose.NewProvider(goose.DialectPostgres, sqlDB, os.DirFS(filepath.Join(engineDir, "migrations")))
+	if err != nil {
+		return err
+	}
+	_, err = p.Up(ctx)
+	return err
+}

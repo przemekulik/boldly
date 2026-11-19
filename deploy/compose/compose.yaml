@@ -2,7 +2,7 @@ name: boldly
 
 services:
   postgres:
-    image: postgres:18.7-alpine
+    image: ${POSTGRES_IMAGE:?set in mise.toml}
     environment:
       POSTGRES_USER: boldly
       # shortcut: well-known dev default for a local throwaway DB; real secrets arrive with k8s in phase 4

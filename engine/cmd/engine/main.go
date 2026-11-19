@@ -3,27 +3,85 @@ package main
 
 import (
 	"cmp"
+	"context"
+	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/przemekulik/boldly/engine/internal/catalog"
+	"github.com/przemekulik/boldly/engine/internal/db"
 	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
 )
 
 func main() {
-	mux := http.NewServeMux()
-	mux.Handle(catalogv1connect.NewCatalogServiceHandler(&catalog.Service{}))
+	// ctx is a "stop" switch: it flips when a stop signal arrives,
+	// either Ctrl+C (SIGINT) or a container being stopped (SIGTERM).
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := run(ctx); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// run starts the engine and keeps it running until ctx flips to "stop".
+// Then it shuts down cleanly and returns. Tests call it directly.
+func run(ctx context.Context) error {
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" {
+		return errors.New("DATABASE_URL is not set (task engine sets it for the local stack)")
+	}
+	// A pool keeps a few connections open and lends them to requests, instead of connecting per request.
+	pool, err := pgxpool.New(ctx, dbURL)
+	if err != nil {
+		return fmt.Errorf("database config: %w", err)
+	}
+	defer pool.Close() // shutdown step 3: runs when run returns, after the server has stopped
+	if err := pool.Ping(ctx); err != nil {
+		return fmt.Errorf("database unreachable: %w", err) // fail at start, not on the first request
+	}
 
 	// shortcut: HTTP/1.1 only, enough for Connect+JSON; enable unencrypted HTTP/2 when a gRPC client arrives (phase 7).
 	port := cmp.Or(os.Getenv("ENGINE_PORT"), "8080") // first non-empty value wins
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           mux,
+		Handler:           newHandler(pool),
 		ReadHeaderTimeout: 5 * time.Second, // drop clients that never finish sending headers
 	}
 
-	log.Printf("engine listening on %s", srv.Addr)
-	log.Fatal(srv.ListenAndServe())
+	// The server runs in the background (a goroutine), so that run can wait for "stop" at the same time.
+	// If the server can't start (e.g. the port is taken), its error arrives through serverErr.
+	serverErr := make(chan error, 1)
+	go func() {
+		log.Printf("engine listening on %s", srv.Addr)
+		serverErr <- srv.ListenAndServe()
+	}()
+
+	// Wait for whichever comes first.
+	select {
+	case err := <-serverErr:
+		return err
+	case <-ctx.Done():
+	}
+
+	// Shutdown steps 1 and 2: accept no new requests, and let requests in progress finish (at most 10 s).
+	log.Print("engine shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return srv.Shutdown(shutdownCtx)
+}
+
+// newHandler builds the router: it decides which code answers which address.
+// run uses it for the real server; main_test.go uses it for a test server.
+func newHandler(pool *pgxpool.Pool) http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle(catalogv1connect.NewCatalogServiceHandler(catalog.NewService(db.New(pool))))
+	return mux
 }

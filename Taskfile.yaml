@@ -1,5 +1,10 @@
 version: '3'
 
+vars:
+  # The local Postgres from compose; POSTGRES_* overrides come from mise.local.toml.
+  DB_URL:
+    sh: echo "postgres://boldly:${POSTGRES_PASSWORD:-boldly}@localhost:${POSTGRES_PORT:-5432}/boldly?sslmode=disable"
+
 tasks:
   default:
     desc: List available tasks
@@ -22,15 +27,15 @@ tasks:
     env: &goose
       GOOSE_DRIVER: postgres
       GOOSE_MIGRATION_DIR: engine/migrations
-      GOOSE_DBSTRING:
-        sh: echo "postgres://boldly:${POSTGRES_PASSWORD:-boldly}@localhost:${POSTGRES_PORT:-5432}/boldly?sslmode=disable"
+      GOOSE_DBSTRING: '{{.DB_URL}}'
     cmds:
       - goose up
 
   db:seed:
-    desc: Replace catalog data with the baseline scenario (dates relative to today)
+    desc: Replace catalog data with the baseline scenario (dates relative to today, or to TODAY=YYYY-MM-DD)
     cmds:
-      - docker compose -f deploy/compose/compose.yaml exec -T postgres psql -q -U boldly -v ON_ERROR_STOP=1 < engine/seeds/baseline.sql
+      # -c sets the date (empty = real today), then -f - reads the seed file from stdin, in the same session.
+      - docker compose -f deploy/compose/compose.yaml exec -T postgres psql -q -U boldly -v ON_ERROR_STOP=1 -c "SET boldly.today = '{{.TODAY}}'" -f - < engine/seeds/baseline.sql
 
   db:status:
     desc: Show which migrations are applied
@@ -40,13 +45,20 @@ tasks:
 
   engine:
     desc: Run the engine locally on :8080
+    env:
+      DATABASE_URL: '{{.DB_URL}}'
     cmds:
       - go run ./engine/cmd/engine
 
   test:
-    desc: Run all Go tests
+    desc: Run all Go tests (integration tests need Docker)
     cmds:
       - go test ./...
+
+  test:unit:
+    desc: Run only the fast tests that need no Docker
+    cmds:
+      - go test -short ./...
 
   gen:
     desc: Regenerate code (proto → gen/, SQL queries → engine/internal/db)
