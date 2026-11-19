@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -40,6 +41,8 @@ type answer struct {
 	Voyage  voyageJSON   // in a GetVoyage answer
 	Voyages []voyageJSON // in a ListVoyages answer
 	Code    string       // in an error answer, e.g. "not_found"
+
+	NextPageToken string // in a ListVoyages answer; empty on the last page
 }
 
 const service = "/boldly.catalog.v1.CatalogService/"
@@ -90,31 +93,92 @@ func TestCatalogOverHTTP(t *testing.T) {
 			wantStatus: http.StatusBadRequest, // 400
 			want:       answer{Code: "invalid_argument"},
 		},
+		{
+			name:       "list voyages with a negative page size",
+			method:     "ListVoyages",
+			body:       `{"pageSize": -1}`,
+			wantStatus: http.StatusBadRequest, // 400
+			want:       answer{Code: "invalid_argument"},
+		},
+		{
+			name:       "list voyages with a made-up page token",
+			method:     "ListVoyages",
+			body:       `{"pageToken": "not-a-real-token"}`,
+			wantStatus: http.StatusBadRequest, // 400
+			want:       answer{Code: "invalid_argument"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res, err := http.Post(server.URL+service+tt.method, "application/json", strings.NewReader(tt.body))
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer res.Body.Close()
-
-			if res.StatusCode != tt.wantStatus {
-				t.Errorf("got HTTP status %d, want %d", res.StatusCode, tt.wantStatus)
-			}
-			raw, err := io.ReadAll(res.Body)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var got answer
-			if err := json.Unmarshal(raw, &got); err != nil {
-				t.Fatalf("answer is not JSON: %v\n%s", err, raw)
+			status, got := post(t, server.URL+service+tt.method, tt.body)
+			if status != tt.wantStatus {
+				t.Errorf("got HTTP status %d, want %d", status, tt.wantStatus)
 			}
 			if diff := cmp.Diff(tt.want, got); diff != "" {
 				t.Errorf("answer (-want +got):\n%s", diff)
 			}
 		})
 	}
+}
+
+// A client walking through the voyage list in pages of 2, passing each
+// nextPageToken back, must get every voyage once, in order, in 2 pages.
+func TestCatalogPagesOverHTTP(t *testing.T) {
+	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded)))
+	defer server.Close()
+
+	var gotNames []string
+	pages := 0
+	body := `{"pageSize": 2}` // the first page: no pageToken
+	for {
+		status, got := post(t, server.URL+service+"ListVoyages", body)
+		if status != http.StatusOK {
+			t.Fatalf("page %d: got HTTP status %d, want 200 (%+v)", pages+1, status, got)
+		}
+		pages++
+		for _, v := range got.Voyages {
+			gotNames = append(gotNames, v.Name)
+		}
+		if got.NextPageToken == "" {
+			break // the last page
+		}
+		if pages > 10 {
+			t.Fatal("more than 10 pages: nextPageToken never becomes empty")
+		}
+		body = fmt.Sprintf(`{"pageSize": 2, "pageToken": %q}`, got.NextPageToken)
+	}
+
+	if pages != 2 {
+		t.Errorf("got %d pages, want 2", pages)
+	}
+	wantNames := []string{
+		"Ostrani Bazaar Weekender",
+		"Tau Ceti Frontier Expedition",
+		"Antares Grand Tour: Kharrak Clanlands",
+		"Seravi Moonrise Pilgrimage",
+	}
+	if diff := cmp.Diff(wantNames, gotNames); diff != "" {
+		t.Errorf("voyages across pages (-want +got):\n%s", diff)
+	}
+}
+
+// post sends a JSON request, like curl does, and returns the HTTP status and the decoded answer.
+func post(t *testing.T, url, body string) (int, answer) {
+	t.Helper()
+	res, err := http.Post(url, "application/json", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	raw, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got answer
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatalf("answer is not JSON: %v\n%s", err, raw)
+	}
+	return res.StatusCode, got
 }
 
 // A request to an address the router doesn't know must get 404, not reach any code.
