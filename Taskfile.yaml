@@ -17,6 +17,22 @@ tasks:
     cmds:
       - docker compose -f deploy/compose/compose.yaml down -v
 
+  db:migrate:
+    desc: Apply database migrations (engine/migrations) to the local stack
+    env: &goose
+      GOOSE_DRIVER: postgres
+      GOOSE_MIGRATION_DIR: engine/migrations
+      GOOSE_DBSTRING:
+        sh: echo "postgres://boldly:${POSTGRES_PASSWORD:-boldly}@localhost:${POSTGRES_PORT:-5432}/boldly?sslmode=disable"
+    cmds:
+      - goose up
+
+  db:status:
+    desc: Show which migrations are applied
+    env: *goose
+    cmds:
+      - goose status
+
   gen:
     desc: Lint proto/ and regenerate code into gen/
     cmds:
