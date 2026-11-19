@@ -38,6 +38,11 @@ tasks:
     cmds:
       - goose status
 
+  engine:
+    desc: Run the engine locally on :8080
+    cmds:
+      - go run ./engine/cmd/engine
+
   gen:
     desc: Lint proto/ and regenerate code into gen/
     cmds:
