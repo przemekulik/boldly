@@ -57,9 +57,9 @@ everything"); tests check the important cases, e.g. that a token sent with a req
 
 | Class | Meaning | Examples |
 |---|---|---|
-| public | anyone may see it | voyage, starship, destination, trek |
-| internal | staff only, no personal data | hold, availability, pricing rules |
-| personal | identifies a person | customer, traveller, booking |
+| public | anyone may see it | voyage, starship, destination, trek, availability |
+| internal | staff only, no personal data | dynamic pricing, partner agency |
+| personal | identifies a person | customer, traveller, booking, hold |
 | sensitive personal | extra harm if it leaks | travel document, species needs, payment details |
 
 **What gets an audit record:**
