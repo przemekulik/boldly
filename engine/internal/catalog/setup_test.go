@@ -5,6 +5,7 @@ package catalog
 
 import (
 	"flag"
+	"log/slog"
 	"os"
 	"testing"
 	"time"
@@ -29,10 +30,11 @@ func TestMain(m *testing.M) {
 // --- Helpers ---
 
 // newService gives one test a Service on its own fresh database, copied from a template.
+// Its log lines are thrown away; a test that checks them creates its own Service.
 func newService(t *testing.T, template string) (*Service, *pgxpool.Pool) {
 	t.Helper()
 	pool := testdb.New(t, template)
-	return NewService(db.New(pool)), pool
+	return NewService(db.New(pool), slog.New(slog.DiscardHandler)), pool
 }
 
 // day mirrors the seed's pg_temp.d(days, time): the tests' fixed today + days, at hh:mm UTC.

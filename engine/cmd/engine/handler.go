@@ -3,6 +3,7 @@
 package main
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -14,8 +15,8 @@ import (
 
 // newHandler builds the router: it decides which code answers which address.
 // run uses it for the real server; main_test.go uses it for a test server.
-func newHandler(pool *pgxpool.Pool) http.Handler {
+func newHandler(pool *pgxpool.Pool, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle(catalogv1connect.NewCatalogServiceHandler(catalog.NewService(db.New(pool))))
+	mux.Handle(catalogv1connect.NewCatalogServiceHandler(catalog.NewService(db.New(pool), logger)))
 	return mux
 }

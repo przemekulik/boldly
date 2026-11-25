@@ -25,15 +25,20 @@ func (s *Service) GetVoyage(
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("voyage id %q is not a UUID", id))
 	}
 	row, err := s.q.GetVoyage(ctx, id)
+	// The database reports "nothing found" as an error, so this check must come before the general one below.
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("voyage %q not found", id))
 	}
+	// Any other error is our fault: the client gets a generic answer, the real error goes to our log.
 	if err != nil {
-		return nil, internal(err)
+		return nil, s.logAndHide(err)
 	}
+	// toVoyages adds the itinerary (a second database query, which can also fail). It is shared with
+	// ListVoyages, so it works on lists: we pass a list of one (the row converted to ListVoyages' row
+	// type, which has the same fields) and take the only voyage out below, as voyages[0].
 	voyages, err := s.toVoyages(ctx, []db.ListVoyagesRow{db.ListVoyagesRow(row)})
 	if err != nil {
-		return nil, internal(err)
+		return nil, s.logAndHide(err)
 	}
 	return connect.NewResponse(&catalogv1.GetVoyageResponse{Voyage: voyages[0]}), nil
 }

@@ -42,7 +42,7 @@ func (s *Service) ListVoyages(
 		PageSize:       size + 1,
 	})
 	if err != nil {
-		return nil, internal(err)
+		return nil, s.logAndHide(err)
 	}
 	nextPageToken := "" // empty = this is the last page
 	if len(rows) > int(size) {
@@ -53,7 +53,7 @@ func (s *Service) ListVoyages(
 
 	voyages, err := s.toVoyages(ctx, rows)
 	if err != nil {
-		return nil, internal(err)
+		return nil, s.logAndHide(err)
 	}
 	return connect.NewResponse(&catalogv1.ListVoyagesResponse{Voyages: voyages, NextPageToken: nextPageToken}), nil
 }

@@ -7,7 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -23,14 +23,23 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := run(ctx); err != nil {
-		log.Fatal(err)
+	// The engine's logger (ADR 0007). If BOLDLY_ENGINE_LOG_LEVEL is wrong there is no logger yet, so that one message is plain text.
+	logger, err := newLogger(os.Stdout, os.Getenv("BOLDLY_ENGINE_LOG_LEVEL"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "BOLDLY_ENGINE_LOG_LEVEL:", err)
+		os.Exit(1) // end the program with a "failed" status
+	}
+	logger = logger.With("kind", "app") // every line from here on gets "kind":"app"
+
+	if err := run(ctx, logger); err != nil {
+		logger.Error("engine stopped with an error", "error", err)
+		os.Exit(1)
 	}
 }
 
 // run starts the engine and keeps it running until ctx flips to "stop".
-// Then it shuts down cleanly and returns. Tests call it directly.
-func run(ctx context.Context) error {
+// Then it shuts down cleanly and returns. Tests call it directly, each with a logger of its choice.
+func run(ctx context.Context, logger *slog.Logger) error {
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
 		return errors.New("DATABASE_URL is not set (task engine sets it for the local stack)")
@@ -49,7 +58,7 @@ func run(ctx context.Context) error {
 	port := cmp.Or(os.Getenv("ENGINE_PORT"), "8080") // first non-empty value wins
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           newHandler(pool),
+		Handler:           newHandler(pool, logger),
 		ReadHeaderTimeout: 5 * time.Second, // drop clients that never finish sending headers
 	}
 
@@ -57,7 +66,7 @@ func run(ctx context.Context) error {
 	// If the server can't start (e.g. the port is taken), its error arrives through serverErr.
 	serverErr := make(chan error, 1)
 	go func() {
-		log.Printf("engine listening on %s", srv.Addr)
+		logger.Info("engine listening", "addr", srv.Addr)
 		serverErr <- srv.ListenAndServe()
 	}()
 
@@ -69,7 +78,7 @@ func run(ctx context.Context) error {
 	}
 
 	// Shutdown steps 1 and 2: accept no new requests, and let requests in progress finish (at most 10 s).
-	log.Print("engine shutting down")
+	logger.Info("engine shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)

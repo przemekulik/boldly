@@ -6,7 +6,7 @@ package catalog
 import (
 	"context"
 	"errors"
-	"log"
+	"log/slog"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -20,10 +20,11 @@ import (
 
 // Service answers CatalogService calls from the database.
 type Service struct {
-	q *db.Queries
+	q      *db.Queries
+	logger *slog.Logger // where its log lines go; whoever creates the Service decides (stdout in the engine, memory in tests)
 }
 
-func NewService(q *db.Queries) *Service { return &Service{q: q} }
+func NewService(q *db.Queries, logger *slog.Logger) *Service { return &Service{q: q, logger: logger} }
 
 // Compile-time check that Service implements the generated interface.
 var _ catalogv1connect.CatalogServiceHandler = (*Service)(nil)
@@ -78,8 +79,9 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow) ([]*c
 	return out, nil
 }
 
-// internal logs the real error and returns a generic one, so database details never reach clients.
-func internal(err error) error {
-	log.Printf("catalog: %v", err)
+// logAndHide is for errors that are our fault, not the client's: it writes the real error to our log
+// and returns a generic one, so details about our system never reach clients.
+func (s *Service) logAndHide(err error) error {
+	s.logger.Error("request failed", "error", err)
 	return connect.NewError(connect.CodeInternal, errors.New("internal error"))
 }
