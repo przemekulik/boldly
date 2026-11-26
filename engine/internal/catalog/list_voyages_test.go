@@ -3,7 +3,6 @@
 package catalog
 
 import (
-	"context"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -16,7 +15,7 @@ import (
 
 func TestListVoyages(t *testing.T) {
 	svc, _ := newService(t, testdb.Seeded)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	res, err := svc.ListVoyages(ctx, connect.NewRequest(&catalogv1.ListVoyagesRequest{}))
 	if err != nil {
@@ -58,7 +57,7 @@ func TestListVoyages(t *testing.T) {
 // Walking through the list in pages of 2 must give every voyage once, in order, in 2 pages.
 func TestListVoyagesPages(t *testing.T) {
 	svc, _ := newService(t, testdb.Seeded)
-	ctx := context.Background()
+	ctx := t.Context()
 
 	var gotIDs []string
 	pages := 0
@@ -99,7 +98,7 @@ func TestListVoyagesPages(t *testing.T) {
 // The seed has only 4 voyages, so this test adds 101 to an empty database.
 func TestListVoyagesMaxPageSize(t *testing.T) {
 	svc, pool := newService(t, testdb.Empty)
-	ctx := context.Background()
+	ctx := t.Context()
 	_, err := pool.Exec(ctx, `
 		INSERT INTO starship (id, name, registry) VALUES ('00000001-0000-7000-8000-0000000000aa', 'Test Ship', 'BSV-0001');
 		INSERT INTO voyage (name, starship_id, departs_at, returns_at)
@@ -132,7 +131,7 @@ func TestListVoyagesInvalidRequest(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := svc.ListVoyages(context.Background(), connect.NewRequest(tt.req))
+			_, err := svc.ListVoyages(t.Context(), connect.NewRequest(tt.req))
 			if connect.CodeOf(err) != connect.CodeInvalidArgument {
 				t.Errorf("got error %v, want code invalid_argument", err)
 			}
@@ -142,7 +141,7 @@ func TestListVoyagesInvalidRequest(t *testing.T) {
 
 func TestListVoyagesEmptyCatalog(t *testing.T) {
 	svc, _ := newService(t, testdb.Empty)
-	res, err := svc.ListVoyages(context.Background(), connect.NewRequest(&catalogv1.ListVoyagesRequest{}))
+	res, err := svc.ListVoyages(t.Context(), connect.NewRequest(&catalogv1.ListVoyagesRequest{}))
 	if err != nil {
 		t.Fatal(err) // an empty catalog is a normal answer, not an error
 	}

@@ -25,8 +25,8 @@ func TestLoggerWritesJSONLines(t *testing.T) {
 			t.Errorf("got %s %v, want %q", key, got[key], want)
 		}
 	}
-	if time, _ := got["time"].(string); !strings.HasSuffix(time, "Z") {
-		t.Errorf("got time %q, want UTC (ending in Z)", time)
+	if stamp, _ := got["time"].(string); !strings.HasSuffix(stamp, "Z") {
+		t.Errorf("got time %q, want UTC (ending in Z)", stamp)
 	}
 }
 

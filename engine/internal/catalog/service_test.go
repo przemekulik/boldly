@@ -4,7 +4,6 @@ package catalog
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"log/slog"
 	"testing"
@@ -31,11 +30,11 @@ func TestDatabaseFailureIsHidden(t *testing.T) {
 	// The two calls to try, each returning only its error.
 	calls := map[string]func() error{
 		"ListVoyages": func() error {
-			_, err := svc.ListVoyages(context.Background(), connect.NewRequest(&catalogv1.ListVoyagesRequest{}))
+			_, err := svc.ListVoyages(t.Context(), connect.NewRequest(&catalogv1.ListVoyagesRequest{}))
 			return err
 		},
 		"GetVoyage": func() error {
-			_, err := svc.GetVoyage(context.Background(), connect.NewRequest(&catalogv1.GetVoyageRequest{Id: "00000003-0000-7000-8000-000000000004"}))
+			_, err := svc.GetVoyage(t.Context(), connect.NewRequest(&catalogv1.GetVoyageRequest{Id: "00000003-0000-7000-8000-000000000004"}))
 			return err
 		},
 	}

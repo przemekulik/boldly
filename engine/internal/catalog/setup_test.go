@@ -38,8 +38,12 @@ func newService(t *testing.T, template string) (*Service, *pgxpool.Pool) {
 }
 
 // day mirrors the seed's pg_temp.d(days, time): the tests' fixed today + days, at hh:mm UTC.
-func day(days int, hhmm string) time.Time {
-	at, _ := time.Parse("15:04", hhmm)
+func day(t *testing.T, days int, hhmm string) time.Time {
+	t.Helper()
+	at, err := time.Parse("15:04", hhmm)
+	if err != nil {
+		t.Fatalf("day: %q is not a time like 09:00", hhmm)
+	}
 	y, m, d := testdb.Today.Date()
 	return time.Date(y, m, d+days, at.Hour(), at.Minute(), 0, 0, time.UTC)
 }

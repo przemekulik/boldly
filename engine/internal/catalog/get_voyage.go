@@ -15,6 +15,7 @@ import (
 	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
 )
 
+// GetVoyage returns one voyage, with its starship and itinerary, by its ID.
 func (s *Service) GetVoyage(
 	ctx context.Context,
 	req *connect.Request[catalogv1.GetVoyageRequest],
@@ -31,14 +32,14 @@ func (s *Service) GetVoyage(
 	}
 	// Any other error is our fault: the client gets a generic answer, the real error goes to our log.
 	if err != nil {
-		return nil, s.logAndHide(err)
+		return nil, s.logAndHide(ctx, fmt.Errorf("get voyage: %w", err))
 	}
 	// toVoyages adds the itinerary (a second database query, which can also fail). It is shared with
 	// ListVoyages, so it works on lists: we pass a list of one (the row converted to ListVoyages' row
 	// type, which has the same fields) and take the only voyage out below, as voyages[0].
 	voyages, err := s.toVoyages(ctx, []db.ListVoyagesRow{db.ListVoyagesRow(row)})
 	if err != nil {
-		return nil, s.logAndHide(err)
+		return nil, s.logAndHide(ctx, err)
 	}
 	return connect.NewResponse(&catalogv1.GetVoyageResponse{Voyage: voyages[0]}), nil
 }

@@ -5,6 +5,7 @@ package catalog
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"connectrpc.com/connect"
 
@@ -17,6 +18,7 @@ const (
 	maxPageSize     = 100 // larger requests are reduced to this
 )
 
+// ListVoyages returns one page of voyages, soonest departure first, and a token for the next page.
 func (s *Service) ListVoyages(
 	ctx context.Context,
 	req *connect.Request[catalogv1.ListVoyagesRequest],
@@ -42,7 +44,7 @@ func (s *Service) ListVoyages(
 		PageSize:       size + 1,
 	})
 	if err != nil {
-		return nil, s.logAndHide(err)
+		return nil, s.logAndHide(ctx, fmt.Errorf("list voyages: %w", err))
 	}
 	nextPageToken := "" // empty = this is the last page
 	if len(rows) > int(size) {
@@ -53,7 +55,7 @@ func (s *Service) ListVoyages(
 
 	voyages, err := s.toVoyages(ctx, rows)
 	if err != nil {
-		return nil, s.logAndHide(err)
+		return nil, s.logAndHide(ctx, err)
 	}
 	return connect.NewResponse(&catalogv1.ListVoyagesResponse{Voyages: voyages, NextPageToken: nextPageToken}), nil
 }

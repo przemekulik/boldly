@@ -24,7 +24,7 @@ func TestRunStopsCleanly(t *testing.T) {
 	cfg := config{databaseURL: testdb.URL(t, testdb.Seeded), port: port, logLevel: slog.LevelInfo}
 
 	// stop flips ctx to "stop": for run, the same as Ctrl+C.
-	ctx, stop := context.WithCancel(context.Background())
+	ctx, stop := context.WithCancel(t.Context())
 	var logs bytes.Buffer // run's logger writes here, so we can check its lines at the end
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
 	done := make(chan error, 1)

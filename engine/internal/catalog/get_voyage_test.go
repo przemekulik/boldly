@@ -3,7 +3,6 @@
 package catalog
 
 import (
-	"context"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -18,12 +17,12 @@ func TestGetVoyage(t *testing.T) {
 	svc, _ := newService(t, testdb.Seeded)
 
 	// The whole expected message for the seed's delayed voyage, built from the seed's values.
-	departs, departsGSD := ts(day(45, "09:00"))
-	returns, returnsGSD := ts(day(50, "18:00"))
-	arr1, arr1GSD := ts(day(46, "08:00"))
-	dep1, dep1GSD := ts(day(46, "18:00"))
-	arr2, arr2GSD := ts(day(48, "08:00"))
-	dep2, dep2GSD := ts(day(48, "20:00"))
+	departs, departsGSD := ts(day(t, 45, "09:00"))
+	returns, returnsGSD := ts(day(t, 50, "18:00"))
+	arr1, arr1GSD := ts(day(t, 46, "08:00"))
+	dep1, dep1GSD := ts(day(t, 46, "18:00"))
+	arr2, arr2GSD := ts(day(t, 48, "08:00"))
+	dep2, dep2GSD := ts(day(t, 48, "20:00"))
 	seravi := &catalogv1.Voyage{
 		Id:   "00000003-0000-7000-8000-000000000004",
 		Name: "Seravi Moonrise Pilgrimage",
@@ -62,7 +61,7 @@ func TestGetVoyage(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res, err := svc.GetVoyage(context.Background(), connect.NewRequest(&catalogv1.GetVoyageRequest{Id: tt.id}))
+			res, err := svc.GetVoyage(t.Context(), connect.NewRequest(&catalogv1.GetVoyageRequest{Id: tt.id}))
 			if tt.wantCode != 0 {
 				if connect.CodeOf(err) != tt.wantCode {
 					t.Fatalf("got error %v, want code %v", err, tt.wantCode)
@@ -84,7 +83,7 @@ func TestGetVoyage(t *testing.T) {
 
 func TestVoyageWithoutPortCalls(t *testing.T) {
 	svc, pool := newService(t, testdb.Empty)
-	ctx := context.Background()
+	ctx := t.Context()
 	_, err := pool.Exec(ctx, `
 		INSERT INTO starship (id, name, registry) VALUES ('00000001-0000-7000-8000-0000000000aa', 'Test Ship', 'BSV-0001');
 		INSERT INTO voyage (id, name, starship_id, departs_at, returns_at)

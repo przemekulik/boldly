@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -16,11 +17,6 @@ import (
 )
 
 func main() {
-	// ctx is a "stop" switch: it flips when a stop signal arrives,
-	// either Ctrl+C (SIGINT) or a container being stopped (SIGTERM).
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
 	cfg, err := loadConfig()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "engine not started, these settings are wrong:")
@@ -33,7 +29,12 @@ func main() {
 	logger = logger.With("kind", "app") // every line from here on gets "kind":"app"
 	logger.Info("engine settings", "port", cfg.port, "log_level", cfg.logLevel)
 
-	if err := run(ctx, cfg, logger); err != nil {
+	// ctx is a "stop" switch: it flips when a stop signal arrives,
+	// either Ctrl+C (SIGINT) or a container being stopped (SIGTERM).
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	err = run(ctx, cfg, logger)
+	stop() // called directly, not with defer: os.Exit below would skip a deferred call
+	if err != nil {
 		logger.Error("engine stopped with an error", "error", err)
 		os.Exit(1)
 	}
@@ -60,13 +61,17 @@ func run(ctx context.Context, cfg config, logger *slog.Logger) error {
 		ReadHeaderTimeout: 5 * time.Second, // drop clients that never finish sending headers
 	}
 
+	// Open the port first, so "engine listening" is only logged once it is true; a taken port fails here.
+	listener, err := net.Listen("tcp", srv.Addr)
+	if err != nil {
+		return fmt.Errorf("open port: %w", err)
+	}
+	logger.Info("engine listening", "addr", listener.Addr().String())
+
 	// The server runs in the background (a goroutine), so that run can wait for "stop" at the same time.
-	// If the server can't start (e.g. the port is taken), its error arrives through serverErr.
+	// If serving fails, its error arrives through serverErr.
 	serverErr := make(chan error, 1)
-	go func() {
-		logger.Info("engine listening", "addr", srv.Addr)
-		serverErr <- srv.ListenAndServe()
-	}()
+	go func() { serverErr <- srv.Serve(listener) }()
 
 	// Wait for whichever comes first.
 	select {

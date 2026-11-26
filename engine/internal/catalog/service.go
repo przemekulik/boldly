@@ -6,6 +6,7 @@ package catalog
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 
@@ -24,6 +25,7 @@ type Service struct {
 	logger *slog.Logger // where its log lines go; whoever creates the Service decides (stdout in the engine, memory in tests)
 }
 
+// NewService returns a Service that reads from the database through q and writes its log lines to logger.
 func NewService(q *db.Queries, logger *slog.Logger) *Service { return &Service{q: q, logger: logger} }
 
 // Compile-time check that Service implements the generated interface.
@@ -39,7 +41,7 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow) ([]*c
 	}
 	portCalls, err := s.q.ListPortCalls(ctx, ids)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list port calls: %w", err) // say which query failed; %w keeps the original error inside
 	}
 	itineraries := map[string][]*catalogv1.PortCall{}
 	for _, p := range portCalls {
@@ -80,8 +82,9 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow) ([]*c
 }
 
 // logAndHide is for errors that are our fault, not the client's: it writes the real error to our log
-// and returns a generic one, so details about our system never reach clients.
-func (s *Service) logAndHide(err error) error {
-	s.logger.Error("request failed", "error", err)
+// and returns a generic one, so details about our system never reach clients. ctx is the request's, like every
+// function on a request's path receives it.
+func (s *Service) logAndHide(ctx context.Context, err error) error {
+	s.logger.ErrorContext(ctx, "request failed", "error", err)
 	return connect.NewError(connect.CodeInternal, errors.New("internal error"))
 }

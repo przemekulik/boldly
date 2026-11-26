@@ -36,8 +36,8 @@ const (
 // gets exactly the same data, even when tests run across midnight.
 var Today = time.Date(2030, time.January, 1, 0, 0, 0, 0, time.UTC)
 
-// baseURL points at the test container; empty when tests run with -short.
-var baseURL string
+// baseURL points at the test container; nil when tests run with -short.
+var baseURL *url.URL
 
 var dbCounter atomic.Int64
 
@@ -70,7 +70,10 @@ func Start() (stop func()) {
 	if err != nil {
 		log.Fatalf("start postgres (is Docker running?): %v", err)
 	}
-	baseURL = ctr.MustConnectionString(ctx, "sslmode=disable")
+	baseURL, err = url.Parse(ctr.MustConnectionString(ctx, "sslmode=disable"))
+	if err != nil {
+		log.Fatalf("test container address: %v", err)
+	}
 
 	// 1. Seeded template: migrations, then the seed through psql, exactly like task db:seed
 	//    (the seed uses psql commands such as \t, which only psql understands).
@@ -94,7 +97,11 @@ func Start() (stop func()) {
 		log.Fatalf("migrate empty: %v", err)
 	}
 
-	return func() { _ = ctr.Terminate(ctx) }
+	return func() {
+		if err := ctr.Terminate(ctx); err != nil {
+			log.Printf("stop postgres: %v", err) // the tests already ran, so report it but don't fail them
+		}
+	}
 }
 
 // URL gives one test its own fresh database, copied from a template, and returns its address.
@@ -104,12 +111,13 @@ func URL(t *testing.T, template string) string {
 	if testing.Short() {
 		t.Skip("integration test: needs Docker (skipped with -short)")
 	}
-	ctx := context.Background()
 	name := fmt.Sprintf("test_%d", dbCounter.Add(1))
-	if err := adminExec(ctx, fmt.Sprintf("CREATE DATABASE %s TEMPLATE %s", name, template)); err != nil {
+	if err := adminExec(t.Context(), fmt.Sprintf("CREATE DATABASE %s TEMPLATE %s", name, template)); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { // runs after the test, pass or fail
+		// t.Context() is already cancelled when clean-ups run, so use a copy that can't be cancelled.
+		ctx := context.WithoutCancel(t.Context())
 		// This fails if a connection to the database is still open,
 		// so it also catches code that forgot to close its connections.
 		if err := adminExec(ctx, "DROP DATABASE "+name); err != nil {
@@ -122,7 +130,7 @@ func URL(t *testing.T, template string) string {
 // New is like URL, but returns a connection pool to the fresh database.
 func New(t *testing.T, template string) *pgxpool.Pool {
 	t.Helper()
-	pool, err := pgxpool.New(context.Background(), URL(t, template))
+	pool, err := pgxpool.New(t.Context(), URL(t, template))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,8 +140,9 @@ func New(t *testing.T, template string) *pgxpool.Pool {
 
 // --- Helpers ---
 
+// dbURL is the address of database name in the test container.
 func dbURL(name string) string {
-	u, _ := url.Parse(baseURL)
+	u := *baseURL // a copy, so the shared baseURL is never changed
 	u.Path = "/" + name
 	return u.String()
 }

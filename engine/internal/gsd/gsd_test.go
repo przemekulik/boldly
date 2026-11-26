@@ -21,10 +21,10 @@ func TestFormat(t *testing.T) {
 		{"leap year counts 366 days", time.Date(2028, 3, 1, 0, 0, 0, 0, time.UTC), "3028.163"}, // 60/366; 365 days would give .164
 		{"other time zones are converted to UTC", time.Date(2027, 1, 1, 0, 30, 0, 0, cet), "3026.999"},
 	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := Format(tc.in); got != tc.want {
-				t.Errorf("Format(%v) = %q, want %q", tc.in, got, tc.want)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Format(tt.in); got != tt.want {
+				t.Errorf("Format(%v) = %q, want %q", tt.in, got, tt.want)
 			}
 		})
 	}
