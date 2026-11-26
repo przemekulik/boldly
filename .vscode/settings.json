@@ -1,0 +1,7 @@
+{
+  // Shared editor settings for this project (personal ones go in your user settings).
+  "gopls": {
+    // staticcheck: gopls's larger set of checks (bugs, simplifications, Go conventions), shown while you type.
+    "ui.diagnostic.staticcheck": true
+  }
+}
