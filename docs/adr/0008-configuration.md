@@ -70,18 +70,6 @@ After the checks, the program writes **one INFO line with its settings**, secret
 ## Consequences
 - Our settings can't clash with anyone else's, and the README shows every one of them.
 - A wrong setting stops the program at once, with every problem listed.
-- These names change:
-
-  | Before | After |
-  |---|---|
-  | `ENGINE_PORT` | `BOLDLY_ENGINE_PORT` |
-  | `DATABASE_URL` | `BOLDLY_ENGINE_DATABASE_URL` |
-  | `POSTGRES_PORT` | `BOLDLY_POSTGRES_PORT` |
-  | `POSTGRES_PASSWORD` (the developer's setting) | `BOLDLY_POSTGRES_PASSWORD` |
-  | `POSTGRES_IMAGE` | `BOLDLY_POSTGRES_IMAGE` |
-  | `LOG_LEVEL` (ADR 0007) | `BOLDLY_ENGINE_LOG_LEVEL` |
-  | `AUTH_MODE` (ADR 0001, 0007, PLAN; not built yet) | `BOLDLY_<ADAPTER>_AUTH_MODE` |
-
-  The names are updated where they appear (code, README, CLAUDE.md, the ADRs above, PLAN). An old name left in a
-  developer's `mise.local.toml` stops working silently, so the README says to rename them.
+- Existing settings are renamed to follow these rules. An old name left in a developer's `mise.local.toml` stops
+  working silently, so the README says to rename them.
 - The engine gets `config.go`; `main` and `run` no longer read environment variables themselves.

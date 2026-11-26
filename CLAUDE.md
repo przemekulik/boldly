@@ -29,7 +29,7 @@ Full plan and roadmap: [docs/PLAN.md](docs/PLAN.md). Decisions and their reasons
 - Shore excursions are called "treks", as a common noun. Never pair "trek" with Star/Space.
 
 ## Working agreement
-- Each significant decision gets an ADR in `docs/adr/NNNN-title.md` with Context / Decision / Consequences.
+- Each significant decision gets an ADR in `docs/adr/NNNN-title.md` with Context / Decision / Consequences. ADRs record the rule and why, not before/after lists (those go in the commit message).
 
 ## Conventions
 - File names (ADR 0004): tool/language convention first (`Taskfile.yaml`, Go/Rust `snake_case`, TS `kebab-case`), otherwise lowercase `kebab-case`. YAML is always `.yaml`.
