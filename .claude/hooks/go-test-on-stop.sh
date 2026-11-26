@@ -10,7 +10,7 @@ cd "$CLAUDE_PROJECT_DIR" || exit 0
 # Only when Go code or dependencies have uncommitted changes.
 git status --porcelain -- '*.go' go.mod go.sum | grep -q . || exit 0
 
-if ! out=$(mise x -- go test ./... 2>&1); then
-  printf 'go test ./... failed, fix before finishing:\n%s\n' "$(printf '%s\n' "$out" | tail -40)" >&2
+if ! out=$(mise x -- task test 2>&1); then
+  printf 'task test failed, fix before finishing:\n%s\n' "$(printf '%s\n' "$out" | tail -40)" >&2
   exit 2
 fi

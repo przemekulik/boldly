@@ -53,7 +53,30 @@ tasks:
   test:
     desc: Run all Go tests (integration tests need Docker)
     cmds:
-      - go test ./...
+      # shortcut: works around a gap in Testcontainers for Go (v0.45, the newest when written); remove it once
+      # Testcontainers reads Docker contexts itself.
+      #
+      # The gap: Docker tools find Docker through the current "context" (see `docker context ls`). Testcontainers'
+      # docs say it does too, but its code only looks at DOCKER_HOST and the standard socket /var/run/docker.sock.
+      # Docker setups that offer only a context (e.g. Rancher Desktop without admin rights; often Colima, OrbStack)
+      # then fail with "rootless Docker not found".
+      #
+      # So, for this test run only (nothing changes on the machine), and never overriding a value already set:
+      #  1. DOCKER_HOST = the address of Docker's current context, so Testcontainers finds Docker;
+      #  2. on macOS, TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE = /var/run/docker.sock. Testcontainers' cleanup
+      #     container (Ryuk) runs inside Docker's Linux VM and needs the socket's path *there*, which on macOS
+      #     setups is the standard one, not the Mac path from step 1.
+      #
+      # It sits here, not in Go code, so it covers every test package and every container type at once.
+      # The {{`...`}} wrapper stops Task from reading Docker's own {{...}} template as one of its own.
+      - |
+        if [ -z "${DOCKER_HOST:-}" ]; then
+          export DOCKER_HOST="$(docker context inspect --format '{{`{{.Endpoints.docker.Host}}`}}')"
+        fi
+        if [ "$(uname)" = Darwin ] && [ -z "${TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE+set}" ]; then
+          export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
+        fi
+        go test ./...
 
   test:quick:
     desc: Run only the tests that need no Docker (quick feedback while coding)
