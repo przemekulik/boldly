@@ -2,15 +2,15 @@ name: boldly
 
 services:
   postgres:
-    image: ${POSTGRES_IMAGE:?set in mise.toml}
+    image: ${BOLDLY_POSTGRES_IMAGE:?set in mise.toml}
     environment:
       POSTGRES_USER: boldly
       # shortcut: well-known dev default for a local throwaway DB; real secrets arrive with k8s in phase 4
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-boldly}
+      POSTGRES_PASSWORD: ${BOLDLY_POSTGRES_PASSWORD:-boldly}
       POSTGRES_DB: boldly
     ports:
       # 127.0.0.1 only: reachable from this Mac, not from the network
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${BOLDLY_POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:

@@ -40,9 +40,9 @@ func main() {
 // run starts the engine and keeps it running until ctx flips to "stop".
 // Then it shuts down cleanly and returns. Tests call it directly, each with a logger of its choice.
 func run(ctx context.Context, logger *slog.Logger) error {
-	dbURL := os.Getenv("DATABASE_URL")
+	dbURL := os.Getenv("BOLDLY_ENGINE_DATABASE_URL")
 	if dbURL == "" {
-		return errors.New("DATABASE_URL is not set (task engine sets it for the local stack)")
+		return errors.New("BOLDLY_ENGINE_DATABASE_URL is not set (task engine sets it for the local stack)")
 	}
 	// A pool keeps a few connections open and lends them to requests, instead of connecting per request.
 	pool, err := pgxpool.New(ctx, dbURL)
@@ -55,7 +55,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	}
 
 	// shortcut: HTTP/1.1 only, enough for Connect+JSON; enable unencrypted HTTP/2 when a gRPC client arrives (phase 7).
-	port := cmp.Or(os.Getenv("ENGINE_PORT"), "8080") // first non-empty value wins
+	port := cmp.Or(os.Getenv("BOLDLY_ENGINE_PORT"), "8080") // first non-empty value wins
 	srv := &http.Server{
 		Addr:              ":" + port,
 		Handler:           newHandler(pool, logger),

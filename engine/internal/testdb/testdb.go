@@ -57,9 +57,9 @@ func Start() (stop func()) {
 	}
 
 	ctx := context.Background()
-	image := os.Getenv("POSTGRES_IMAGE")
+	image := os.Getenv("BOLDLY_POSTGRES_IMAGE")
 	if image == "" {
-		log.Fatal("POSTGRES_IMAGE is not set (it comes from mise.toml; run tests through mise or task)")
+		log.Fatal("BOLDLY_POSTGRES_IMAGE is not set (it comes from mise.toml; run tests through mise or task)")
 	}
 	ctr, err := tcpostgres.Run(ctx, image,
 		tcpostgres.WithDatabase(Seeded),

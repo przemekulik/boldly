@@ -39,11 +39,11 @@ These are the kinds our own code writes. Other programs (Postgres, Keycloak) kee
 - `msg` is a **fixed** short sentence; values go in their own fields
   (`"msg":"voyage not found","voyage_id":"…"`), so messages can be counted and grouped.
 - Levels: DEBUG (developer detail, off by default), INFO (normal events), WARN (unusual, but handled),
-  ERROR (something failed that should not have). The `LOG_LEVEL` setting chooses the lowest level written
+  ERROR (something failed that should not have). The `BOLDLY_ENGINE_LOG_LEVEL` setting chooses the lowest level written
   (default `info`).
 
 ### 4. What never goes into a log
-- **Secrets**: passwords, tokens, keys (e.g. `DATABASE_URL` holds a password; the `Authorization` header holds a token).
+- **Secrets**: passwords, tokens, keys (e.g. `BOLDLY_ENGINE_DATABASE_URL` holds a password; the `Authorization` header holds a token).
 - **Personal data**: names, emails, addresses, payment details. Log ids instead (`traveller_id`).
 - **Whole request or response bodies, whole headers**: they can contain either of the above.
 - **Rejected input as-is**: log *that* and *why* it was rejected, not its text.
@@ -91,7 +91,7 @@ change.
 identity enters the engine.
 
 **Where `actor` and `authorized_by` come from:** the verified identity that the edge (the adapter or the gateway,
-per `AUTH_MODE`) passes to the engine after checking the login token. Never from fields the client fills in.
+per `BOLDLY_<ADAPTER>_AUTH_MODE`) passes to the engine after checking the login token. Never from fields the client fills in.
 The engine never sees tokens; how identity is passed is decided in the identity phase (phase 6).
 
 **Protection:**
@@ -119,7 +119,7 @@ gateway is in front of it.
   `request_id`.
 - Audit records can't be lost or rewritten, and they prove delegated actions (`actor` vs `authorized_by`).
 - Logs hold ids, not personal data, so a person's data can be deleted from the database without searching logs.
-- Step 5d builds the JSON logs, `LOG_LEVEL`, the access log with `request_id`, and `input.rejected`.
+- Step 5d builds the JSON logs, `BOLDLY_ENGINE_LOG_LEVEL`, the access log with `request_id`, and `input.rejected`.
   Audit records come in phase 2; `access.denied` and real identities in phase 6; shipping to Loki in phase 5.
 - Until phase 6, `actor` and `authorized_by` hold placeholders.
 - The engine trusts that its callers have checked the login token. This is safe only while nobody else can reach

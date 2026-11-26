@@ -1,9 +1,9 @@
 version: '3'
 
 vars:
-  # The local Postgres from compose; POSTGRES_* overrides come from mise.local.toml.
+  # The local Postgres from compose; BOLDLY_POSTGRES_* overrides come from mise.local.toml.
   DB_URL:
-    sh: echo "postgres://boldly:${POSTGRES_PASSWORD:-boldly}@localhost:${POSTGRES_PORT:-5432}/boldly?sslmode=disable"
+    sh: echo "postgres://boldly:${BOLDLY_POSTGRES_PASSWORD:-boldly}@localhost:${BOLDLY_POSTGRES_PORT:-5432}/boldly?sslmode=disable"
 
 tasks:
   default:
@@ -46,7 +46,7 @@ tasks:
   engine:
     desc: Run the engine locally on :8080
     env:
-      DATABASE_URL: '{{.DB_URL}}'
+      BOLDLY_ENGINE_DATABASE_URL: '{{.DB_URL}}'
     cmds:
       - go run ./engine/cmd/engine
 

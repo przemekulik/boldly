@@ -30,7 +30,7 @@ The new app needs to:
   - Rust for the GraphQL adapter
   - TypeScript for MCP and the UIs
 - **Events** are CloudEvents, documented with AsyncAPI, published via Watermill. The broker is a config choice, decided in phase 8.
-- **Identity:** Keycloak. Adapters use `AUTH_MODE=app|gateway|off` so auth can move from the app into the gateway during a demo.
+- **Identity:** Keycloak. Adapters use `BOLDLY_<ADAPTER>_AUTH_MODE=app|gateway|off` so auth can move from the app into the gateway during a demo.
 - **Observability:** OpenTelemetry sent to Grafana LGTM. Dashboards ship as code and replace a custom "API inspector".
 - **Delivery:** monorepo, GitHub Actions → GHCR (cosign, SBOM, Trivy), Argo CD on kind with Kustomize, and docker compose as the fallback.
 - **Story:** "Boldly", an original Star Trek-inspired universe that uses no Paramount names or marks. Gateway demos count as commercial use, even when they're private.

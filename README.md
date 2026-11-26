@@ -45,16 +45,18 @@ Run `task` to list every task. `task down` stops the stack and deletes its data.
 
 ## Configuration
 Everything works with the defaults. To override a value on your machine, set it under `[env]` in a
-`mise.local.toml` file (gitignored), for example `POSTGRES_PORT = "55432"`.
+`mise.local.toml` file (gitignored), for example `BOLDLY_POSTGRES_PORT = "55432"`.
+Names follow `BOLDLY_<PART>_<SETTING>` ([ADR 0008](docs/adr/0008-configuration.md)). Settings used to have shorter
+names (e.g. `POSTGRES_PORT`); an old name in your `mise.local.toml` is now ignored, so rename it.
 
 | Variable | Used by | Default | Meaning |
 |---|---|---|---|
-| `POSTGRES_PORT` | compose, `db:*` tasks | `5432` | Host port of the local Postgres |
-| `POSTGRES_PASSWORD` | compose, `db:*` tasks | `boldly` | Password of the local dev database (not a secret) |
-| `ENGINE_PORT` | engine | `8080` | Port the engine listens on |
-| `POSTGRES_IMAGE` | compose, tests | `postgres:18.7-alpine` (in `mise.toml`) | Postgres image; declared once so compose and tests can't drift apart |
+| `BOLDLY_POSTGRES_PORT` | compose, `db:*` tasks | `5432` | Host port of the local Postgres |
+| `BOLDLY_POSTGRES_PASSWORD` | compose, `db:*` tasks | `boldly` | Password of the local dev database (not a secret) |
+| `BOLDLY_ENGINE_PORT` | engine | `8080` | Port the engine listens on |
+| `BOLDLY_POSTGRES_IMAGE` | compose, tests | `postgres:18.7-alpine` (in `mise.toml`) | Postgres image; declared once so compose and tests can't drift apart |
 | `BOLDLY_ENGINE_LOG_LEVEL` | engine | `info` | Lowest log level written: `debug`, `info`, `warn` or `error` (ADR 0007); anything else stops the engine at start |
-| `DATABASE_URL` | engine | set by `task engine` from the two `POSTGRES_*` values | Postgres connection string; the engine won't start without it |
+| `BOLDLY_ENGINE_DATABASE_URL` | engine | set by `task engine` from the two `BOLDLY_POSTGRES_*` values | Postgres connection string; the engine won't start without it |
 
 ## Repository layout
 | Path | What |

@@ -13,7 +13,7 @@ Full plan and roadmap: [docs/PLAN.md](docs/PLAN.md). Decisions and their reasons
   - realtime WS/SSE (Go)
   - events (Go, Watermill + CloudEvents/AsyncAPI)
 - UIs are React + Vite SPAs (TanStack, shadcn/ui) served as static files. They are API consumers like any other: `web` (public) and `ops` (back-office).
-- Keycloak is the IdP. Adapters use `AUTH_MODE=app|gateway|off`.
+- Keycloak is the IdP. Adapters use `BOLDLY_<ADAPTER>_AUTH_MODE=app|gateway|off`.
 - Observability: OpenTelemetry sent to Grafana LGTM, with dashboards as code.
 - Delivery:
   - monorepo
@@ -36,5 +36,5 @@ Full plan and roadmap: [docs/PLAN.md](docs/PLAN.md). Decisions and their reasons
 - Code and test organization (ADR 0006): one idea per file, every file starts with a comment saying what it holds, tests in `foo_test.go` next to `foo.go`, case names say "situation gives result". Tests run only via `task test` / `task test:quick`.
 - Domain terms come from [docs/glossary.md](docs/glossary.md). Use them unchanged in code, APIs and UI.
 - Commits follow Conventional Commits: `type(scope): description`. Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`. Scope is the area (`proto`, `deploy`, `engine`, `rest`, …).
-- Local settings have working defaults in the files; personal overrides (e.g. `POSTGRES_PORT`) go in the gitignored `mise.local.toml` under `[env]`.
-- Every new environment variable gets a row in the README "Configuration" table in the same commit.
+- Local settings have working defaults in the files; personal overrides (e.g. `BOLDLY_POSTGRES_PORT`) go in the gitignored `mise.local.toml` under `[env]`.
+- Settings (ADR 0008): programs read only environment variables, named `BOLDLY_<PART>_<SETTING>` (e.g. `BOLDLY_ENGINE_PORT`), all in one place at start-up. Every new one gets a row in the README "Configuration" table in the same commit.

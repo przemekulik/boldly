@@ -58,7 +58,7 @@ NodeTours (archived) is a ~1.3k-line Express app: cruises/rooms/customers/bookin
    - client-credentials for partners and agents.
    - roles for ops staff.
 
-   Adapters validate JWTs behind a flag (`AUTH_MODE=app|gateway|off`), so the "before/after" demo is literally moving auth from the app into the gateway.
+   Adapters validate JWTs behind a flag (`BOLDLY_<ADAPTER>_AUTH_MODE=app|gateway|off`), so the "before/after" demo is literally moving auth from the app into the gateway.
 
    **Internal (east-west) security story (late phase 12 only; early phases stay plain and simple).** The app code stays plain gRPC, and security layers are added as Kustomize components you toggle per demo:
    - *Before:* anything in the cluster can call the engine directly and bypass the gateway. You can demo that hole.
@@ -120,7 +120,7 @@ All four consumer types are in scope, phased in below.
 | 3 | Public UI v1 | content model first (ADR: descriptions, pictures, species, languages; then the content itself), `web` booking flow via REST |
 | 4 | k8s + GitOps | kind, CNPG, Kustomize components, Argo CD app-of-apps, reset Job + `demo/<customer>` branch flow, cosign/SBOM/Trivy, distroless |
 | 5 | Observability | OTel in all modules, LGTM, logs shipped to Loki and linked to traces, inspector drawer, dashboards |
-| 6 | Identity | Keycloak realm-as-code, UI login, partner client-creds, `AUTH_MODE` |
+| 6 | Identity | Keycloak realm-as-code, UI login, partner client-creds, `BOLDLY_<ADAPTER>_AUTH_MODE` |
 | 7 | GraphQL adapter | Rust adapter over Connect/gRPC |
 | 8 | Events + realtime | broker decision, CloudEvents, AsyncAPI, WS/SSE live availability & disruptions |
 | 9 | MCP + AI concierge | TS MCP server (search/hold/book tools), pgvector destination guides |
