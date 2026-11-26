@@ -19,17 +19,16 @@ import (
 // run must start the engine, and when told to stop, finish within a few seconds without an error,
 // logging that it started and that it is shutting down.
 func TestRunStopsCleanly(t *testing.T) {
-	// t.Setenv sets a setting for this test only, and restores it afterwards.
-	t.Setenv("BOLDLY_ENGINE_DATABASE_URL", testdb.URL(t, testdb.Seeded))
+	// The settings, built directly (loadConfig is tested in config_test.go).
 	port := freePort(t)
-	t.Setenv("BOLDLY_ENGINE_PORT", port)
+	cfg := config{databaseURL: testdb.URL(t, testdb.Seeded), port: port, logLevel: slog.LevelInfo}
 
 	// stop flips ctx to "stop": for run, the same as Ctrl+C.
 	ctx, stop := context.WithCancel(context.Background())
 	var logs bytes.Buffer // run's logger writes here, so we can check its lines at the end
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
 	done := make(chan error, 1)
-	go func() { done <- run(ctx, logger) }() // run the engine in the background
+	go func() { done <- run(ctx, cfg, logger) }() // run the engine in the background
 
 	// Wait until the engine answers a request, so we know it really started.
 	waitUntilServing(t, "http://127.0.0.1:"+port+service+"ListVoyages")
@@ -51,18 +50,6 @@ func TestRunStopsCleanly(t *testing.T) {
 	}
 	// After this test, testdb deletes the test database. That fails if run left a
 	// database connection open, so it also checks shutdown step 3.
-}
-
-// run must return an error (not start, and not crash) when BOLDLY_ENGINE_DATABASE_URL is empty.
-func TestRunWithoutDatabaseURL(t *testing.T) {
-	t.Setenv("BOLDLY_ENGINE_DATABASE_URL", "")
-	err := run(context.Background(), discard)
-	if err == nil {
-		t.Fatal("run did not return an error when BOLDLY_ENGINE_DATABASE_URL is empty")
-	}
-	if !strings.Contains(err.Error(), "BOLDLY_ENGINE_DATABASE_URL is not set") {
-		t.Fatalf("run returned the wrong error: %v", err)
-	}
 }
 
 // --- Helpers ---

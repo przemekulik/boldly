@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"log/slog"
 	"strings"
 	"testing"
 )
@@ -12,10 +13,7 @@ import (
 // One call gives one JSON line with the fields ADR 0007 requires.
 func TestLoggerWritesJSONLines(t *testing.T) {
 	var buf bytes.Buffer // the logger writes here instead of stdout
-	logger, err := newLogger(&buf, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	logger := newLogger(&buf, slog.LevelInfo)
 	logger.Info("engine started", "port", "8080")
 
 	var got map[string]any // any JSON object
@@ -32,31 +30,23 @@ func TestLoggerWritesJSONLines(t *testing.T) {
 	}
 }
 
-// BOLDLY_ENGINE_LOG_LEVEL decides which lines are written.
+// The level decides which lines are written. (Turning the setting's text into a level, and refusing
+// made-up ones, is tested in config_test.go.)
 func TestLoggerLevel(t *testing.T) {
 	tests := []struct {
 		name      string
-		level     string // the BOLDLY_ENGINE_LOG_LEVEL setting
-		wantErr   bool   // newLogger refuses the setting
-		wantDebug bool   // a DEBUG line is written
-		wantInfo  bool   // an INFO line is written
+		level     slog.Level // the lowest level written
+		wantDebug bool       // a DEBUG line is written
+		wantInfo  bool       // an INFO line is written
 	}{
-		{name: "empty level gives info", level: "", wantInfo: true},
-		{name: "debug writes debug lines", level: "debug", wantDebug: true, wantInfo: true},
-		{name: "upper case is accepted", level: "DEBUG", wantDebug: true, wantInfo: true},
-		{name: "warn skips info lines", level: "warn"},
-		{name: "made up level is refused", level: "loud", wantErr: true},
+		{name: "info skips debug lines", level: slog.LevelInfo, wantInfo: true},
+		{name: "debug writes debug lines", level: slog.LevelDebug, wantDebug: true, wantInfo: true},
+		{name: "warn skips info lines", level: slog.LevelWarn},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var buf bytes.Buffer
-			logger, err := newLogger(&buf, tt.level)
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("got error %v, want error: %v", err, tt.wantErr)
-			}
-			if err != nil {
-				return // refused, as wanted: there is no logger to check
-			}
+			logger := newLogger(&buf, tt.level)
 			logger.Debug("a debug line")
 			logger.Info("an info line")
 			if got := strings.Contains(buf.String(), "a debug line"); got != tt.wantDebug {

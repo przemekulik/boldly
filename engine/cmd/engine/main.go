@@ -3,9 +3,7 @@
 package main
 
 import (
-	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -23,29 +21,30 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	// The engine's logger (ADR 0007). If BOLDLY_ENGINE_LOG_LEVEL is wrong there is no logger yet, so that one message is plain text.
-	logger, err := newLogger(os.Stdout, os.Getenv("BOLDLY_ENGINE_LOG_LEVEL"))
+	cfg, err := loadConfig()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "BOLDLY_ENGINE_LOG_LEVEL:", err)
-		os.Exit(1) // end the program with a "failed" status
+		fmt.Fprintln(os.Stderr, "engine not started, these settings are wrong:")
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
-	logger = logger.With("kind", "app") // every line from here on gets "kind":"app"
 
-	if err := run(ctx, logger); err != nil {
+	// The engine's logger (ADR 0007).
+	logger := newLogger(os.Stdout, cfg.logLevel)
+	logger = logger.With("kind", "app") // every line from here on gets "kind":"app"
+	logger.Info("engine settings", "port", cfg.port, "log_level", cfg.logLevel)
+
+	if err := run(ctx, cfg, logger); err != nil {
 		logger.Error("engine stopped with an error", "error", err)
 		os.Exit(1)
 	}
 }
 
-// run starts the engine and keeps it running until ctx flips to "stop".
-// Then it shuts down cleanly and returns. Tests call it directly, each with a logger of its choice.
-func run(ctx context.Context, logger *slog.Logger) error {
-	dbURL := os.Getenv("BOLDLY_ENGINE_DATABASE_URL")
-	if dbURL == "" {
-		return errors.New("BOLDLY_ENGINE_DATABASE_URL is not set (task engine sets it for the local stack)")
-	}
+// run starts the engine with the settings in cfg (already checked by loadConfig) and keeps it running until
+// ctx flips to "stop". Then it shuts down cleanly and returns. Tests call it directly, each with settings and a
+// logger of its choice.
+func run(ctx context.Context, cfg config, logger *slog.Logger) error {
 	// A pool keeps a few connections open and lends them to requests, instead of connecting per request.
-	pool, err := pgxpool.New(ctx, dbURL)
+	pool, err := pgxpool.New(ctx, cfg.databaseURL)
 	if err != nil {
 		return fmt.Errorf("database config: %w", err)
 	}
@@ -55,9 +54,8 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	}
 
 	// shortcut: HTTP/1.1 only, enough for Connect+JSON; enable unencrypted HTTP/2 when a gRPC client arrives (phase 7).
-	port := cmp.Or(os.Getenv("BOLDLY_ENGINE_PORT"), "8080") // first non-empty value wins
 	srv := &http.Server{
-		Addr:              ":" + port,
+		Addr:              ":" + cfg.port,
 		Handler:           newHandler(pool, logger),
 		ReadHeaderTimeout: 5 * time.Second, // drop clients that never finish sending headers
 	}

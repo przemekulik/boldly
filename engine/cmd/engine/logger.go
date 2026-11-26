@@ -8,27 +8,16 @@ import (
 )
 
 // newLogger returns a logger that writes one JSON object per line to w (stdout in the engine,
-// memory in tests) and skips lines below level. level is the BOLDLY_ENGINE_LOG_LEVEL setting: debug, info,
-// warn or error; empty means info.
+// memory in tests) and skips lines below level. The level comes from the settings, where loadConfig has
+// already checked it (config.go).
 //
 // It adds no kind field: whoever uses it adds their own (kind=app, later kind=access),
 // because a field added twice would appear twice in the line.
-func newLogger(w io.Writer, level string) (*slog.Logger, error) {
-	var minLevel slog.Level // the zero value of slog.Level is slog.LevelInfo
-
-	// If level is empty, minLevel stays at its zero value (info). Otherwise, parse it.
-	if level != "" {
-		err := minLevel.UnmarshalText([]byte(level))
-		// If the level is invalid, return an error. The caller (main) will log it and exit.
-		if err != nil {
-			return nil, err
-		}
-	}
-
+func newLogger(w io.Writer, level slog.Level) *slog.Logger {
 	return slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{
-		Level:       minLevel,
+		Level:       level,
 		ReplaceAttr: utcTime,
-	})), nil
+	}))
 }
 
 // --- Helpers ---

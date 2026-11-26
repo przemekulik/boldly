@@ -1,0 +1,50 @@
+// config and loadConfig: the engine's settings, read from environment variables in one place at start-up (ADR 0008).
+
+package main
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"strconv"
+)
+
+// config holds the engine's settings, after loadConfig has filled in the defaults and checked every value.
+type config struct {
+	databaseURL string     // secret: it contains the database password, so it is never printed or logged
+	port        string     // the port the engine listens on, e.g. "8080"
+	logLevel    slog.Level // the lowest log level written
+}
+
+// loadConfig reads the engine's settings from environment variables (all listed in the README "Configuration"
+// table), fills in the defaults and checks every value. If any value is wrong, it returns all the problems
+// together, one per line, so they can all be fixed at once.
+func loadConfig() (config, error) {
+	var cfg config
+	var problems []error // every problem found; empty means all settings are fine
+
+	cfg.databaseURL = os.Getenv("BOLDLY_ENGINE_DATABASE_URL")
+	if cfg.databaseURL == "" {
+		problems = append(problems, errors.New("BOLDLY_ENGINE_DATABASE_URL is not set (task engine sets it for the local stack)"))
+	}
+
+	cfg.port = cmp.Or(os.Getenv("BOLDLY_ENGINE_PORT"), "8080") // cmp.Or: the first value that is not empty
+	port, err := strconv.Atoi(cfg.port)
+	if err != nil {
+		problems = append(problems, fmt.Errorf("BOLDLY_ENGINE_PORT %q is not a valid port number", cfg.port))
+	} else if port < 1 || port > 65535 {
+		problems = append(problems, fmt.Errorf("BOLDLY_ENGINE_PORT %q is not in the valid range 1-65535", cfg.port))
+	}
+
+	// An empty setting keeps the default: the zero value of slog.Level is info.
+	if level := os.Getenv("BOLDLY_ENGINE_LOG_LEVEL"); level != "" {
+		if err := cfg.logLevel.UnmarshalText([]byte(level)); err != nil {
+			problems = append(problems, fmt.Errorf("BOLDLY_ENGINE_LOG_LEVEL %q is not a log level (debug, info, warn or error)", level))
+		}
+	}
+
+	// errors.Join turns the list into one error that prints one problem per line; for an empty list it gives nil.
+	return cfg, errors.Join(problems...)
+}
