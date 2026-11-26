@@ -1,6 +1,6 @@
 # 0007: Logging and audit
 
-- Status: accepted
+- Status: accepted (amended 2026-11-26: `trace_id` following W3C Trace Context, to match the plan's trace propagation)
 - Date: 2026-11-20
 
 ## Context
@@ -35,7 +35,9 @@ These are the kinds our own code writes. Other programs (Postgres, Keycloak) kee
 ### 3. What a line looks like
 - One **JSON object per line**, written with Go's `log/slog`.
 - Every line has `time` (UTC), `level`, `kind` (`app`, `access` or `security`) and `msg`.
-  Lines that belong to a request also have `request_id`.
+  Lines that belong to a request also have `trace_id`: the trace id of the W3C Trace Context standard, taken from
+  the request's `traceparent` header, or created when there is none. Every program passes it on to the next, so the
+  lines of all programs that handled one request share it (and, from phase 5, link to its trace).
 - `msg` is a **fixed** short sentence; values go in their own fields
   (`"msg":"voyage not found","voyage_id":"…"`), so messages can be counted and grouped.
 - Levels: DEBUG (developer detail, off by default), INFO (normal events), WARN (unusual, but handled),
@@ -84,7 +86,7 @@ change.
 | `authorized_by` | whose rights the action used, e.g. `customer:4f1c…`. Equal to `actor` when people act for themselves. It does not mean anyone clicked "approve" |
 | `target` | the record's type and id, never its contents, e.g. `booking:BLD-7Q4K2` |
 | `via` | the adapter the request came through: `rest`, `graphql`, `mcp`, … |
-| `request_id` | links the record to the access and application lines of the same request |
+| `trace_id` | links the record to the access and application lines of the same request, in every program |
 
 **Each record names its fields from its own point of view.** A login token calls the person it is about the
 `sub` (subject); in an action's record that person is `authorized_by`. The translation happens once, where the
@@ -116,10 +118,10 @@ gateway is in front of it.
 
 ## Consequences
 - Each reader can filter their own kind (`kind`) from one stream, and every line of one request can be found by
-  `request_id`.
+  `trace_id`.
 - Audit records can't be lost or rewritten, and they prove delegated actions (`actor` vs `authorized_by`).
 - Logs hold ids, not personal data, so a person's data can be deleted from the database without searching logs.
-- Step 5d builds the JSON logs, `BOLDLY_ENGINE_LOG_LEVEL`, the access log with `request_id`, and `input.rejected`.
+- Step 5d builds the JSON logs, `BOLDLY_ENGINE_LOG_LEVEL`, the access log with `trace_id`, and `input.rejected`.
   Audit records come in phase 2; `access.denied` and real identities in phase 6; shipping to Loki in phase 5.
 - Until phase 6, `actor` and `authorized_by` hold placeholders.
 - The engine trusts that its callers have checked the login token. This is safe only while nobody else can reach
