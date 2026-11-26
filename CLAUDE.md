@@ -33,7 +33,7 @@ Full plan and roadmap: [docs/PLAN.md](docs/PLAN.md). Decisions and their reasons
 
 ## Conventions
 - File names (ADR 0004): tool/language convention first (`Taskfile.yaml`, Go/Rust `snake_case`, TS `kebab-case`), otherwise lowercase `kebab-case`. YAML is always `.yaml`.
-- Code and test organization (ADR 0006): one idea per file, every file starts with a comment saying what it holds, tests in `foo_test.go` next to `foo.go`, case names say "situation gives result". Tests run only via `task test` / `task test:quick`.
+- Code and test organization (ADR 0006): one idea per file, every file starts with a comment saying what it holds, tests in `foo_test.go` next to `foo.go`, case names say "situation gives result". Tests run only via `task test` / `task test-quick`.
 - Domain terms come from [docs/glossary.md](docs/glossary.md). Use them unchanged in code, APIs and UI.
 - Commits follow Conventional Commits: `type(scope): description`. Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`. Scope is the area (`proto`, `deploy`, `engine`, `rest`, …).
 - Local settings have working defaults in the files; personal overrides (e.g. `BOLDLY_POSTGRES_PORT`) go in the gitignored `mise.local.toml` under `[env]`.

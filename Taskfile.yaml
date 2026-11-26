@@ -6,21 +6,57 @@ vars:
     sh: echo "postgres://boldly:${BOLDLY_POSTGRES_PASSWORD:-boldly}@localhost:${BOLDLY_POSTGRES_PORT:-5432}/boldly?sslmode=disable"
 
 tasks:
+  # Names follow ADR 0009: area:action, plus a few short tasks at the top that only call area tasks.
+
   default:
     desc: List available tasks
     cmds:
       - task --list
     silent: true
 
+  # --- Short tasks: the everyday ones, and stages that run every area ---
+
   up:
-    desc: Start the local stack (docker compose)
+    desc: Start the local stack, migrate, and add the demo data if the database is empty
     cmds:
-      - docker compose -f deploy/compose/compose.yaml up -d --wait
+      - task: stack:up
+      - task: db:migrate
+      - task: db:seed-if-empty
 
   down:
     desc: Stop the local stack and delete its data
     cmds:
+      - task: stack:down
+
+  test:
+    desc: Run every program's tests (integration tests need Docker)
+    cmds:
+      - task: engine:test
+
+  test-quick:
+    desc: Run every program's tests that need no Docker (quick feedback while coding)
+    cmds:
+      - task: engine:test-quick
+
+  gen:
+    desc: Regenerate all generated code
+    cmds:
+      - task: proto:gen
+      - task: db:gen
+
+  # --- stack: the local services in docker compose ---
+
+  stack:up:
+    desc: Start the local stack (docker compose), without touching its data
+    cmds:
+      - docker compose -f deploy/compose/compose.yaml up -d --wait
+
+  stack:down:
+    desc: Stop the local stack and delete its data
+    cmds:
       - docker compose -f deploy/compose/compose.yaml down -v
+
+  # --- db: the local database ---
 
   db:migrate:
     desc: Apply database migrations (engine/migrations) to the local stack
@@ -37,21 +73,44 @@ tasks:
       # -c sets the date (empty = real today), then -f - reads the seed file from stdin, in the same session.
       - docker compose -f deploy/compose/compose.yaml exec -T postgres psql -q -U boldly -v ON_ERROR_STOP=1 -c "SET boldly.today = '{{.TODAY}}'" -f - < engine/seeds/baseline.sql
 
+  db:seed-if-empty:
+    internal: true # a building block of up
+    # status: if this command succeeds (there are voyages already), Task skips the task, so data is never overwritten.
+    status:
+      - test "$(docker compose -f deploy/compose/compose.yaml exec -T postgres psql -U boldly -tAc 'SELECT count(*) FROM voyage')" != 0
+    cmds:
+      - task: db:seed
+
   db:status:
     desc: Show which migrations are applied
     env: *goose
     cmds:
       - goose status
 
-  engine:
+  db:gen:
+    desc: Regenerate the Go code for the SQL queries (engine/queries → engine/internal/db)
+    cmds:
+      - sqlc generate
+
+  # --- proto: the API contract ---
+
+  proto:gen:
+    desc: Check the contract and regenerate its Go code (proto/ → gen/)
+    cmds:
+      - buf lint
+      - buf generate
+
+  # --- engine ---
+
+  engine:run:
     desc: Run the engine locally on :8080
     env:
       BOLDLY_ENGINE_DATABASE_URL: '{{.DB_URL}}'
     cmds:
       - go run ./engine/cmd/engine
 
-  test:
-    desc: Run all Go tests (integration tests need Docker)
+  engine:test:
+    desc: Run the engine's tests (integration tests need Docker)
     cmds:
       # shortcut: works around a gap in Testcontainers for Go (v0.45, the newest when written); remove it once
       # Testcontainers reads Docker contexts itself.
@@ -78,19 +137,14 @@ tasks:
         fi
         go test ./...
 
-  test:quick:
-    desc: Run only the tests that need no Docker (quick feedback while coding)
+  engine:test-quick:
+    desc: Run only the engine's tests that need no Docker
     cmds:
       - go test -short ./...
 
-  gen:
-    desc: Regenerate code (proto → gen/, SQL queries → engine/internal/db)
-    cmds:
-      - buf lint
-      - buf generate
-      - sqlc generate
+  # --- setup: preparing a machine ---
 
-  setup:
+  setup:tools:
     desc: Install the pinned tool versions from mise.toml
     cmds:
       - mise install

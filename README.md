@@ -28,11 +28,8 @@ Commands below show zsh; where your OS or shell differs, the linked tool docs co
 ## Quick start
 ```sh
 mise install          # install the pinned tools (go, task, buf, goose, …)
-task up               # start Postgres in docker compose
-task db:migrate       # create the schema
-task db:seed          # load the baseline scenario (dates count from today;
-                      # task db:seed TODAY=2026-12-01 counts from that date, e.g. to rehearse a demo)
-task engine           # run the engine on :8080
+task up               # start Postgres, create the schema, and load the demo data if the database is empty
+task engine:run       # run the engine on :8080
 ```
 
 In a second terminal:
@@ -41,7 +38,9 @@ curl -X POST localhost:8080/boldly.catalog.v1.CatalogService/ListVoyages \
   -H 'Content-Type: application/json' -d '{}'
 ```
 
-Run `task` to list every task. `task down` stops the stack and deletes its data.
+Run `task` to list every task; names follow `area:action` ([ADR 0009](docs/adr/0009-task-structure.md)).
+`task down` stops the stack and deletes its data. `task db:seed` replaces the data with fresh demo data (dates
+count from today; `task db:seed TODAY=2026-12-01` counts from that date, e.g. to rehearse a demo).
 
 ## Configuration
 Everything works with the defaults. To override a value on your machine, set it under `[env]` in a
@@ -56,7 +55,7 @@ names (e.g. `POSTGRES_PORT`); an old name in your `mise.local.toml` is now ignor
 | `BOLDLY_ENGINE_PORT` | engine | `8080` | Port the engine listens on |
 | `BOLDLY_POSTGRES_IMAGE` | compose, tests | `postgres:18.7-alpine` (in `mise.toml`) | Postgres image; declared once so compose and tests can't drift apart |
 | `BOLDLY_ENGINE_LOG_LEVEL` | engine | `info` | Lowest log level written: `debug`, `info`, `warn` or `error` (ADR 0007); anything else stops the engine at start |
-| `BOLDLY_ENGINE_DATABASE_URL` | engine | set by `task engine` from the two `BOLDLY_POSTGRES_*` values | Postgres connection string; the engine won't start without it |
+| `BOLDLY_ENGINE_DATABASE_URL` | engine | set by `task engine:run` from the two `BOLDLY_POSTGRES_*` values | Postgres connection string; the engine won't start without it |
 
 ## Repository layout
 | Path | What |

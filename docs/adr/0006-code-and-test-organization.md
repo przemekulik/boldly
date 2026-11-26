@@ -42,7 +42,7 @@ every language; a table then shows how each language does it. File *names* follo
     left behind. Each database test gets its own fresh copy of a test database.
 13. **Failure messages say "got …, want …"**: what happened, then what should have happened.
 14. **Slow tests mark themselves**, so they can be left out while coding. Tests are run only through `task`:
-    `task test` runs everything; `task test:quick` runs only the tests that need no Docker.
+    `task test` runs everything; `task test-quick` runs only the tests that need no Docker.
 
 ### How each language does it
 

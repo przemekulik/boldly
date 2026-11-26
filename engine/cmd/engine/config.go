@@ -27,7 +27,7 @@ func loadConfig() (config, error) {
 
 	cfg.databaseURL = os.Getenv("BOLDLY_ENGINE_DATABASE_URL")
 	if cfg.databaseURL == "" {
-		problems = append(problems, errors.New("BOLDLY_ENGINE_DATABASE_URL is not set (task engine sets it for the local stack)"))
+		problems = append(problems, errors.New("BOLDLY_ENGINE_DATABASE_URL is not set (task engine:run sets it for the local stack)"))
 	}
 
 	cfg.port = cmp.Or(os.Getenv("BOLDLY_ENGINE_PORT"), "8080") // cmp.Or: the first value that is not empty
