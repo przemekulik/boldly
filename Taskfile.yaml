@@ -42,6 +42,7 @@ tasks:
     desc: Run every area's checks (the same command CI runs)
     cmds:
       - task: proto:lint
+      - task: shared:lint
       - task: engine:lint
       - task: rest:lint
 
@@ -125,6 +126,13 @@ tasks:
     cmds:
       - task: rest:lint
       - oapi-codegen -config adapters/rest/oapi-codegen.yaml adapters/rest/openapi.yaml
+
+  # --- shared: Go code every Go program uses (internal/) ---
+
+  shared:lint:
+    desc: Check the shared Go code against Go's conventions (.golangci.yaml)
+    cmds:
+      - golangci-lint run ./internal/...
 
   # --- engine ---
 

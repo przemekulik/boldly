@@ -1,6 +1,6 @@
-// newLogger: the engine's logger, which writes JSON lines (ADR 0007).
+// NewLogger: the logger every Boldly Go program uses, which writes JSON lines (ADR 0007).
 
-package main
+package telemetry
 
 import (
 	"context"
@@ -10,15 +10,14 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// newLogger returns a logger that writes one JSON object per line to w (stdout in the engine,
-// memory in tests) and skips lines below level. The level comes from the settings, where loadConfig has
-// already checked it (config.go).
+// NewLogger returns a logger that writes one JSON object per line to w (stdout in a program, memory in tests) and
+// skips lines below level. The level comes from the program's settings, which have already checked it.
 //
 // Lines written with a request's ctx (InfoContext, ErrorContext, …) also get its trace_id (see traceHandler).
 //
-// It adds no kind field: whoever uses it adds their own (kind=app, later kind=access),
+// It adds no kind field: whoever uses it adds their own (app, access or security),
 // because a field added twice would appear twice in the line.
-func newLogger(w io.Writer, level slog.Level) *slog.Logger {
+func NewLogger(w io.Writer, level slog.Level) *slog.Logger {
 	return slog.New(traceHandler{slog.NewJSONHandler(w, &slog.HandlerOptions{
 		Level:       level,
 		ReplaceAttr: utcTime,

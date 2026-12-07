@@ -1,7 +1,7 @@
 // Unit tests for the access line (access_log.go). No database needed, so they also run in task test-quick:
 // instead of the real router, the middleware wraps a small fake handler.
 
-package main
+package telemetry
 
 import (
 	"bytes"
@@ -13,12 +13,12 @@ import (
 	"testing"
 )
 
-// serve sends r through withAccessLog wrapped around next, with a logger that writes to memory, and returns
+// serve sends r through WithAccessLog wrapped around next, with a logger that writes to memory, and returns
 // the log lines written, each as a JSON object, plus the raw text.
 func serve(t *testing.T, next http.Handler, r *http.Request) ([]map[string]any, string) {
 	t.Helper()
 	var buf bytes.Buffer
-	withAccessLog(next, newLogger(&buf, slog.LevelInfo)).ServeHTTP(httptest.NewRecorder(), r)
+	WithAccessLog(next, NewLogger(&buf, slog.LevelInfo)).ServeHTTP(httptest.NewRecorder(), r)
 
 	var lines []map[string]any
 	for _, text := range strings.Split(strings.TrimSpace(buf.String()), "\n") {
@@ -40,7 +40,7 @@ func respondWith(status int) http.Handler {
 
 // One request gives one access line with the fields agreed in step 5d (OpenTelemetry names, ADR 0007).
 func TestAccessLine(t *testing.T) {
-	lines, _ := serve(t, respondWith(http.StatusOK), httptest.NewRequest("POST", service+"GetVoyage", nil))
+	lines, _ := serve(t, respondWith(http.StatusOK), httptest.NewRequest("POST", "/boldly.catalog.v1.CatalogService/GetVoyage", nil))
 
 	if len(lines) != 1 {
 		t.Fatalf("got %d lines, want 1", len(lines))
@@ -51,7 +51,7 @@ func TestAccessLine(t *testing.T) {
 		"kind":                      "access",
 		"msg":                       "request finished",
 		"http.request.method":       "POST",
-		"url.path":                  service + "GetVoyage",
+		"url.path":                  "/boldly.catalog.v1.CatalogService/GetVoyage",
 		"http.response.status_code": float64(200), // JSON numbers are read back as float64
 	} {
 		if got[key] != want {
@@ -106,12 +106,12 @@ func TestAccessLineFollowsClientTrace(t *testing.T) {
 // access line. This proves the request's ctx, with its trace, reaches that code.
 func TestErrorAndAccessLinesShareTrace(t *testing.T) {
 	var buf bytes.Buffer
-	logger := newLogger(&buf, slog.LevelInfo)
+	logger := NewLogger(&buf, slog.LevelInfo)
 	failing := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		logger.ErrorContext(r.Context(), "request failed")
 		w.WriteHeader(http.StatusInternalServerError)
 	})
-	withAccessLog(failing, logger).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/", nil))
+	WithAccessLog(failing, logger).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/", nil))
 
 	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
 	if len(lines) != 2 {

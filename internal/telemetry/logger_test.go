@@ -1,6 +1,6 @@
-// Unit tests for the engine's logger (logger.go). No database needed, so they also run in task test-quick.
+// Unit tests for the logger (logger.go). No database needed, so they also run in task test-quick.
 
-package main
+package telemetry
 
 import (
 	"bytes"
@@ -17,14 +17,14 @@ import (
 // One call gives one JSON line with the fields ADR 0007 requires.
 func TestLoggerWritesJSONLines(t *testing.T) {
 	var buf bytes.Buffer // the logger writes here instead of stdout
-	logger := newLogger(&buf, slog.LevelInfo)
-	logger.Info("engine started", "port", "8080")
+	logger := NewLogger(&buf, slog.LevelInfo)
+	logger.Info("program started", "port", "8080")
 
 	var got map[string]any // any JSON object
 	if err := json.Unmarshal(buf.Bytes(), &got); err != nil {
 		t.Fatalf("line is not JSON: %v\n%s", err, buf.String())
 	}
-	for key, want := range map[string]string{"level": "INFO", "msg": "engine started", "port": "8080"} {
+	for key, want := range map[string]string{"level": "INFO", "msg": "program started", "port": "8080"} {
 		if got[key] != want {
 			t.Errorf("got %s %v, want %q", key, got[key], want)
 		}
@@ -50,7 +50,7 @@ func TestLoggerLevel(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var buf bytes.Buffer
-			logger := newLogger(&buf, tt.level)
+			logger := NewLogger(&buf, tt.level)
 			logger.Debug("a debug line")
 			logger.Info("an info line")
 			if got := strings.Contains(buf.String(), "a debug line"); got != tt.wantDebug {
@@ -63,15 +63,15 @@ func TestLoggerLevel(t *testing.T) {
 	}
 }
 
-// A line written with a request's ctx gets that request's trace_id, also from a logger made with With (as main
-// does, see the trap in traceHandler's WithAttrs); a line without a trace gets no trace_id.
+// A line written with a request's ctx gets that request's trace_id, also from a logger made with With (as programs
+// do, see the trap in traceHandler's WithAttrs); a line without a trace gets no trace_id.
 func TestLoggerAddsTraceID(t *testing.T) {
 	ctx := withTrace(httptest.NewRequest("POST", "/", nil)) // a request's ctx, with a new trace (trace.go)
 	want := trace.SpanContextFromContext(ctx).TraceID().String()
 	tests := []struct {
 		name        string
 		ctx         context.Context
-		withKind    bool   // the logger is made with With("kind", "app"), as in main
+		withKind    bool   // the logger is made with With("kind", "app"), as programs do
 		wantTraceID string // empty means: no trace_id field at all
 	}{
 		{name: "line with a trace gets its trace_id", ctx: ctx, wantTraceID: want},
@@ -81,7 +81,7 @@ func TestLoggerAddsTraceID(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var buf bytes.Buffer
-			logger := newLogger(&buf, slog.LevelInfo)
+			logger := NewLogger(&buf, slog.LevelInfo)
 			if tt.withKind {
 				logger = logger.With("kind", "app")
 			}

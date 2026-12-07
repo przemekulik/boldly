@@ -1,6 +1,6 @@
-// withAccessLog: the middleware that writes one access line per request (ADR 0007).
+// WithAccessLog: the middleware that writes one access line per request (ADR 0007).
 
-package main
+package telemetry
 
 import (
 	"log/slog"
@@ -9,9 +9,9 @@ import (
 	"github.com/felixge/httpsnoop"
 )
 
-// withAccessLog wraps next (the router), so that every request first gets a trace (withTrace) and, once next has
+// WithAccessLog wraps next (the router), so that every request first gets a trace (withTrace) and, once next has
 // answered, one access line with "kind":"access". The line uses OpenTelemetry's field names where they exist.
-func withAccessLog(next http.Handler, logger *slog.Logger) http.Handler {
+func WithAccessLog(next http.Handler, logger *slog.Logger) http.Handler {
 	logger = logger.With("kind", "access")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r = r.WithContext(withTrace(r))           // a copy of r whose ctx holds the trace

@@ -1,6 +1,6 @@
 // withTrace: gives each request a trace id, following the W3C Trace Context standard (ADR 0007).
 
-package main
+package telemetry
 
 import (
 	"context"

@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/przemekulik/boldly/internal/telemetry"
 )
 
 func main() {
@@ -25,7 +27,7 @@ func main() {
 	}
 
 	// The engine's logger (ADR 0007). It has no "kind" yet: each part of the engine adds its own.
-	logger := newLogger(os.Stdout, cfg.logLevel)
+	logger := telemetry.NewLogger(os.Stdout, cfg.logLevel)
 	appLogger := logger.With("kind", "app") // for main's own lines
 	appLogger.Info("engine settings", "port", cfg.port, "log_level", cfg.logLevel)
 

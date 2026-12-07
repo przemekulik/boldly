@@ -11,6 +11,7 @@ import (
 	"github.com/przemekulik/boldly/engine/internal/catalog"
 	"github.com/przemekulik/boldly/engine/internal/db"
 	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
+	"github.com/przemekulik/boldly/internal/telemetry"
 )
 
 // newHandler builds the router, which decides which code answers which address, and wraps it in the access log
@@ -20,5 +21,5 @@ func newHandler(pool *pgxpool.Pool, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	catalogService := catalog.NewService(db.New(pool), logger) // the catalog adds its own kinds
 	mux.Handle(catalogv1connect.NewCatalogServiceHandler(catalogService))
-	return withAccessLog(mux, logger)
+	return telemetry.WithAccessLog(mux, logger)
 }

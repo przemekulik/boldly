@@ -1,6 +1,6 @@
 // Unit tests for the trace id of a request (trace.go). No database needed, so they also run in task test-quick.
 
-package main
+package telemetry
 
 import (
 	"net/http/httptest"
@@ -24,7 +24,7 @@ func TestWithTrace(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := httptest.NewRequest("POST", "/", nil) // a made-up request, as the engine would receive it
+			r := httptest.NewRequest("POST", "/", nil) // a made-up request, as a program would receive it
 			if tt.traceparent != "" {
 				r.Header.Set("traceparent", tt.traceparent)
 			}
