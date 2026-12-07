@@ -69,3 +69,81 @@ func TestDatabaseFailureIsHidden(t *testing.T) {
 		})
 	}
 }
+
+// Input the engine refuses gives one security line (ADR 0007, input.rejected) with a fixed reason and without the
+// client's value; a valid but unknown id is a normal "not found", not a security event.
+func TestRejectedInputIsLogged(t *testing.T) {
+	var logs bytes.Buffer
+	svc := NewService(db.New(testdb.New(t, testdb.Seeded)), slog.New(slog.NewJSONHandler(&logs, nil)))
+
+	tests := []struct {
+		name        string
+		call        func() error
+		clientValue string // the value the client sent, which must not appear in the log; empty means not checked
+		wantReason  string // empty means: no security line at all
+	}{
+		{
+			name: "malformed id is rejected and logged",
+			call: func() error {
+				_, err := svc.GetVoyage(t.Context(), connect.NewRequest(&catalogv1.GetVoyageRequest{Id: "made-up-id-4711"}))
+				return err
+			},
+			clientValue: "made-up-id-4711",
+			wantReason:  "id is not a UUID",
+		},
+		{
+			name: "negative page size is rejected and logged",
+			call: func() error {
+				_, err := svc.ListVoyages(t.Context(), connect.NewRequest(&catalogv1.ListVoyagesRequest{PageSize: -1}))
+				return err
+			},
+			wantReason: "page_size is negative",
+		},
+		{
+			name: "made-up page token is rejected and logged",
+			call: func() error {
+				_, err := svc.ListVoyages(t.Context(), connect.NewRequest(&catalogv1.ListVoyagesRequest{PageToken: "made-up-token-4711"}))
+				return err
+			},
+			clientValue: "made-up-token-4711",
+			wantReason:  "page_token is not valid",
+		},
+		{
+			name: "unknown id is not a security event",
+			call: func() error {
+				_, err := svc.GetVoyage(t.Context(), connect.NewRequest(&catalogv1.GetVoyageRequest{Id: "00000003-0000-7000-8000-000000000099"}))
+				return err
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			logs.Reset() // keep only this call's log lines
+			err := tt.call()
+
+			if tt.wantReason == "" {
+				if logs.Len() != 0 {
+					t.Errorf("got log %q, want no line", logs.String())
+				}
+				return
+			}
+			if connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Errorf("got error %v, want code invalid_argument", err)
+			}
+			var line map[string]any
+			if err := json.Unmarshal(logs.Bytes(), &line); err != nil { // fails if there are 0 or 2+ lines
+				t.Fatalf("got log %q, want exactly one JSON line", logs.String())
+			}
+			for key, want := range map[string]string{
+				"level": "WARN", "kind": "security", "event": "input.rejected", "reason": tt.wantReason,
+			} {
+				if line[key] != want {
+					t.Errorf("got %s %v, want %q", key, line[key], want)
+				}
+			}
+			if tt.clientValue != "" && bytes.Contains(logs.Bytes(), []byte(tt.clientValue)) {
+				t.Errorf("the client's value %q appears in the log: %s", tt.clientValue, logs.String())
+			}
+		})
+	}
+}

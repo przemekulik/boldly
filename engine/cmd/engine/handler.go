@@ -18,7 +18,7 @@ import (
 // each part adds its own.
 func newHandler(pool *pgxpool.Pool, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
-	catalogService := catalog.NewService(db.New(pool), logger.With("kind", "app"))
+	catalogService := catalog.NewService(db.New(pool), logger) // the catalog adds its own kinds
 	mux.Handle(catalogv1connect.NewCatalogServiceHandler(catalogService))
 	return withAccessLog(mux, logger)
 }

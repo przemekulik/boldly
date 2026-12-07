@@ -23,7 +23,7 @@ func (s *Service) GetVoyage(
 	id := req.Msg.GetId()
 	// Reject malformed IDs here, so the database only ever sees valid UUIDs.
 	if err := new(pgtype.UUID).Scan(id); err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("voyage id %q is not a UUID", id))
+		return nil, s.logAndReject(ctx, "id is not a UUID", fmt.Errorf("voyage id %q is not a UUID", id))
 	}
 	row, err := s.q.GetVoyage(ctx, id)
 	// The database reports "nothing found" as an error, so this check must come before the general one below.

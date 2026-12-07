@@ -21,12 +21,20 @@ import (
 
 // Service answers CatalogService calls from the database.
 type Service struct {
-	q      *db.Queries
-	logger *slog.Logger // where its log lines go; whoever creates the Service decides (stdout in the engine, memory in tests)
+	q              *db.Queries
+	appLogger      *slog.Logger // for errors that are our fault ("kind":"app")
+	securityLogger *slog.Logger // for input we refuse ("kind":"security")
 }
 
-// NewService returns a Service that reads from the database through q and writes its log lines to logger.
-func NewService(q *db.Queries, logger *slog.Logger) *Service { return &Service{q: q, logger: logger} }
+// NewService returns a Service that reads from the database through q and writes its log lines to logger. Whoever
+// creates the Service decides where they go (stdout in the engine, memory in tests); the Service adds the kind.
+func NewService(q *db.Queries, logger *slog.Logger) *Service {
+	return &Service{
+		q:              q,
+		appLogger:      logger.With("kind", "app"),
+		securityLogger: logger.With("kind", "security"),
+	}
+}
 
 // Compile-time check that Service implements the generated interface.
 var _ catalogv1connect.CatalogServiceHandler = (*Service)(nil)
@@ -85,6 +93,14 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow) ([]*c
 // and returns a generic one, so details about our system never reach clients. ctx is the request's, like every
 // function on a request's path receives it.
 func (s *Service) logAndHide(ctx context.Context, err error) error {
-	s.logger.ErrorContext(ctx, "request failed", "error", err)
+	s.appLogger.ErrorContext(ctx, "request failed", "error", err)
 	return connect.NewError(connect.CodeInternal, errors.New("internal error"))
+}
+
+// logAndReject is for input the client got wrong: it writes one security line (ADR 0007, input.rejected) with a
+// fixed reason, and returns err to the client as "invalid argument". The reason never holds the client's value:
+// that can be anything, including personal data, and doesn't belong in our log.
+func (s *Service) logAndReject(ctx context.Context, reason string, err error) error {
+	s.securityLogger.WarnContext(ctx, "input rejected", "event", "input.rejected", "reason", reason)
+	return connect.NewError(connect.CodeInvalidArgument, err)
 }

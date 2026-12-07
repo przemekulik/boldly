@@ -26,7 +26,7 @@ func (s *Service) ListVoyages(
 	size := req.Msg.GetPageSize()
 	switch {
 	case size < 0:
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("page_size must not be negative"))
+		return nil, s.logAndReject(ctx, "page_size is negative", errors.New("page_size must not be negative"))
 	case size == 0:
 		size = defaultPageSize
 	case size > maxPageSize:
@@ -34,7 +34,7 @@ func (s *Service) ListVoyages(
 	}
 	after, err := decodePageToken(req.Msg.GetPageToken())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, s.logAndReject(ctx, "page_token is not valid", err)
 	}
 
 	// Ask for one voyage more than the page holds: if it comes back, there is a next page.
