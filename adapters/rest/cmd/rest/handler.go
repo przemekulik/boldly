@@ -10,13 +10,14 @@ import (
 
 	"github.com/przemekulik/boldly/adapters/rest"
 	"github.com/przemekulik/boldly/adapters/rest/internal/api"
+	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
 	"github.com/przemekulik/boldly/internal/telemetry"
 )
 
 // newHandler builds the router: the API's own addresses come from the generated code (internal/api), which calls
 // server's methods; around them it adds the OpenAPI file and a Problem Details answer for unknown addresses.
-// logger has no "kind" yet: each part adds its own.
-func newHandler(logger *slog.Logger) http.Handler {
+// logger has no "kind" yet: each part adds its own. engine is the client server's methods ask.
+func newHandler(logger *slog.Logger, engine catalogv1connect.CatalogServiceClient) http.Handler {
 	appLogger := logger.With("kind", "app")
 	mux := http.NewServeMux()
 
@@ -49,7 +50,7 @@ func newHandler(logger *slog.Logger) http.Handler {
 		appLogger.ErrorContext(r.Context(), "request failed", "error", err)
 		writeProblem(w, http.StatusInternalServerError, "internal error")
 	}
-	strict := api.NewStrictHandlerWithOptions(server{}, nil, api.StrictHTTPServerOptions{
+	strict := api.NewStrictHandlerWithOptions(server{engine: engine}, nil, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  badRequest,
 		ResponseErrorHandlerFunc: internalError,
 	})

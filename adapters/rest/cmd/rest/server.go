@@ -7,10 +7,13 @@ import (
 	"errors"
 
 	"github.com/przemekulik/boldly/adapters/rest/internal/api"
+	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
 )
 
 // server answers the REST API's operations by asking the engine.
-type server struct{}
+type server struct {
+	engine catalogv1connect.CatalogServiceClient // the engine's catalog; a fake one in tests
+}
 
 // Compile-time check that server has every method the generated code calls.
 var _ api.StrictServerInterface = server{}

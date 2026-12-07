@@ -18,7 +18,7 @@ import (
 // The running adapter serves its own OpenAPI file, exactly as it is in the repo.
 func TestOpenAPIFileIsServed(t *testing.T) {
 	w := httptest.NewRecorder()
-	newHandler(slog.New(slog.DiscardHandler)).ServeHTTP(w, httptest.NewRequest("GET", "/v1/openapi.yaml", nil))
+	newHandler(slog.New(slog.DiscardHandler), nil).ServeHTTP(w, httptest.NewRequest("GET", "/v1/openapi.yaml", nil))
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("got status %d, want 200", w.Code)
@@ -49,7 +49,7 @@ func TestErrorsAreProblemDetails(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			w := httptest.NewRecorder()
-			newHandler(slog.New(slog.DiscardHandler)).ServeHTTP(w, httptest.NewRequest("GET", tt.path, nil))
+			newHandler(slog.New(slog.DiscardHandler), nil).ServeHTTP(w, httptest.NewRequest("GET", tt.path, nil))
 
 			if w.Code != tt.wantStatus {
 				t.Errorf("got status %d, want %d", w.Code, tt.wantStatus)
