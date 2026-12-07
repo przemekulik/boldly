@@ -126,4 +126,6 @@ gateway is in front of it.
 - Until phase 6, `actor` and `authorized_by` hold placeholders.
 - The engine trusts that its callers have checked the login token. This is safe only while nobody else can reach
   the engine; east-west security (phase 12) enforces that.
-- Field names for the access log are decided in step 5d, chunk 2.
+- The access line uses OpenTelemetry's names where one exists (`http.request.method`, `url.path`,
+  `http.response.status_code`), plus `duration_ms` and `trace_id`. It never holds the client's IP address, headers,
+  bodies or the query string.

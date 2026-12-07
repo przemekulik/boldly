@@ -3,24 +3,56 @@
 package main
 
 import (
+	"context"
 	"io"
 	"log/slog"
+
+	"go.opentelemetry.io/otel/trace"
 )
 
 // newLogger returns a logger that writes one JSON object per line to w (stdout in the engine,
 // memory in tests) and skips lines below level. The level comes from the settings, where loadConfig has
 // already checked it (config.go).
 //
+// Lines written with a request's ctx (InfoContext, ErrorContext, …) also get its trace_id (see traceHandler).
+//
 // It adds no kind field: whoever uses it adds their own (kind=app, later kind=access),
 // because a field added twice would appear twice in the line.
 func newLogger(w io.Writer, level slog.Level) *slog.Logger {
-	return slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{
+	return slog.New(traceHandler{slog.NewJSONHandler(w, &slog.HandlerOptions{
 		Level:       level,
 		ReplaceAttr: utcTime,
-	}))
+	})})
 }
 
 // --- Helpers ---
+
+// traceHandler sits in front of the JSON handler: for every line whose ctx carries a trace (trace.go), it adds the
+// field trace_id, then passes the line on. The JSON handler is embedded (listed without a field name), so
+// traceHandler gets all its methods; it replaces only Handle, WithAttrs and WithGroup.
+//
+// shortcut: our own stop-gap; from phase 5, OpenTelemetry's slog bridge adds trace_id instead.
+type traceHandler struct{ slog.Handler }
+
+// Handle is called once for every line written, with the ctx the line was written with.
+func (h traceHandler) Handle(ctx context.Context, r slog.Record) error {
+	if sc := trace.SpanContextFromContext(ctx); sc.IsValid() {
+		r.AddAttrs(slog.String("trace_id", sc.TraceID().String()))
+	}
+
+	return h.Handler.Handle(ctx, r)
+}
+
+// WithAttrs is called by logger.With(…), e.g. With("kind", "app"). The JSON handler builds the new handler; we
+// put a traceHandler in front of it again, or every logger made with With would lose trace_id.
+func (h traceHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return traceHandler{h.Handler.WithAttrs(attrs)}
+}
+
+// WithGroup is called by logger.WithGroup(…); for the same reason as WithAttrs, it keeps traceHandler in front.
+func (h traceHandler) WithGroup(name string) slog.Handler {
+	return traceHandler{h.Handler.WithGroup(name)}
+}
 
 // utcTime writes every line's time in UTC (ADR 0007), whatever the machine's time zone.
 // slog calls it for each field of each line, just before writing it.

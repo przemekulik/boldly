@@ -1,4 +1,4 @@
-// newHandler: the router, which decides which code answers which address.
+// newHandler: the router, which decides which code answers which address, wrapped in the access log.
 
 package main
 
@@ -13,10 +13,12 @@ import (
 	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
 )
 
-// newHandler builds the router: it decides which code answers which address.
-// run uses it for the real server; main_test.go uses it for a test server.
+// newHandler builds the router, which decides which code answers which address, and wraps it in the access log
+// middleware. run uses it for the real server; main_test.go uses it for a test server. logger has no "kind" yet:
+// each part adds its own.
 func newHandler(pool *pgxpool.Pool, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle(catalogv1connect.NewCatalogServiceHandler(catalog.NewService(db.New(pool), logger)))
-	return mux
+	catalogService := catalog.NewService(db.New(pool), logger.With("kind", "app"))
+	mux.Handle(catalogv1connect.NewCatalogServiceHandler(catalogService))
+	return withAccessLog(mux, logger)
 }
