@@ -116,10 +116,16 @@ tasks:
 
   # --- rest: the REST adapter ---
 
+  rest:run:
+    desc: Run the REST adapter locally on :8081 (it asks the engine on :8080)
+    cmds:
+      - go run ./adapters/rest/cmd/rest
+
   rest:lint:
-    desc: Check the REST API's OpenAPI file against best-practice rules (.spectral.yaml)
+    desc: Check the REST adapter's OpenAPI file (.spectral.yaml) and Go code (.golangci.yaml)
     cmds:
       - spectral lint --fail-severity warn adapters/rest/openapi.yaml
+      - golangci-lint run ./adapters/rest/...
 
   rest:gen:
     desc: Check the OpenAPI file and regenerate its Go code (openapi.yaml → adapters/rest/internal/api)
