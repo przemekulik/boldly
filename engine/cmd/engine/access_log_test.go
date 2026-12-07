@@ -33,7 +33,7 @@ func serve(t *testing.T, next http.Handler, r *http.Request) ([]map[string]any, 
 
 // respondWith is a fake handler that answers every request with the given status.
 func respondWith(status int) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(status)
 	})
 }
@@ -77,7 +77,7 @@ func TestAccessLineStatus(t *testing.T) {
 		{name: "not found gives 404", next: respondWith(http.StatusNotFound), want: 404},
 		{name: "our fault gives 500", next: respondWith(http.StatusInternalServerError), want: 500},
 		{name: "body without a status gives 200, Go's default", want: 200,
-			next: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("{}")) })},
+			next: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("{}")) })},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

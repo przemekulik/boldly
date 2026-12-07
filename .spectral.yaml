@@ -1,0 +1,2 @@
+# Rules for checking OpenAPI files with Spectral: its built-in best-practice set for OpenAPI.
+extends: ["spectral:oas"]

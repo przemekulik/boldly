@@ -1,5 +1,7 @@
 [tools]
+"aqua:golangci/golangci-lint" = "2.15.0"
 "aqua:pressly/goose" = "3.30.1"
+"aqua:stoplightio/spectral" = "6.17.1"
 buf = "1.75.0"
 go = "1.27.4"
 "go:connectrpc.com/connect/cmd/protoc-gen-connect-go" = "1.21.1"

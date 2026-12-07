@@ -1,0 +1,12 @@
+# Go checks (golangci-lint): the standard set, plus Go's naming and comment conventions (revive) and testing
+# helpers (usetesting).
+version: "2"
+linters:
+  default: standard
+  enable:
+    - revive
+    - usetesting
+  exclusions:
+    presets:
+      # Don't require checking errors nobody can act on: Close, Flush, printing, and similar.
+      - std-error-handling

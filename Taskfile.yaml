@@ -38,6 +38,13 @@ tasks:
     cmds:
       - task: engine:test-quick
 
+  lint:
+    desc: Run every area's checks (the same command CI runs)
+    cmds:
+      - task: proto:lint
+      - task: engine:lint
+      - task: rest:lint
+
   gen:
     desc: Regenerate all generated code
     cmds:
@@ -94,11 +101,23 @@ tasks:
 
   # --- proto: the API contract ---
 
+  proto:lint:
+    desc: Check the contract against Buf's rules (buf.yaml)
+    cmds:
+      - buf lint
+
   proto:gen:
     desc: Check the contract and regenerate its Go code (proto/ → gen/)
     cmds:
-      - buf lint
+      - task: proto:lint
       - buf generate
+
+  # --- rest: the REST adapter ---
+
+  rest:lint:
+    desc: Check the REST API's OpenAPI file against best-practice rules (.spectral.yaml)
+    cmds:
+      - spectral lint --fail-severity warn adapters/rest/openapi.yaml
 
   # --- engine ---
 
@@ -141,6 +160,11 @@ tasks:
     desc: Run only the engine's tests that need no Docker
     cmds:
       - go test -short ./...
+
+  engine:lint:
+    desc: Check the engine's Go code against Go's conventions (.golangci.yaml)
+    cmds:
+      - golangci-lint run ./engine/...
 
   # --- setup: preparing a machine ---
 

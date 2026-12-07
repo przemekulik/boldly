@@ -1,6 +1,6 @@
 # 0009: Task structure
 
-- Status: accepted
+- Status: accepted (amended 2026-12-07: rule 6, checks)
 - Date: 2026-11-26
 
 ## Context
@@ -46,8 +46,19 @@ data **only if the database is empty**. So one `up` gives a working database, al
 overwrites data someone is working with. Replacing the data on purpose stays a separate task (`db:seed`, later
 `demo:reset`).
 
+### 6. Checks: `area:lint` and the `lint` stage
+- Each area whose files can be checked has an **`area:lint`** task (`proto:lint`, `engine:lint`, `rest:lint`).
+- The **`lint`** stage task runs them all. CI runs exactly `task lint`, so a check that passes locally passes in CI.
+- An area's **`gen`** task calls its `lint` first, so code is never generated from a file that fails its checks.
+- Editor plugins and Claude hooks give quicker feedback while editing, but they are extras: `task lint` is the check
+  that counts.
+
+Why: checks were added one tool at a time, each wired in differently (one inside a gen task, one as a hook, one
+only in the editor). With one rule, every check can be run the same way, by a person or by CI.
+
 ## Consequences
 - Task names can be guessed: `<part>:<verb>`. `task --list` groups each part's tasks together.
-- "Run every test" is one command (`task test`), for people and for CI, without repeating any commands.
+- "Run every test" is one command (`task test`), and "run every check" is another (`task lint`), for people and for
+  CI, without repeating any commands.
 - After `down`, one `up` is enough to work again.
 - Existing tasks are renamed to follow these rules.
