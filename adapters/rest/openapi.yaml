@@ -1,0 +1,219 @@
+# Boldly REST API, described in OpenAPI.
+openapi: 3.0.3
+info:
+  title: Boldly REST API
+  version: 1.0.0
+  description: Boldly runs expedition cruises to the frontier of space. This API lists its voyages.
+  contact:
+    name: Boldly API team
+    email: api@boldly.example
+
+servers:
+  - url: http://localhost:8081
+    description: Local development
+
+tags:
+  - name: voyages
+    description: Scheduled departures of Boldly's starships.
+
+paths:
+  /v1/voyages:
+    get:
+      operationId: listVoyages
+      tags: [voyages]
+      summary: List voyages
+      description: Lists voyages, soonest departure first, one page at a time. Each voyage comes with its starship and itinerary.
+      parameters:
+        - name: pageSize
+          in: query
+          description: Max voyages to return. Omitted or 0 means the server default (20); more than 100 is reduced to 100.
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+        - name: pageToken
+          in: query
+          description: The nextPageToken of a previous page. Omitted for the first page.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page of voyages.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoyagePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/voyages/{id}:
+    get:
+      operationId: getVoyage
+      tags: [voyages]
+      summary: Get a voyage
+      description: Returns one voyage by its ID, with its starship and itinerary.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The voyage.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Voyage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  schemas:
+    VoyagePage:
+      type: object
+      required: [voyages]
+      properties:
+        voyages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Voyage"
+        nextPageToken:
+          type: string
+          description: Pass as pageToken to get the next page. Missing on the last page.
+
+    Voyage:
+      description: One scheduled departure of a starship. The thing a guest books.
+      type: object
+      required: [id, name, starship, departsAt, departsAtGsd, returnsAt, returnsAtGsd, status, itinerary]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Marketing name.
+          example: Nebula Rim Expedition
+        starship:
+          $ref: "#/components/schemas/Starship"
+        departsAt:
+          type: string
+          format: date-time
+        departsAtGsd:
+          type: string
+          description: |
+            departsAt as a Galactic Standard Date, Boldly's in-universe date: the year plus 1000, then the
+            fraction of the year that has passed, to 3 decimals.
+          example: "3026.882"
+        returnsAt:
+          type: string
+          format: date-time
+        returnsAtGsd:
+          type: string
+          description: returnsAt as a Galactic Standard Date.
+        status:
+          type: string
+          enum: [scheduled, delayed, cancelled, completed]
+        itinerary:
+          type: array
+          description: Port calls in visiting order.
+          items:
+            $ref: "#/components/schemas/PortCall"
+
+    Starship:
+      description: A vessel that carries guests.
+      type: object
+      required: [id, name, registry]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        registry:
+          type: string
+          description: Registry code.
+          example: BSV-1701
+
+    PortCall:
+      description: One stop of a voyage at a destination.
+      type: object
+      required: [destination, arrivesAt, arrivesAtGsd, departsAt, departsAtGsd]
+      properties:
+        destination:
+          $ref: "#/components/schemas/Destination"
+        arrivesAt:
+          type: string
+          format: date-time
+        arrivesAtGsd:
+          type: string
+          description: arrivesAt as a Galactic Standard Date.
+        departsAt:
+          type: string
+          format: date-time
+        departsAtGsd:
+          type: string
+          description: departsAt as a Galactic Standard Date.
+
+    Destination:
+      description: A place a starship can stop.
+      type: object
+      required: [id, name, kind]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [planet, moon, station]
+
+    Problem:
+      description: An error, as Problem Details (RFC 9457).
+      type: object
+      required: [title, status]
+      properties:
+        type:
+          type: string
+          description: A link that identifies the kind of problem; "about:blank" when the status says it all.
+          default: about:blank
+        title:
+          type: string
+          description: A short summary of the kind of problem, the same for every occurrence.
+          example: Not Found
+        status:
+          type: integer
+          description: The HTTP status code.
+          example: 404
+        detail:
+          type: string
+          description: What went wrong in this case.
+          example: voyage "00000003-0000-7000-8000-000000000099" not found
+
+  responses:
+    BadRequest:
+      description: The request's input is not valid.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotFound:
+      description: Nothing exists at this address.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    InternalError:
+      description: Something went wrong on our side. The answer holds no details; try again later.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
