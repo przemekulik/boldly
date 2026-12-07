@@ -115,7 +115,7 @@ All four consumer types are in scope, phased in below.
 | # | Phase | Outcome |
 |---|---|---|
 | 0 | Foundations | new repo, name, domain glossary, monorepo layout, `mise` tool pins, Taskfile, ADRs |
-| 1 | Walking skeleton | Postgres schema + seed, Go engine (catalog read), logging foundation (ADR, `slog` JSON, access logs, request IDs), REST adapter, compose, CI → GHCR |
+| 1 | Walking skeleton | Postgres schema + seed, Go engine (catalog read), logging foundation (ADR, `slog` JSON, access logs, `trace_id`), REST adapter, compose, CI → GHCR |
 | 2 | Booking core + reset | holds → confirm, no overbooking, idempotency keys, outbox table, audit records (same transaction as the change), relative-date scenario seeds, `task demo:reset` |
 | 3 | Public UI v1 | content model first (ADR: descriptions, pictures, species, languages; then the content itself), `web` booking flow via REST |
 | 4 | k8s + GitOps | kind, CNPG, Kustomize components, Argo CD app-of-apps, reset Job + `demo/<customer>` branch flow, cosign/SBOM/Trivy, distroless |
