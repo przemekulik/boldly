@@ -50,6 +50,7 @@ tasks:
     cmds:
       - task: proto:gen
       - task: db:gen
+      - task: rest:gen
 
   # --- stack: the local services in docker compose ---
 
@@ -118,6 +119,12 @@ tasks:
     desc: Check the REST API's OpenAPI file against best-practice rules (.spectral.yaml)
     cmds:
       - spectral lint --fail-severity warn adapters/rest/openapi.yaml
+
+  rest:gen:
+    desc: Check the OpenAPI file and regenerate its Go code (openapi.yaml → adapters/rest/internal/api)
+    cmds:
+      - task: rest:lint
+      - oapi-codegen -config adapters/rest/oapi-codegen.yaml adapters/rest/openapi.yaml
 
   # --- engine ---
 

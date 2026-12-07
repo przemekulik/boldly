@@ -1,3 +1,4 @@
 # Collapse generated code in GitHub diffs
 gen/** linguist-generated=true
 engine/internal/db/** linguist-generated=true
+adapters/rest/internal/api/*.gen.go linguist-generated=true

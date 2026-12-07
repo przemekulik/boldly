@@ -1,0 +1,7 @@
+# Settings for generating Go code from openapi.yaml (task rest:gen). The generated file is committed, like gen/go/.
+package: api
+output: adapters/rest/internal/api/api.gen.go
+generate:
+  models: true           # Go types for the schemas (Voyage, Problem, …)
+  std-http-server: true  # a router built on Go's own http.ServeMux, like the engine's
+  strict-server: true    # one Go method per operation, with typed inputs and answers
