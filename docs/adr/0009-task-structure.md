@@ -41,10 +41,11 @@ area moves to its own Taskfile in its own folder (e.g. `engine/Taskfile.yaml`), 
 area's name, so task names do not change.
 
 ### 5. What `up` does
-`up` starts the stack, applies the migrations (always safe: already applied ones are skipped) and adds the demo
-data **only if the database is empty**. So one `up` gives a working database, also after `down`, and it never
-overwrites data someone is working with. Replacing the data on purpose stays a separate task (`db:seed`, later
-`demo:reset`).
+`stack:up` starts PostgreSQL, applies the migrations (always safe: already applied ones are skipped) and adds the
+demo data **only if the database is empty**. So it gives a working database, also after `down`, and it never
+overwrites data someone is working with. Each program's `up` (`engine:up`, `rest:up`) first calls the `up` of what it
+needs, then starts the program; `up` starts everything. Replacing the data on purpose stays a separate task
+(`db:seed`, later `demo:reset`).
 
 ### 6. Checks: `area:lint` and the `lint` stage
 - Each area whose files can be checked has an **`area:lint`** task (`proto:lint`, `engine:lint`, `rest:lint`).
