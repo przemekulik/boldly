@@ -34,7 +34,8 @@ the same `trace_id` in both lines, so you can follow it ([ADR 0007](../adr/0007-
 - **generated code**: Go code a tool writes from a contract or an SQL query
   ([Working on the code](../guides/develop.md#after-a-contract-or-sql-query-changes-generate-code-again)).
 - **Connect**: how adapters call the engine: protobuf messages over ordinary HTTP.
-- **stack**: the services that run in Docker (today only PostgreSQL), started by `task up`.
+- **stack**: what every program needs underneath (today only PostgreSQL), started by `task stack:up`; `task up`
+  starts it and then the programs, each in its own container.
 - **demo data** (seed): the voyages, starships and destinations loaded into the database. Dates count from today, so
   a demo always looks current.
 - **Problem Details**: the REST API's error format ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)): JSON with

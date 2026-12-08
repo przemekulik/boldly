@@ -4,8 +4,19 @@
 version: '3'
 
 tasks:
+  up:
+    desc: Build the REST adapter from the working copy and start it in Docker on :8081 (starts the engine first)
+    cmds:
+      - task: :engine:up # the leading ":" means a task named from the top Taskfile
+      - '{{.COMPOSE}} up -d --wait --build rest'
+
+  stop:
+    desc: Stop the REST adapter in Docker (the engine keeps running)
+    cmds:
+      - '{{.COMPOSE}} stop rest'
+
   run:
-    desc: Run the REST adapter locally on :8081 (it asks the engine on :8080)
+    desc: Run the REST adapter from the source code on :8081 (it asks the engine on :8080; stop it in Docker first)
     cmds:
       - go run ./adapters/rest/cmd/rest
 

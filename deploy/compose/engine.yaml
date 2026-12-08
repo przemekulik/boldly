@@ -1,0 +1,23 @@
+# engine.yaml: the engine, built from the working copy. Included by compose.yaml.
+
+services:
+  # Inside Docker it listens on 0.0.0.0:8080 (every connection, so other containers reach it); from the Mac it is at
+  # 127.0.0.1:BOLDLY_ENGINE_PORT, the same address as when run from code.
+  engine:
+    build:
+      context: ../.. # the repo root: the recipe copies the whole Go module
+      dockerfile: deploy/docker/go.Dockerfile
+      args:
+        PROGRAM: ./engine/cmd/engine
+    # :local marks an image built on this machine from the working copy; CI tags only sha-<commit> and versions.
+    image: ghcr.io/przemekulik/boldly/engine:local
+    environment:
+      BOLDLY_ENGINE_HOST: 0.0.0.0
+      BOLDLY_ENGINE_PORT: "8080"
+      # "postgres" is a service name (postgres.yaml): inside Docker, compose makes each service name a host name.
+      BOLDLY_ENGINE_DATABASE_URL: postgres://boldly:${BOLDLY_POSTGRES_PASSWORD:-boldly}@postgres:5432/boldly?sslmode=disable
+    ports:
+      - "127.0.0.1:${BOLDLY_ENGINE_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy

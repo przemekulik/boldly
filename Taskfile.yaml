@@ -4,6 +4,8 @@ vars:
   # The local Postgres from compose; BOLDLY_POSTGRES_* overrides come from mise.local.toml.
   DB_URL:
     sh: echo "postgres://boldly:${BOLDLY_POSTGRES_PASSWORD:-boldly}@localhost:${BOLDLY_POSTGRES_PORT:-5432}/boldly?sslmode=disable"
+  # The compose command for the local stack, written once; every task that talks to compose uses it.
+  COMPOSE: docker compose -f deploy/compose/compose.yaml
 
 # Each area's tasks live in its own Taskfile in the area's folder; the names stay area:action (ADR 0009 rule 4).
 includes:
@@ -25,14 +27,12 @@ tasks:
   # --- Short tasks: the everyday ones, and stages that run every area ---
 
   up:
-    desc: Start the local stack, migrate, and add the demo data if the database is empty
+    desc: Start everything in Docker (PostgreSQL with tables and demo data, the engine, the REST adapter)
     cmds:
-      - task: stack:up
-      - task: db:migrate
-      - task: db:seed-if-empty
+      - task: rest:up # rest:up starts the engine, which starts the stack
 
   down:
-    desc: Stop the local stack and delete its data
+    desc: Stop everything and delete the local data
     cmds:
       - task: stack:down
 
@@ -80,13 +80,14 @@ tasks:
     desc: Replace catalog data with the baseline scenario (dates relative to today, or to TODAY=YYYY-MM-DD)
     cmds:
       # -c sets the date (empty = real today), then -f - reads the seed file from stdin, in the same session.
-      - docker compose -f deploy/compose/compose.yaml exec -T postgres psql -q -U boldly -v ON_ERROR_STOP=1 -c "SET boldly.today = '{{.TODAY}}'" -f - < engine/seeds/baseline.sql
+      - | # a block (|): a line that starts with {{ would otherwise be read by YAML as a map
+        {{.COMPOSE}} exec -T postgres psql -q -U boldly -v ON_ERROR_STOP=1 -c "SET boldly.today = '{{.TODAY}}'" -f - < engine/seeds/baseline.sql
 
   db:seed-if-empty:
-    internal: true # a building block of up
+    internal: true # a building block of stack:up
     # status: if this command succeeds (there are voyages already), Task skips the task, so data is never overwritten.
     status:
-      - test "$(docker compose -f deploy/compose/compose.yaml exec -T postgres psql -U boldly -tAc 'SELECT count(*) FROM voyage')" != 0
+      - test "$({{.COMPOSE}} exec -T postgres psql -U boldly -tAc 'SELECT count(*) FROM voyage')" != 0
     cmds:
       - task: db:seed
 

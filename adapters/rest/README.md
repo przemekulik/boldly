@@ -28,7 +28,9 @@ Errors come as Problem Details: JSON with `title`, `status` and `detail`.
 ## Run and test only this adapter
 | Task | What it does |
 |---|---|
-| `task rest:run` | Run it on 127.0.0.1:8081; it asks the engine on 127.0.0.1:8080, so run that too |
+| `task rest:up` | Build it and start it in Docker on 127.0.0.1:8081 (starts the engine in Docker first) |
+| `task rest:stop` | Stop it in Docker |
+| `task rest:run` | Run it from source on 127.0.0.1:8081 (stop it in Docker first); it asks the engine on 127.0.0.1:8080, in Docker or run from source |
 | `task rest:test` | All its tests (they use a fake engine, so no Docker) |
 | `task rest:lint` | Check `openapi.yaml` and its Go code |
 | `task rest:gen` | Generate Go code again after `openapi.yaml` changed |

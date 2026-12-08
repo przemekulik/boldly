@@ -1,0 +1,19 @@
+# rest.yaml: the REST adapter, built from the working copy. Included by compose.yaml.
+
+services:
+  # Listens on 0.0.0.0:8081 inside Docker, 127.0.0.1:BOLDLY_REST_PORT from the Mac; asks the engine container.
+  rest:
+    build:
+      context: ../.. # the repo root: the recipe copies the whole Go module
+      dockerfile: deploy/docker/go.Dockerfile
+      args:
+        PROGRAM: ./adapters/rest/cmd/rest
+    image: ghcr.io/przemekulik/boldly/rest:local
+    environment:
+      BOLDLY_REST_HOST: 0.0.0.0
+      BOLDLY_REST_PORT: "8081"
+      BOLDLY_REST_ENGINE_URL: http://engine:8080 # "engine" is a service name (engine.yaml)
+    ports:
+      - "127.0.0.1:${BOLDLY_REST_PORT:-8081}:8081"
+    depends_on:
+      - engine

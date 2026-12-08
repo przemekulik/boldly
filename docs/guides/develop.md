@@ -1,6 +1,21 @@
 # Working on the code
 
-For developers: how to check a change before committing it. Back to [all pages](../README.md).
+For developers: how to run a program while changing it, and how to check a change before committing it. Back to
+[all pages](../README.md).
+
+## Run a program from its source code
+`task up` runs every program in Docker, built from your working copy: after a change, run it again to rebuild. While
+working on one program, running it straight from its source code is quicker: its logs are in your terminal and
+Ctrl+C stops it. Stop its container first, because both use the same address:
+
+```sh
+task engine:stop      # the engine in Docker (rest:stop for the REST adapter)
+task engine:run       # the engine from source, on the same address, 127.0.0.1:8080 (keeps running)
+```
+
+A program from source and one in Docker can work together in one direction only: the REST adapter from source
+(`task rest:run`) asks whichever engine is on 127.0.0.1:8080, in Docker or not. The REST adapter in Docker always asks
+the engine in Docker.
 
 ## Run the tests
 ```sh

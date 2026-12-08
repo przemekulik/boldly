@@ -5,11 +5,14 @@ version: '3'
 
 tasks:
   up:
-    desc: Start the local stack (docker compose), without touching its data
+    desc: Start PostgreSQL, create its tables, and add the demo data if the database is empty
     cmds:
-      - docker compose -f deploy/compose/compose.yaml up -d --wait
+      # postgres only: each program has its own up task. Quoted because a line starting with {{ is a map in YAML.
+      - '{{.COMPOSE}} up -d --wait postgres'
+      - task: :db:migrate # the leading ":" means a task in the top Taskfile
+      - task: :db:seed-if-empty
 
   down:
-    desc: Stop the local stack and delete its data
+    desc: Stop everything in Docker and delete the local data
     cmds:
-      - docker compose -f deploy/compose/compose.yaml down -v
+      - '{{.COMPOSE}} down -v' # everything, not only postgres: the programs can't work without the database

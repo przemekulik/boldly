@@ -1,0 +1,23 @@
+# postgres.yaml: the local PostgreSQL and its data volume. Included by compose.yaml.
+
+services:
+  postgres:
+    image: ${BOLDLY_POSTGRES_IMAGE:?set in mise.toml}
+    environment:
+      POSTGRES_USER: boldly
+      # shortcut: well-known dev default for a local throwaway DB; real secrets arrive with k8s in phase 4
+      POSTGRES_PASSWORD: ${BOLDLY_POSTGRES_PASSWORD:-boldly}
+      POSTGRES_DB: boldly
+    ports:
+      # 127.0.0.1 only: reachable from this Mac, not from the network
+      - "127.0.0.1:${BOLDLY_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # TCP check (-h): during first-start init Postgres only listens on a socket, so this waits for the real server
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "boldly", "-d", "boldly"]
+      interval: 2s
+      retries: 15
+
+volumes:
+  pgdata:

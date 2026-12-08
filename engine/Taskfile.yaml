@@ -4,8 +4,20 @@
 version: '3'
 
 tasks:
+  up:
+    desc: Build the engine from the working copy and start it in Docker on :8080 (starts the stack first)
+    cmds:
+      - task: :stack:up # the leading ":" means a task named from the top Taskfile
+      # --build: build the image from the working copy each time; Docker reuses the steps whose inputs are unchanged.
+      - '{{.COMPOSE}} up -d --wait --build engine'
+
+  stop:
+    desc: Stop the engine in Docker (the stack keeps running)
+    cmds:
+      - '{{.COMPOSE}} stop engine'
+
   run:
-    desc: Run the engine locally on :8080
+    desc: Run the engine from the source code on :8080 (stop it in Docker first, or the port is taken)
     env:
       BOLDLY_ENGINE_DATABASE_URL: '{{.DB_URL}}'
     cmds:

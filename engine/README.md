@@ -24,7 +24,9 @@ offers. Today: `ListVoyages` (one page of voyages) and `GetVoyage` (one voyage b
 ## Run and test only the engine
 | Task | What it does |
 |---|---|
-| `task engine:run` | Run it on 127.0.0.1:8080 (needs `task up` first) |
+| `task engine:up` | Build it and start it in Docker on 127.0.0.1:8080 (starts PostgreSQL first) |
+| `task engine:stop` | Stop it in Docker |
+| `task engine:run` | Run it from source on 127.0.0.1:8080 (needs `task stack:up`; stop it in Docker first) |
 | `task engine:test` | All its tests (Docker must be running) |
 | `task engine:test-quick` | Its tests that need no Docker |
 | `task engine:lint` | Check its Go code |
