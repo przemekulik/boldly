@@ -29,16 +29,23 @@ Commands below show zsh; where your OS or shell differs, the linked tool docs co
 ```sh
 mise install          # install the pinned tools (go, task, buf, goose, …)
 task up               # start Postgres, create the schema, and load the demo data if the database is empty
-task engine:run       # run the engine on :8080
+task engine:run       # run the engine on 127.0.0.1:8080 (keeps running)
 ```
 
-In a second terminal:
+In a second terminal, the REST adapter, which asks the engine:
 ```sh
-curl -X POST localhost:8080/boldly.catalog.v1.CatalogService/ListVoyages \
-  -H 'Content-Type: application/json' -d '{}'
+task rest:run         # run the REST adapter on 127.0.0.1:8081 (keeps running)
 ```
 
-Run `task` to list every task; names follow `area:action` ([ADR 0009](docs/adr/0009-task-structure.md)).
+In a third terminal:
+```sh
+curl -s 'localhost:8081/v1/voyages?pageSize=2'     # the REST API (described in adapters/rest/openapi.yaml)
+curl -X POST localhost:8080/boldly.catalog.v1.CatalogService/ListVoyages \
+  -H 'Content-Type: application/json' -d '{}'      # the engine itself, over Connect
+```
+
+Run `task` to list every task; names follow `area:action` ([ADR 0009](docs/adr/0009-task-structure.md)), and each
+area's tasks are in a `Taskfile.yaml` in its folder.
 `task down` stops the stack and deletes its data. `task db:seed` replaces the data with fresh demo data (dates
 count from today; `task db:seed TODAY=2026-12-01` counts from that date, e.g. to rehearse a demo).
 
@@ -68,5 +75,7 @@ names (e.g. `POSTGRES_PORT`); an old name in your `mise.local.toml` is now ignor
 | `proto/` | The engine's protobuf contract ([ADR 0005](docs/adr/0005-protobuf-contract.md)) |
 | `gen/go/` | Go code generated from `proto/` (`task gen`) |
 | `engine/` | The engine: `cmd/` entry point, `internal/` domain code, `migrations/`, `seeds/` |
+| `adapters/rest/` | The REST adapter: `openapi.yaml` (the contract), `cmd/` entry point, `internal/api/` generated from `openapi.yaml` |
+| `internal/` | Go code shared by every Go program, e.g. `telemetry/` (logs, trace) |
 | `deploy/compose/` | Local stack |
 | `docs/` | Plan, [glossary](docs/glossary.md), ADRs |
