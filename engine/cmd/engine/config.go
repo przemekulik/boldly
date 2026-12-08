@@ -15,14 +15,14 @@ import (
 // config holds the engine's settings, after loadConfig has filled in the defaults and checked every value.
 type config struct {
 	databaseURL string     // secret: it contains the database password, so it is never printed or logged
-	host        string     // the address the engine listens on: 127.0.0.1 (this computer only) or 0.0.0.0 (every connection)
+	host        string     // the IP address it listens on: 127.0.0.1 (this computer only) or 0.0.0.0 (every connection)
 	port        string     // the port the engine listens on, e.g. "8080"
 	logLevel    slog.Level // the lowest log level written
 }
 
-// loadConfig reads the engine's settings from environment variables (all listed in the README "Configuration"
-// table), fills in the defaults and checks every value. If any value is wrong, it returns all the problems
-// together, one per line, so they can all be fixed at once.
+// loadConfig reads the engine's settings from environment variables (all listed in
+// docs/reference/configuration.md), fills in the defaults and checks every value. If any value is wrong, it returns
+// all the problems together, one per line, so they can all be fixed at once.
 func loadConfig() (config, error) {
 	var cfg config
 	var problems []error // every problem found; empty means all settings are fine

@@ -1,0 +1,32 @@
+# Engine
+
+For developers: what the engine does, and how to run and test only the engine. Back to [all pages](../docs/README.md).
+
+The engine holds all of Boldly's business logic and is the only program that uses the database. Other programs
+(the adapters) ask it over Connect ([How Boldly works](../docs/concepts/how-it-works.md)).
+
+## Its contract
+[proto/boldly/catalog/v1/catalog.proto](../proto/boldly/catalog/v1/catalog.proto) describes everything the engine
+offers. Today: `ListVoyages` (one page of voyages) and `GetVoyage` (one voyage by its ID).
+
+## What is where
+| Path | What |
+|---|---|
+| `cmd/engine/` | The program: start-up, settings, stopping cleanly |
+| `internal/catalog/` | The catalog: voyages, starships, destinations ([glossary](../docs/glossary.md)) |
+| `internal/gsd/` | Galactic Standard Date, the story's date format |
+| `internal/db/` | Generated: Go code for the SQL queries |
+| `internal/testdb/` | Tests only: a throw-away PostgreSQL in Docker |
+| `migrations/` | The tables, one numbered SQL file per change |
+| `queries/` | The SQL queries the engine runs |
+| `seeds/` | The demo data |
+
+## Run and test only the engine
+| Task | What it does |
+|---|---|
+| `task engine:run` | Run it on 127.0.0.1:8080 (needs `task up` first) |
+| `task engine:test` | All its tests (Docker must be running) |
+| `task engine:test-quick` | Its tests that need no Docker |
+| `task engine:lint` | Check its Go code |
+
+Its settings are the `BOLDLY_ENGINE_*` rows in [Configuration](../docs/reference/configuration.md).

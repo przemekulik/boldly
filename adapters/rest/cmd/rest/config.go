@@ -16,18 +16,18 @@ import (
 
 // config holds the adapter's settings, after loadConfig has filled in the defaults and checked every value.
 type config struct {
-	host      string     // the address the adapter listens on: 127.0.0.1 (this computer only) or 0.0.0.0 (every connection)
+	host      string     // the IP address it listens on: 127.0.0.1 (this computer only) or 0.0.0.0 (every connection)
 	port      string     // the port the adapter listens on, e.g. "8081"
 	engineURL string     // where the engine answers, e.g. "http://localhost:8080"
 	logLevel  slog.Level // the lowest log level written
 }
 
-// loadConfig reads the adapter's settings from environment variables (all listed in the README "Configuration"
-// table), fills in the defaults and checks every value. If any value is wrong, it returns all the problems
-// together, one per line, so they can all be fixed at once.
+// loadConfig reads the adapter's settings from environment variables (all listed in
+// docs/reference/configuration.md), fills in the defaults and checks every value. If any value is wrong, it returns
+// all the problems together, one per line, so they can all be fixed at once.
 //
-// shortcut: the host, port and log level checks are copies of the engine's (engine/cmd/engine/config.go); move them into
-// internal/ when a third Go program needs them (realtime, phase 8).
+// shortcut: the host, port and log level checks are copies of the engine's (engine/cmd/engine/config.go); move
+// them into internal/ when a third Go program needs them (realtime, phase 8).
 func loadConfig() (config, error) {
 	var cfg config
 	var problems []error // every problem found; empty means all settings are fine

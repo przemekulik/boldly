@@ -1,6 +1,6 @@
 # 0008: Configuration
 
-- Status: accepted
+- Status: accepted (amended 2026-12-08: the list moved from the README to docs/reference/configuration.md, to keep the README short)
 - Date: 2026-11-25
 
 ## Context
@@ -29,7 +29,7 @@ Programs read **only environment variables**. They never load a config file them
 | compose `environment:`, later Kubernetes manifests | values when running in containers, where there is no mise |
 
 ### 2. One list of settings
-The **"Configuration" table in the README** lists every setting Boldly defines (read by our programs, compose file,
+The **table in [docs/reference/configuration.md](../reference/configuration.md)** lists every setting Boldly defines (read by our programs, compose file,
 Taskfile or tests), with its default and meaning. It is the only list; `mise.toml` does not repeat it. Every new
 setting gets a row in the same commit (already a rule in CLAUDE.md).
 
@@ -68,8 +68,8 @@ After the checks, the program writes **one INFO line with its settings**, secret
 `"msg":"engine settings","port":"8080","log_level":"info"`, so it is clear which settings it ran with.
 
 ## Consequences
-- Our settings can't clash with anyone else's, and the README shows every one of them.
+- Our settings can't clash with anyone else's, and one page (docs/reference/configuration.md) shows every one of them.
 - A wrong setting stops the program at once, with every problem listed.
 - Existing settings are renamed to follow these rules. An old name left in a developer's `mise.local.toml` stops
-  working silently, so the README says to rename them.
+  working silently, so docs/reference/configuration.md says to rename them.
 - The engine gets `config.go`; `main` and `run` no longer read environment variables themselves.

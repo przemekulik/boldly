@@ -1,0 +1,36 @@
+# REST adapter
+
+For developers and API users: what the REST adapter does, its API, and how to run and test only this adapter.
+Back to [all pages](../../docs/README.md).
+
+The REST adapter offers the engine as a REST API. It keeps no data and makes no business decisions: for every
+request it asks the engine and translates the answer ([How Boldly works](../../docs/concepts/how-it-works.md)).
+
+## Its API
+[openapi.yaml](openapi.yaml) describes the whole API (OpenAPI 3.0). The running adapter also serves it at
+`GET /v1/openapi.yaml`, so tools can fetch it.
+
+| Request | Answer |
+|---|---|
+| `GET /v1/voyages` | One page of voyages; `pageSize` and `pageToken` choose the page |
+| `GET /v1/voyages/{id}` | One voyage |
+
+Errors come as Problem Details: JSON with `title`, `status` and `detail`.
+
+## What is where
+| Path | What |
+|---|---|
+| `openapi.yaml` | The API's contract |
+| `oapi-codegen.yaml` | How Go code is generated from `openapi.yaml` |
+| `internal/api/` | Generated: Go code from `openapi.yaml` |
+| `cmd/rest/` | The program: settings, routing, asking the engine, translating its answers |
+
+## Run and test only this adapter
+| Task | What it does |
+|---|---|
+| `task rest:run` | Run it on 127.0.0.1:8081; it asks the engine on 127.0.0.1:8080, so run that too |
+| `task rest:test` | All its tests (they use a fake engine, so no Docker) |
+| `task rest:lint` | Check `openapi.yaml` and its Go code |
+| `task rest:gen` | Generate Go code again after `openapi.yaml` changed |
+
+Its settings are the `BOLDLY_REST_*` rows in [Configuration](../../docs/reference/configuration.md).
