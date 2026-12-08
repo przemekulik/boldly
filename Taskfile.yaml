@@ -5,6 +5,14 @@ vars:
   DB_URL:
     sh: echo "postgres://boldly:${BOLDLY_POSTGRES_PASSWORD:-boldly}@localhost:${BOLDLY_POSTGRES_PORT:-5432}/boldly?sslmode=disable"
 
+# Each area's tasks live in its own Taskfile in the area's folder; the names stay area:action (ADR 0009 rule 4).
+includes:
+  stack: deploy/compose/Taskfile.yaml
+  proto: proto/Taskfile.yaml
+  shared: internal/Taskfile.yaml
+  engine: engine/Taskfile.yaml
+  rest: adapters/rest/Taskfile.yaml
+
 tasks:
   # Names follow ADR 0009: area:action, plus a few short tasks at the top that only call area tasks.
 
@@ -31,12 +39,16 @@ tasks:
   test:
     desc: Run every program's tests (integration tests need Docker)
     cmds:
+      - task: shared:test
       - task: engine:test
+      - task: rest:test
 
   test-quick:
     desc: Run every program's tests that need no Docker (quick feedback while coding)
     cmds:
+      - task: shared:test
       - task: engine:test-quick
+      - task: rest:test
 
   lint:
     desc: Run every area's checks (the same command CI runs)
@@ -52,18 +64,6 @@ tasks:
       - task: proto:gen
       - task: db:gen
       - task: rest:gen
-
-  # --- stack: the local services in docker compose ---
-
-  stack:up:
-    desc: Start the local stack (docker compose), without touching its data
-    cmds:
-      - docker compose -f deploy/compose/compose.yaml up -d --wait
-
-  stack:down:
-    desc: Stop the local stack and delete its data
-    cmds:
-      - docker compose -f deploy/compose/compose.yaml down -v
 
   # --- db: the local database ---
 
@@ -100,92 +100,6 @@ tasks:
     desc: Regenerate the Go code for the SQL queries (engine/queries → engine/internal/db)
     cmds:
       - sqlc generate
-
-  # --- proto: the API contract ---
-
-  proto:lint:
-    desc: Check the contract against Buf's rules (buf.yaml)
-    cmds:
-      - buf lint
-
-  proto:gen:
-    desc: Check the contract and regenerate its Go code (proto/ → gen/)
-    cmds:
-      - task: proto:lint
-      - buf generate
-
-  # --- rest: the REST adapter ---
-
-  rest:run:
-    desc: Run the REST adapter locally on :8081 (it asks the engine on :8080)
-    cmds:
-      - go run ./adapters/rest/cmd/rest
-
-  rest:lint:
-    desc: Check the REST adapter's OpenAPI file (.spectral.yaml) and Go code (.golangci.yaml)
-    cmds:
-      - spectral lint --fail-severity warn adapters/rest/openapi.yaml
-      - golangci-lint run ./adapters/rest/...
-
-  rest:gen:
-    desc: Check the OpenAPI file and regenerate its Go code (openapi.yaml → adapters/rest/internal/api)
-    cmds:
-      - task: rest:lint
-      - oapi-codegen -config adapters/rest/oapi-codegen.yaml adapters/rest/openapi.yaml
-
-  # --- shared: Go code every Go program uses (internal/) ---
-
-  shared:lint:
-    desc: Check the shared Go code against Go's conventions (.golangci.yaml)
-    cmds:
-      - golangci-lint run ./internal/...
-
-  # --- engine ---
-
-  engine:run:
-    desc: Run the engine locally on :8080
-    env:
-      BOLDLY_ENGINE_DATABASE_URL: '{{.DB_URL}}'
-    cmds:
-      - go run ./engine/cmd/engine
-
-  engine:test:
-    desc: Run the engine's tests (integration tests need Docker)
-    cmds:
-      # shortcut: works around a gap in Testcontainers for Go (v0.45, the newest when written); remove it once
-      # Testcontainers reads Docker contexts itself.
-      #
-      # The gap: Docker tools find Docker through the current "context" (see `docker context ls`). Testcontainers'
-      # docs say it does too, but its code only looks at DOCKER_HOST and the standard socket /var/run/docker.sock.
-      # Docker setups that offer only a context (e.g. Rancher Desktop without admin rights; often Colima, OrbStack)
-      # then fail with "rootless Docker not found".
-      #
-      # So, for this test run only (nothing changes on the machine), and never overriding a value already set:
-      #  1. DOCKER_HOST = the address of Docker's current context, so Testcontainers finds Docker;
-      #  2. on macOS, TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE = /var/run/docker.sock. Testcontainers' cleanup
-      #     container (Ryuk) runs inside Docker's Linux VM and needs the socket's path *there*, which on macOS
-      #     setups is the standard one, not the Mac path from step 1.
-      #
-      # It sits here, not in Go code, so it covers every test package and every container type at once.
-      # The {{`...`}} wrapper stops Task from reading Docker's own {{...}} template as one of its own.
-      - |
-        if [ -z "${DOCKER_HOST:-}" ]; then
-          export DOCKER_HOST="$(docker context inspect --format '{{`{{.Endpoints.docker.Host}}`}}')"
-        fi
-        if [ "$(uname)" = Darwin ] && [ -z "${TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE+set}" ]; then
-          export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
-        fi
-        go test ./...
-
-  engine:test-quick:
-    desc: Run only the engine's tests that need no Docker
-    cmds:
-      - go test -short ./...
-
-  engine:lint:
-    desc: Check the engine's Go code against Go's conventions (.golangci.yaml)
-    cmds:
-      - golangci-lint run ./engine/...
 
   # --- setup: preparing a machine ---
 

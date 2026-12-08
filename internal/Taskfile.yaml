@@ -1,0 +1,15 @@
+# shared: Go code every Go program uses, in internal/ (task shared:…).
+# Included by the top Taskfile.yaml under this area's name (ADR 0009 rule 4); commands run from the repo root.
+
+version: '3'
+
+tasks:
+  test:
+    desc: Run the shared code's tests (none need Docker, so test-quick runs this too)
+    cmds:
+      - go test ./internal/...
+
+  lint:
+    desc: Check the shared Go code against Go's conventions (.golangci.yaml)
+    cmds:
+      - golangci-lint run ./internal/...

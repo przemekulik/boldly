@@ -1,0 +1,16 @@
+# proto: the API contract (task proto:…).
+# Included by the top Taskfile.yaml under this area's name (ADR 0009 rule 4); commands run from the repo root.
+
+version: '3'
+
+tasks:
+  lint:
+    desc: Check the contract against Buf's rules (buf.yaml)
+    cmds:
+      - buf lint
+
+  gen:
+    desc: Check the contract and regenerate its Go code (proto/ → gen/)
+    cmds:
+      - task: lint
+      - buf generate
