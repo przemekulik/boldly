@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/url"
 	"os"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 
 // config holds the adapter's settings, after loadConfig has filled in the defaults and checked every value.
 type config struct {
+	host      string     // the address the adapter listens on: 127.0.0.1 (this computer only) or 0.0.0.0 (every connection)
 	port      string     // the port the adapter listens on, e.g. "8081"
 	engineURL string     // where the engine answers, e.g. "http://localhost:8080"
 	logLevel  slog.Level // the lowest log level written
@@ -24,11 +26,17 @@ type config struct {
 // table), fills in the defaults and checks every value. If any value is wrong, it returns all the problems
 // together, one per line, so they can all be fixed at once.
 //
-// shortcut: the port and log level checks are copies of the engine's (engine/cmd/engine/config.go); move them into
+// shortcut: the host, port and log level checks are copies of the engine's (engine/cmd/engine/config.go); move them into
 // internal/ when a third Go program needs them (realtime, phase 8).
 func loadConfig() (config, error) {
 	var cfg config
 	var problems []error // every problem found; empty means all settings are fine
+
+	// Only this computer by default; containers set 0.0.0.0, so other containers can reach the adapter.
+	cfg.host = cmp.Or(os.Getenv("BOLDLY_REST_HOST"), "127.0.0.1")
+	if net.ParseIP(cfg.host) == nil {
+		problems = append(problems, fmt.Errorf("BOLDLY_REST_HOST %q is not an IP address (e.g. 127.0.0.1, or 0.0.0.0 for every connection)", cfg.host))
+	}
 
 	cfg.port = cmp.Or(os.Getenv("BOLDLY_REST_PORT"), "8081") // cmp.Or: the first value that is not empty
 	port, err := strconv.Atoi(cfg.port)

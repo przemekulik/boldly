@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"strconv"
 )
@@ -14,6 +15,7 @@ import (
 // config holds the engine's settings, after loadConfig has filled in the defaults and checked every value.
 type config struct {
 	databaseURL string     // secret: it contains the database password, so it is never printed or logged
+	host        string     // the address the engine listens on: 127.0.0.1 (this computer only) or 0.0.0.0 (every connection)
 	port        string     // the port the engine listens on, e.g. "8080"
 	logLevel    slog.Level // the lowest log level written
 }
@@ -28,6 +30,12 @@ func loadConfig() (config, error) {
 	cfg.databaseURL = os.Getenv("BOLDLY_ENGINE_DATABASE_URL")
 	if cfg.databaseURL == "" {
 		problems = append(problems, errors.New("BOLDLY_ENGINE_DATABASE_URL is not set (task engine:run sets it for the local stack)"))
+	}
+
+	// Only this computer by default; containers set 0.0.0.0, so other containers can reach the engine.
+	cfg.host = cmp.Or(os.Getenv("BOLDLY_ENGINE_HOST"), "127.0.0.1")
+	if net.ParseIP(cfg.host) == nil {
+		problems = append(problems, fmt.Errorf("BOLDLY_ENGINE_HOST %q is not an IP address (e.g. 127.0.0.1, or 0.0.0.0 for every connection)", cfg.host))
 	}
 
 	cfg.port = cmp.Or(os.Getenv("BOLDLY_ENGINE_PORT"), "8080") // cmp.Or: the first value that is not empty

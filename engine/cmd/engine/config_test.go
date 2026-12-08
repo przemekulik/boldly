@@ -14,19 +14,22 @@ func TestLoadConfig(t *testing.T) {
 	tests := []struct {
 		name     string
 		url      string   // BOLDLY_ENGINE_DATABASE_URL
+		host     string   // BOLDLY_ENGINE_HOST
 		port     string   // BOLDLY_ENGINE_PORT
 		level    string   // BOLDLY_ENGINE_LOG_LEVEL
 		want     config   // the settings we expect, when there is no problem
 		wantErrs []string // texts the error must contain; empty means "no error"
 	}{
 		{name: "only the database address set gives the defaults", url: url,
-			want: config{databaseURL: url, port: "8080", logLevel: slog.LevelInfo}},
-		{name: "all set gives those values", url: url, port: "9090", level: "debug",
-			want: config{databaseURL: url, port: "9090", logLevel: slog.LevelDebug}},
+			want: config{host: "127.0.0.1", databaseURL: url, port: "8080", logLevel: slog.LevelInfo}},
+		{name: "all set gives those values", url: url, host: "0.0.0.0", port: "9090", level: "debug",
+			want: config{host: "0.0.0.0", databaseURL: url, port: "9090", logLevel: slog.LevelDebug}},
 		{name: "upper case log level is accepted", url: url, level: "WARN",
-			want: config{databaseURL: url, port: "8080", logLevel: slog.LevelWarn}},
+			want: config{host: "127.0.0.1", databaseURL: url, port: "8080", logLevel: slog.LevelWarn}},
 		{name: "missing database address is refused",
 			wantErrs: []string{"BOLDLY_ENGINE_DATABASE_URL is not set"}},
+		{name: "host that is not an IP address is refused", url: url, host: "localhost",
+			wantErrs: []string{`BOLDLY_ENGINE_HOST "localhost" is not an IP address`}},
 		{name: "port that is not a number is refused", url: url, port: "abc",
 			wantErrs: []string{`BOLDLY_ENGINE_PORT "abc" is not a valid port number`}},
 		{name: "port 0 is refused", url: url, port: "0",
@@ -42,6 +45,7 @@ func TestLoadConfig(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// t.Setenv sets a setting for this test only; an empty value counts as "not set".
 			t.Setenv("BOLDLY_ENGINE_DATABASE_URL", tt.url)
+			t.Setenv("BOLDLY_ENGINE_HOST", tt.host)
 			t.Setenv("BOLDLY_ENGINE_PORT", tt.port)
 			t.Setenv("BOLDLY_ENGINE_LOG_LEVEL", tt.level)
 

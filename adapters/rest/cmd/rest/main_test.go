@@ -19,7 +19,7 @@ import (
 // it started and that it is shutting down.
 func TestRunStopsCleanly(t *testing.T) {
 	port := freePort(t)
-	cfg := config{port: port, engineURL: "http://localhost:8080", logLevel: slog.LevelInfo}
+	cfg := config{host: "127.0.0.1", port: port, engineURL: "http://localhost:8080", logLevel: slog.LevelInfo}
 
 	// stop flips ctx to "stop": for run, the same as Ctrl+C.
 	ctx, stop := context.WithCancel(t.Context())

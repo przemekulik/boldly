@@ -21,7 +21,7 @@ import (
 func TestRunStopsCleanly(t *testing.T) {
 	// The settings, built directly (loadConfig is tested in config_test.go).
 	port := freePort(t)
-	cfg := config{databaseURL: testdb.URL(t, testdb.Seeded), port: port, logLevel: slog.LevelInfo}
+	cfg := config{host: "127.0.0.1", databaseURL: testdb.URL(t, testdb.Seeded), port: port, logLevel: slog.LevelInfo}
 
 	// stop flips ctx to "stop": for run, the same as Ctrl+C.
 	ctx, stop := context.WithCancel(t.Context())

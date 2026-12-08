@@ -13,6 +13,7 @@ func TestLoadConfig(t *testing.T) {
 	const local = "http://localhost:8080" // the default engine address
 	tests := []struct {
 		name      string
+		host      string   // BOLDLY_REST_HOST
 		port      string   // BOLDLY_REST_PORT
 		engineURL string   // BOLDLY_REST_ENGINE_URL
 		level     string   // BOLDLY_REST_LOG_LEVEL
@@ -20,17 +21,19 @@ func TestLoadConfig(t *testing.T) {
 		wantErrs  []string // texts the error must contain; empty means "no error"
 	}{
 		{name: "nothing set gives the defaults",
-			want: config{port: "8081", engineURL: local, logLevel: slog.LevelInfo}},
-		{name: "all set gives those values", port: "9091", engineURL: "http://engine:8080", level: "debug",
-			want: config{port: "9091", engineURL: "http://engine:8080", logLevel: slog.LevelDebug}},
+			want: config{host: "127.0.0.1", port: "8081", engineURL: local, logLevel: slog.LevelInfo}},
+		{name: "all set gives those values", host: "0.0.0.0", port: "9091", engineURL: "http://engine:8080", level: "debug",
+			want: config{host: "0.0.0.0", port: "9091", engineURL: "http://engine:8080", logLevel: slog.LevelDebug}},
 		{name: "https engine address is accepted", engineURL: "https://engine.example",
-			want: config{port: "8081", engineURL: "https://engine.example", logLevel: slog.LevelInfo}},
+			want: config{host: "127.0.0.1", port: "8081", engineURL: "https://engine.example", logLevel: slog.LevelInfo}},
 		{name: "engine address without http is refused", engineURL: "localhost:8080",
 			wantErrs: []string{`BOLDLY_REST_ENGINE_URL "localhost:8080"`}},
 		{name: "engine address with another scheme is refused", engineURL: "ftp://engine",
 			wantErrs: []string{`BOLDLY_REST_ENGINE_URL "ftp://engine"`}},
 		{name: "engine address without a host is refused", engineURL: "http://",
 			wantErrs: []string{`BOLDLY_REST_ENGINE_URL "http://"`}},
+		{name: "host that is not an IP address is refused", host: "localhost",
+			wantErrs: []string{`BOLDLY_REST_HOST "localhost" is not an IP address`}},
 		{name: "port that is not a number is refused", port: "abc",
 			wantErrs: []string{`BOLDLY_REST_PORT "abc" is not a valid port number`}},
 		{name: "port 0 is refused", port: "0",
@@ -43,6 +46,7 @@ func TestLoadConfig(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// t.Setenv sets a setting for this test only; an empty value counts as "not set".
+			t.Setenv("BOLDLY_REST_HOST", tt.host)
 			t.Setenv("BOLDLY_REST_PORT", tt.port)
 			t.Setenv("BOLDLY_REST_ENGINE_URL", tt.engineURL)
 			t.Setenv("BOLDLY_REST_LOG_LEVEL", tt.level)

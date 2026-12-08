@@ -29,7 +29,7 @@ func main() {
 	// The engine's logger (ADR 0007). It has no "kind" yet: each part of the engine adds its own.
 	logger := telemetry.NewLogger(os.Stdout, cfg.logLevel)
 	appLogger := logger.With("kind", "app") // for main's own lines
-	appLogger.Info("engine settings", "port", cfg.port, "log_level", cfg.logLevel)
+	appLogger.Info("engine settings", "host", cfg.host, "port", cfg.port, "log_level", cfg.logLevel)
 
 	// ctx is a "stop" switch: it flips when a stop signal arrives,
 	// either Ctrl+C (SIGINT) or a container being stopped (SIGTERM).
@@ -59,7 +59,7 @@ func run(ctx context.Context, cfg config, logger *slog.Logger) error {
 
 	// shortcut: HTTP/1.1 only, enough for Connect+JSON; enable unencrypted HTTP/2 when a gRPC client arrives (phase 7).
 	srv := &http.Server{
-		Addr:              ":" + cfg.port,
+		Addr:              net.JoinHostPort(cfg.host, cfg.port),
 		Handler:           newHandler(pool, logger),
 		ReadHeaderTimeout: 5 * time.Second, // drop clients that never finish sending headers
 	}
