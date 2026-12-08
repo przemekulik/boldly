@@ -42,9 +42,8 @@ func TestErrorsAreProblemDetails(t *testing.T) {
 		{name: "id that is not a UUID gives 400", path: "/v1/voyages/abc", wantStatus: 400, wantDetail: "id"},
 		{name: "page size that is not a number gives 400", path: "/v1/voyages?pageSize=abc", wantStatus: 400, wantDetail: "pageSize"},
 		{name: "unknown address gives 404", path: "/v1/starships", wantStatus: 404, wantDetail: "/v1/starships"},
-		// shortcut: until step 6d, both operations fail on purpose; these two rows change then.
+		// shortcut: until step 6d, the voyage list fails on purpose; this row changes then.
 		{name: "voyage list gives 500 until 6d", path: "/v1/voyages", wantStatus: 500, wantDetail: "internal error"},
-		{name: "one voyage gives 500 until 6d", path: "/v1/voyages/00000003-0000-7000-8000-000000000004", wantStatus: 500, wantDetail: "internal error"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
