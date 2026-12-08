@@ -13,7 +13,7 @@ tasks are in a `Taskfile.yaml` in its folder.
 | `task down` | Stop everything in Docker and **delete the data**. |
 | `task test` | Run every test. Docker must be running. |
 | `task test-quick` | Run only the tests that need no Docker. |
-| `task lint` | Check every contract and all Go code. CI will run the same. |
+| `task lint` | Check every contract, all Go code, and the git history for secrets. CI will run the same. |
 | `task gen` | Generate code again after a contract or SQL query changed. |
 
 ## Demo data (`db`)
@@ -32,6 +32,7 @@ tasks are in a `Taskfile.yaml` in its folder.
 | `proto` | `lint`, `gen` | `proto/Taskfile.yaml` |
 | `shared` | `test`, `lint` | `internal/Taskfile.yaml` |
 | `stack` | `up` (PostgreSQL with tables and demo data), `down` (same as `task down`) | `deploy/compose/Taskfile.yaml` |
+| `secrets` | `scan` (every commit, with gitleaks) | `Taskfile.yaml` |
 | `setup` | `tools` (same as `mise install`) | `Taskfile.yaml` |
 
 A program's `up` builds it from your working copy and starts it in Docker, after what it needs: `rest:up` starts the

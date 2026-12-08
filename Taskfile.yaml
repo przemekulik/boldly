@@ -53,6 +53,7 @@ tasks:
   lint:
     desc: Run every area's checks (the same command CI runs)
     cmds:
+      - task: secrets:scan
       - task: proto:lint
       - task: shared:lint
       - task: engine:lint
@@ -101,6 +102,15 @@ tasks:
     desc: Regenerate the Go code for the SQL queries (engine/queries → engine/internal/db)
     cmds:
       - sqlc generate
+
+  # --- secrets: keeping keys and passwords out of git ---
+
+  secrets:scan:
+    desc: Check every commit in the git history for secrets (keys, tokens, passwords) with gitleaks
+    cmds:
+      # git: read every commit, not only the files as they are now: a secret deleted later is still in the history.
+      # --redact: show where a finding is, never the secret itself, so the output is safe to share or keep in CI logs.
+      - gitleaks git --redact --no-banner .
 
   # --- setup: preparing a machine ---
 
