@@ -29,4 +29,7 @@ offers. Today: `ListVoyages` (one page of voyages) and `GetVoyage` (one voyage b
 | `task engine:test-quick` | Its tests that need no Docker |
 | `task engine:lint` | Check its Go code |
 
+Its image is built by the shared Go recipe, [deploy/docker/go.Dockerfile](../deploy/docker/go.Dockerfile)
+([ADR 0011](../docs/adr/0011-container-images.md)).
+
 Its settings are the `BOLDLY_ENGINE_*` rows in [Configuration](../docs/reference/configuration.md).

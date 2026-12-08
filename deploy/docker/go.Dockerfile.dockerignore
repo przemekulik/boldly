@@ -1,0 +1,21 @@
+# go.Dockerfile.dockerignore: files Docker leaves out when it copies the repo into a build with go.Dockerfile
+# (COPY . .). Docker finds it by its name: the recipe's name plus .dockerignore.
+# History, docs, local settings and build output aren't needed to build a program, and some are private.
+.git
+.claude
+.task
+.vscode
+.idea
+docs
+**/node_modules
+**/target
+bin
+dist
+build
+coverage
+.env
+.env.*
+mise.local.toml
+CLAUDE.md
+CLAUDE.local.md
+**/*.md

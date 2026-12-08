@@ -140,3 +140,4 @@ Phases 7–11 can be done in any order or skipped. Each adapter is independent.
 - Default broker behind Watermill: phase 8.
 - Where Argo CD reads manifests from: start in a `deploy/` folder in the code repo, and move to a separate config repo only if CI tag-bump commits or permissions get messy.
 - Diagrams: ASCII art for now; later proper architecture diagrams (not toy drawings). Try Mermaid first (text in the page, drawn by GitHub); if it doesn't look professional enough, choose another tool.
+- Kubernetes engine (phase 4): people who already run a Kubernetes (Rancher Desktop's, Docker Desktop's, a cloud one) shouldn't be told to install another. Discuss: Boldly runs on any Kubernetes, with kind only as the default for CI and for people without one?

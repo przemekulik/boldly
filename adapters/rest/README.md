@@ -33,4 +33,7 @@ Errors come as Problem Details: JSON with `title`, `status` and `detail`.
 | `task rest:lint` | Check `openapi.yaml` and its Go code |
 | `task rest:gen` | Generate Go code again after `openapi.yaml` changed |
 
+Its image is built by the shared Go recipe, [deploy/docker/go.Dockerfile](../../deploy/docker/go.Dockerfile)
+([ADR 0011](../../docs/adr/0011-container-images.md)).
+
 Its settings are the `BOLDLY_REST_*` rows in [Configuration](../../docs/reference/configuration.md).
