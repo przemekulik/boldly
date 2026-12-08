@@ -24,7 +24,8 @@ var _ api.StrictServerInterface = server{}
 
 // ListVoyages answers GET /v1/voyages: it asks the engine for one page of voyages and translates the answer.
 func (s server) ListVoyages(ctx context.Context, req api.ListVoyagesRequestObject) (api.ListVoyagesResponseObject, error) {
-	// A setting the client left out stays at its zero value (0, ""), which the engine reads as "default" and "first page".
+	// If the client left out pageSize or pageToken, it stays 0 or "": the engine reads those as "default" and
+	// "first page".
 	engineReq := &catalogv1.ListVoyagesRequest{}
 	if size := req.Params.PageSize; size != nil {
 		engineReq.PageSize = *size
@@ -66,6 +67,8 @@ func (s server) GetVoyage(ctx context.Context, req api.GetVoyageRequestObject) (
 		case !ok: // our fault: the generated code passes it to internalError (handler.go), which answers 500
 			return nil, fmt.Errorf("get voyage %s from the engine: %w", req.Id, err)
 		case problem.Status == http.StatusNotFound:
+			// The generated code has one answer type per status in openapi.yaml, so only answers the contract
+			// describes can be returned. api.NotFound…(problem) changes only the type's name, not the content.
 			return api.GetVoyage404ApplicationProblemPlusJSONResponse{
 				NotFoundApplicationProblemPlusJSONResponse: api.NotFoundApplicationProblemPlusJSONResponse(problem),
 			}, nil

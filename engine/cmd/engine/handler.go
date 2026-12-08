@@ -19,7 +19,10 @@ import (
 // each part adds its own.
 func newHandler(pool *pgxpool.Pool, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
-	catalogService := catalog.NewService(db.New(pool), logger) // the catalog adds its own kinds
+	// db.New: the Go functions sqlc generated from engine/queries/catalog.sql, using the pool's connections.
+	catalogService := catalog.NewService(db.New(pool), logger) // the catalog adds its own "kind" (app, security)
+	// The generated Connect code gives the catalog's address prefix (/boldly.catalog.v1.CatalogService/) and a
+	// handler that calls catalogService's methods; mux.Handle adds both to the router.
 	mux.Handle(catalogv1connect.NewCatalogServiceHandler(catalogService))
 	return telemetry.WithAccessLog(mux, logger)
 }

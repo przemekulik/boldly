@@ -18,6 +18,8 @@ import (
 // It adds no kind field: whoever uses it adds their own (app, access or security),
 // because a field added twice would appear twice in the line.
 func NewLogger(w io.Writer, level slog.Level) *slog.Logger {
+	// Read from the inside out: the JSON handler writes each line; traceHandler, in front of it, first adds
+	// trace_id; slog.New turns the pair into a logger with Info, Error, With and so on.
 	return slog.New(traceHandler{slog.NewJSONHandler(w, &slog.HandlerOptions{
 		Level:       level,
 		ReplaceAttr: utcTime,

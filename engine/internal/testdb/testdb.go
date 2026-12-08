@@ -39,10 +39,12 @@ var Today = time.Date(2030, time.January, 1, 0, 0, 0, 0, time.UTC)
 // baseURL points at the test container; nil when tests run with -short.
 var baseURL *url.URL
 
+// dbCounter numbers the test databases (test_1, test_2, …). atomic: safe when tests run at the same time.
 var dbCounter atomic.Int64
 
 // engineDir is the engine/ folder, found from this file's own location,
 // so the migrations and seed are found whichever folder the tests run from.
+// The function runs once, when the package loads; its result is the value.
 var engineDir = func() string {
 	_, thisFile, _, _ := runtime.Caller(0) // the path of this source file
 	return filepath.Join(filepath.Dir(thisFile), "..", "..")
@@ -159,6 +161,7 @@ func adminExec(ctx context.Context, stmt string) error {
 	return err
 }
 
+// migrate applies the migrations (engine/migrations) to the database at url, the same way task db:migrate does.
 func migrate(ctx context.Context, url string) error {
 	sqlDB, err := sql.Open("pgx", url)
 	if err != nil {

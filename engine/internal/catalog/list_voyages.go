@@ -32,7 +32,7 @@ func (s *Service) ListVoyages(
 	case size > maxPageSize:
 		size = maxPageSize
 	}
-	after, err := decodePageToken(req.Msg.GetPageToken())
+	after, err := decodePageToken(req.Msg.GetPageToken()) // where the previous page ended
 	if err != nil {
 		return nil, s.logAndReject(ctx, "page_token is not valid", err)
 	}

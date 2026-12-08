@@ -17,6 +17,8 @@ import (
 	"github.com/przemekulik/boldly/internal/telemetry"
 )
 
+// main is where the program starts: it reads the settings, makes the logger, then hands over to run until a stop
+// signal arrives. It exits with code 1 if the settings are wrong or run fails.
 func main() {
 	cfg, err := loadConfig()
 	if err != nil {
@@ -69,10 +71,12 @@ func run(ctx context.Context, cfg config, logger *slog.Logger) error {
 
 	// The server runs in the background (a goroutine), so that run can wait for "stop" at the same time.
 	// If serving fails, its error arrives through serverErr.
+	// A channel is a pipe between goroutines: one puts a value in (<-), another takes it out. It has room for one
+	// value, so the goroutine can always put its error in and finish, even if nobody takes it out.
 	serverErr := make(chan error, 1)
-	go func() { serverErr <- srv.Serve(listener) }()
+	go func() { serverErr <- srv.Serve(listener) }() // go: run this function in the background
 
-	// Wait for whichever comes first.
+	// select waits until one of its cases can go ahead: the server failed, or ctx flipped to "stop".
 	select {
 	case err := <-serverErr:
 		return err
@@ -81,7 +85,9 @@ func run(ctx context.Context, cfg config, logger *slog.Logger) error {
 
 	// Shutdown: accept no new requests, and let requests in progress finish (at most 10 s).
 	appLogger.Info("rest adapter shutting down")
+	// A new ctx that flips by itself after 10 seconds. It starts from context.Background() (a fresh, empty ctx),
+	// because ctx has already flipped to "stop".
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
+	defer cancel() // defer: run this when run returns; cancel frees the timer
 	return srv.Shutdown(shutdownCtx)
 }

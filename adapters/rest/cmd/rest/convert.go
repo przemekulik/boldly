@@ -13,7 +13,7 @@ import (
 )
 
 // toVoyage turns one voyage from the engine into the REST shape. It fails only if the engine sent something the
-// REST API can't show (an id that isn't a UUID, an unknown status or kind): that is our fault, not the client's.
+// REST API can't show (an ID that isn't a UUID, an unknown status or kind): that is our fault, not the client's.
 func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
 	id, err := uuid.Parse(v.GetId())
 	if err != nil {
@@ -65,7 +65,7 @@ func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
 
 // enumWord turns a protobuf enum value's name into the plain word the REST API uses, e.g.
 // "VOYAGE_STATUS_DELAYED" with prefix "VOYAGE_STATUS_" gives "delayed". The long names are a protobuf naming rule
-// that REST clients shouldn't have to see (decided in step 6a).
+// that REST clients shouldn't have to see.
 func enumWord(name, prefix string) string {
 	return strings.ToLower(strings.TrimPrefix(name, prefix))
 }

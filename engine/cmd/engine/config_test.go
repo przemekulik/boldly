@@ -1,4 +1,4 @@
-// Unit tests for the engine's settings (config.go). No database needed, so they also run in task test-quick.
+// Unit tests for the engine's settings (config.go). No Docker needed, so they also run in task test-quick.
 
 package main
 

@@ -20,8 +20,9 @@ func (s *Service) GetVoyage(
 	ctx context.Context,
 	req *connect.Request[catalogv1.GetVoyageRequest],
 ) (*connect.Response[catalogv1.GetVoyageResponse], error) {
-	id := req.Msg.GetId()
+	id := req.Msg.GetId() // req.Msg is the request message from catalog.proto
 	// Reject malformed IDs here, so the database only ever sees valid UUIDs.
+	// Scan tries to read id as a UUID; only its error matters here, the UUID itself is thrown away.
 	if err := new(pgtype.UUID).Scan(id); err != nil {
 		return nil, s.logAndReject(ctx, "id is not a UUID", fmt.Errorf("voyage id %q is not a UUID", id))
 	}

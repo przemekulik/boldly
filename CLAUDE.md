@@ -29,6 +29,7 @@ Full plan and roadmap: [docs/PLAN.md](docs/PLAN.md). Decisions and their reasons
 - Shore excursions are called "treks", as a common noun. Never pair "trek" with Star/Space.
 
 ## Working agreement
+- Comments are written for a reader new to Go: say what each piece does and why; explain a Go construct (defer, channels, select, `%w`, generics, compile-time checks, …) once per file where it first appears. If comments start to repeat what the code plainly says, flag over-commenting.
 - Code follows each language's official conventions (Go: Effective Go, Code Review Comments, package docs); every commit gets a short convention check, and after fixing a rule the whole code is searched for it again.
 - Each significant decision gets an ADR in `docs/adr/NNNN-title.md` with Context / Decision / Consequences. ADRs record the rule and why, not before/after lists (those go in the commit message).
 

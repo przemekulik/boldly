@@ -1,4 +1,4 @@
-// Unit tests for the trace id of a request (trace.go). No database needed, so they also run in task test-quick.
+// Unit tests for the trace id of a request (trace.go). No Docker needed, so they also run in task test-quick.
 
 package telemetry
 

@@ -139,3 +139,4 @@ Phases 7–11 can be done in any order or skipped. Each adapter is independent.
 ## Open decision points (deferred, not blocking)
 - Default broker behind Watermill: phase 8.
 - Where Argo CD reads manifests from: start in a `deploy/` folder in the code repo, and move to a separate config repo only if CI tag-bump commits or permissions get messy.
+- Diagrams: ASCII art for now; later proper architecture diagrams (not toy drawings). Try Mermaid first (text in the page, drawn by GitHub); if it doesn't look professional enough, choose another tool.

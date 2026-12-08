@@ -16,12 +16,12 @@ import (
 
 // newHandler builds the router: the API's own addresses come from the generated code (internal/api), which calls
 // server's methods; around them it adds the OpenAPI file and a Problem Details answer for unknown addresses.
-// logger has no "kind" yet: each part adds its own. engine is the client server's methods ask.
+// logger has no "kind" yet: each part adds its own. engine is the engine's client, which server's methods use.
 func newHandler(logger *slog.Logger, engine catalogv1connect.CatalogServiceClient) http.Handler {
 	appLogger := logger.With("kind", "app")
 	mux := http.NewServeMux()
 
-	// The contract itself, so gateways and tools can fetch it from the running adapter (decided in step 6a).
+	// The contract itself, so gateways and tools can fetch it from the running adapter.
 	mux.HandleFunc("GET /v1/openapi.yaml", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/yaml")
 		_, _ = w.Write(rest.OpenAPI)

@@ -1,4 +1,4 @@
-// Unit tests for the page token (page_token.go). No database needed, so they also run in task test-quick.
+// Unit tests for the page token (page_token.go). No Docker needed, so they also run in task test-quick.
 
 package catalog
 

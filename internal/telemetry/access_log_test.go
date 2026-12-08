@@ -1,4 +1,4 @@
-// Unit tests for the access line (access_log.go). No database needed, so they also run in task test-quick:
+// Unit tests for the access line (access_log.go). No Docker needed, so they also run in task test-quick:
 // instead of the real router, the middleware wraps a small fake handler.
 
 package telemetry
@@ -38,7 +38,7 @@ func respondWith(status int) http.Handler {
 	})
 }
 
-// One request gives one access line with the fields agreed in step 5d (OpenTelemetry names, ADR 0007).
+// One request gives one access line with the fields ADR 0007 lists (OpenTelemetry's names).
 func TestAccessLine(t *testing.T) {
 	lines, _ := serve(t, respondWith(http.StatusOK), httptest.NewRequest("POST", "/boldly.catalog.v1.CatalogService/GetVoyage", nil))
 

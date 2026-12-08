@@ -21,12 +21,13 @@ type pagePosition struct {
 // firstPage is a position before every voyage: the earliest possible time and the lowest possible ID.
 var firstPage = pagePosition{id: "00000000-0000-0000-0000-000000000000"}
 
+// errInvalidPageToken is the one answer for every broken token: it says how to fix it, not which part was wrong.
 var errInvalidPageToken = errors.New("page_token is not valid; pass next_page_token from a previous response unchanged")
 
 // encodePageToken turns a position into the page_token text that clients pass back.
 // Base64 makes it one opaque piece of text: clients should pass it back, not read or build it.
 func encodePageToken(p pagePosition) string {
-	raw := p.departsAt.UTC().Format(time.RFC3339Nano) + "|" + p.id
+	raw := p.departsAt.UTC().Format(time.RFC3339Nano) + "|" + p.id // e.g. "2026-12-10T10:00:00Z|00000003-…"
 	return base64.RawURLEncoding.EncodeToString([]byte(raw))
 }
 
@@ -40,7 +41,7 @@ func decodePageToken(token string) (pagePosition, error) {
 	if err != nil {
 		return pagePosition{}, errInvalidPageToken
 	}
-	timeText, id, found := strings.Cut(string(raw), "|")
+	timeText, id, found := strings.Cut(string(raw), "|") // split at "|"; found is false if there is none
 	if !found {
 		return pagePosition{}, errInvalidPageToken
 	}
@@ -48,7 +49,7 @@ func decodePageToken(token string) (pagePosition, error) {
 	if err != nil {
 		return pagePosition{}, errInvalidPageToken
 	}
-	if err := new(pgtype.UUID).Scan(id); err != nil {
+	if err := new(pgtype.UUID).Scan(id); err != nil { // is id a UUID? (as in GetVoyage)
 		return pagePosition{}, errInvalidPageToken
 	}
 	return pagePosition{departsAt: departsAt, id: id}, nil

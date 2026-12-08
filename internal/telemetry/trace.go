@@ -32,6 +32,7 @@ func newTrace(ctx context.Context) context.Context {
 	var spanID trace.SpanID   // 8 bytes; the standard requires one, even though we don't record spans yet
 	rand.Read(traceID[:])     // crypto/rand: fills the bytes with random values (it never fails)
 	rand.Read(spanID[:])
+	// Attach both ids to ctx; withTrace and traceHandler read them back from there.
 	return trace.ContextWithSpanContext(ctx, trace.NewSpanContext(trace.SpanContextConfig{
 		TraceID: traceID,
 		SpanID:  spanID,
