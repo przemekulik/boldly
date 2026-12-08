@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 
@@ -23,12 +22,39 @@ type server struct {
 // Compile-time check that server has every method the generated code calls.
 var _ api.StrictServerInterface = server{}
 
-// errNotImplemented is what ListVoyages returns until step 6d makes it ask the engine.
-var errNotImplemented = errors.New("not implemented yet")
+// ListVoyages answers GET /v1/voyages: it asks the engine for one page of voyages and translates the answer.
+func (s server) ListVoyages(ctx context.Context, req api.ListVoyagesRequestObject) (api.ListVoyagesResponseObject, error) {
+	// A setting the client left out stays at its zero value (0, ""), which the engine reads as "default" and "first page".
+	engineReq := &catalogv1.ListVoyagesRequest{}
+	if size := req.Params.PageSize; size != nil {
+		engineReq.PageSize = *size
+	}
+	if token := req.Params.PageToken; token != nil {
+		engineReq.PageToken = *token
+	}
 
-// ListVoyages answers GET /v1/voyages.
-func (server) ListVoyages(context.Context, api.ListVoyagesRequestObject) (api.ListVoyagesResponseObject, error) {
-	return nil, errNotImplemented
+	resp, err := s.engine.ListVoyages(ctx, connect.NewRequest(engineReq))
+	if err != nil {
+		// openapi.yaml promises only 400 here (an empty list is still a page, so never 404); anything else is ours.
+		problem, ok := clientProblem(err)
+		if !ok || problem.Status != http.StatusBadRequest {
+			return nil, fmt.Errorf("list voyages from the engine: %w", err)
+		}
+		return api.ListVoyages400ApplicationProblemPlusJSONResponse{
+			BadRequestApplicationProblemPlusJSONResponse: api.BadRequestApplicationProblemPlusJSONResponse(problem),
+		}, nil
+	}
+
+	page := api.VoyagePage{Voyages: make([]api.Voyage, len(resp.Msg.GetVoyages()))} // [] rather than null when empty
+	for i, v := range resp.Msg.GetVoyages() {
+		if page.Voyages[i], err = toVoyage(v); err != nil {
+			return nil, err // our fault, as in GetVoyage
+		}
+	}
+	if token := resp.Msg.GetNextPageToken(); token != "" { // "" means the last page: leave the field out
+		page.NextPageToken = &token
+	}
+	return api.ListVoyages200JSONResponse(page), nil
 }
 
 // GetVoyage answers GET /v1/voyages/{id}: it asks the engine for the voyage and translates the answer.
