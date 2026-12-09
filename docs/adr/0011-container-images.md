@@ -59,7 +59,7 @@ one name and tag; Docker picks the right one. Go builds for the other platform i
   admin rights in the container.
 - Both base images (the Go image and the run image) are named once, at the top of the recipe, as build arguments,
   with a tag **and a fingerprint** (`@sha256:…`). A tag can be moved by its publisher; a fingerprint pins one exact
-  image. Dependabot proposes new fingerprints as pull requests (from CI, step 7c), so security fixes arrive as
+  image. Dependabot proposes new fingerprints as pull requests (set up together with CI), so security fixes arrive as
   tested, reviewed changes, never silently.
 - A local build may override the run image, e.g. with distroless's `debug-nonroot` variant, which has a shell for
   looking inside a container. CI and our own files never override it.

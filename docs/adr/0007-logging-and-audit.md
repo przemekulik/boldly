@@ -106,7 +106,7 @@ The engine writes security events only for **its own refusals**, at level WARN, 
 
 | Event | When | From |
 |---|---|---|
-| `input.rejected` | input fails the engine's validation (e.g. a made-up page token) | step 5d |
+| `input.rejected` | input fails the engine's validation (e.g. a made-up page token) | phase 1 |
 | `access.denied` | a known person tries something they may not do | phase 6 |
 
 A normal "not found" is not a security event.
@@ -121,7 +121,7 @@ gateway is in front of it.
   `trace_id`.
 - Audit records can't be lost or rewritten, and they prove delegated actions (`actor` vs `authorized_by`).
 - Logs hold ids, not personal data, so a person's data can be deleted from the database without searching logs.
-- Step 5d builds the JSON logs, `BOLDLY_ENGINE_LOG_LEVEL`, the access log with `trace_id`, and `input.rejected`.
+- Phase 1 builds the JSON logs, `BOLDLY_ENGINE_LOG_LEVEL`, the access log with `trace_id`, and `input.rejected`.
   Audit records come in phase 2; `access.denied` and real identities in phase 6; shipping to Loki in phase 5.
 - Until phase 6, `actor` and `authorized_by` hold placeholders.
 - The engine trusts that its callers have checked the login token. This is safe only while nobody else can reach
