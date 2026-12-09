@@ -1,0 +1,12 @@
+#!/bin/sh
+# pre-commit: git runs this before each commit; a non-zero exit refuses the commit.
+# It checks only what is about to be committed (the staged changes) for secrets, so a key never enters the history.
+# Turned on per clone with `task setup:hooks`. CI scans the whole history again, for clones without the hook.
+
+if ! command -v mise >/dev/null 2>&1; then
+  echo "pre-commit: mise not found, so the secret check could not run (see docs/start/setup.md)" >&2
+  exit 1
+fi
+
+# --redact: the output shows where a finding is, never the secret itself.
+exec mise exec -- gitleaks git --pre-commit --staged --redact --no-banner .

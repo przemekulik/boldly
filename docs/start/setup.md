@@ -21,6 +21,14 @@ After installing it, turn it on in your shell:
   `eval "$(mise activate zsh --shims)"` to `~/.zprofile` and restart the editor. Other setups:
   [mise IDE integration](https://mise.jdx.dev/ide-integration.html).
 
-## 3. Your own settings (optional)
+## 3. The secret check before each commit
+Only if you will commit to Boldly. In your clone, run once:
+```sh
+task setup:hooks
+```
+From then on, git refuses a commit that contains a secret (a key, token or password), before it can enter the
+history: in a public repository, a secret that was ever pushed counts as leaked, even if it is deleted later.
+
+## 4. Your own settings (optional)
 Everything works with the defaults. To change one on your machine only, see
 [Configuration](../reference/configuration.md).

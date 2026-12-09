@@ -9,11 +9,13 @@ For developers: where everything is. Back to [all pages](../README.md).
 | `proto/` | The engine's contract, in protobuf ([ADR 0005](../adr/0005-protobuf-contract.md)) |
 | `gen/go/` | Go code generated from `proto/` |
 | `internal/` | Go code shared by every Go program, e.g. `telemetry/` (log lines, trace) ([ADR 0003](../adr/0003-monorepo-layout.md)) |
-| `deploy/compose/` | The local stack: PostgreSQL in Docker |
+| `deploy/compose/` | Everything in Docker: `compose.yaml` includes one file per part (PostgreSQL, the engine, the REST adapter) |
 | `deploy/docker/` | `go.Dockerfile`: the recipe for the image of any Go program, and `go.Dockerfile.dockerignore`: what it leaves out ([ADR 0011](../adr/0011-container-images.md)) |
 | `docs/` | Every other page ([list](../README.md)) |
 | `Taskfile.yaml` | The tasks without an area; each area's tasks are in its folder ([Tasks](tasks.md)) |
 | `mise.toml` | The version of every tool |
+| `.githooks/` | Git hooks, e.g. the secret check before each commit; turned on with `task setup:hooks` |
+| `AGENTS.md` | The project's rules for AI coding tools; `CLAUDE.md` includes it for Claude Code |
 | `.golangci.yaml` | Rules for checking Go code |
 | `.spectral.yaml` | Rules for checking `openapi.yaml` |
 | `buf.yaml`, `buf.gen.yaml` | Rules for checking `proto/`, and how Go code is generated from it |

@@ -33,7 +33,7 @@ tasks are in a `Taskfile.yaml` in its folder.
 | `shared` | `test`, `lint` | `internal/Taskfile.yaml` |
 | `stack` | `up` (PostgreSQL with tables and demo data), `down` (same as `task down`) | `deploy/compose/Taskfile.yaml` |
 | `secrets` | `scan` (every commit, with gitleaks) | `Taskfile.yaml` |
-| `setup` | `tools` (same as `mise install`) | `Taskfile.yaml` |
+| `setup` | `tools` (same as `mise install`), `hooks` (the secret check before each commit; once per clone) | `Taskfile.yaml` |
 
 A program's `up` builds it from your working copy and starts it in Docker, after what it needs: `rest:up` starts the
 engine, `engine:up` starts the stack. `stop` stops only that program. `run` runs it from its source code instead

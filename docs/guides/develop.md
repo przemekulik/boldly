@@ -35,7 +35,8 @@ It checks the contracts (`proto/`, `adapters/rest/openapi.yaml`) and all Go code
 files listed in [Repository layout](../reference/layout.md), and every commit in the git history for secrets (keys,
 tokens, passwords) with gitleaks. CI will run the same command, so what passes on your machine passes there.
 
-A secret found in the history stays there even after the file is fixed: anyone with a copy of the repository has it.
+Before that, if you ran `task setup:hooks` ([setup](../start/setup.md)), git already checked each commit for secrets
+as you made it. A secret found in the history stays there even after the file is fixed: anyone with a copy of the repository has it.
 So a real finding means the key is changed where it was issued, not only removed from the code.
 
 ## After a contract or SQL query changes: generate code again

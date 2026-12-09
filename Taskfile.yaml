@@ -114,6 +114,12 @@ tasks:
 
   # --- setup: preparing a machine ---
 
+  setup:hooks:
+    desc: Turn on the git hooks in .githooks (once per clone), e.g. the secret check before each commit
+    cmds:
+      # core.hooksPath: where git looks for hooks; the default (.git/hooks) is not part of the repository.
+      - git config core.hooksPath .githooks
+
   setup:tools:
     desc: Install the pinned tool versions from mise.toml
     cmds:
