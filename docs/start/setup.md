@@ -12,7 +12,8 @@ Install a Docker-compatible app: Docker Desktop, Rancher Desktop, OrbStack, … 
 
 ## 2. mise
 [mise](https://mise.jdx.dev/getting-started.html) installs every other tool (Go, Task, Buf, …) at the version written
-in [mise.toml](../../mise.toml), so every machine uses the same versions.
+in [mise.toml](../../mise.toml), so every machine uses the same versions. mise itself must be at least the
+`min_version` in that file; `mise self-update` gets the newest.
 
 After installing it, turn it on in your shell:
 - **Terminal:** add `eval "$(mise activate zsh)"` to `~/.zshrc`, then open a new terminal.
