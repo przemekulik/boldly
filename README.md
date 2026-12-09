@@ -1,5 +1,8 @@
 # Boldly
 
+[![ci](https://github.com/przemekulik/boldly/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/przemekulik/boldly/actions/workflows/ci.yaml)
+[![CodeQL](https://github.com/przemekulik/boldly/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/przemekulik/boldly/security/code-scanning)
+
 **Boldly — expeditions to the frontier.** A fictional company that runs expedition cruises to the edge of known space.
 It exists to show API management and AI gateways in "before/after" demos, without tying them to one vendor.
 
@@ -10,8 +13,8 @@ client  ──►  adapter (REST; later GraphQL, MCP, …)  ──►  engine  �
 The **engine** holds all business logic and the data. Each **adapter** offers the engine in one API style.
 [How Boldly works](docs/concepts/how-it-works.md) explains the programs and how a request travels through them.
 
-> Status: Phase 1 (walking skeleton) is in progress: the engine and the REST adapter work and run in containers.
-> Next: CI. See the [plan](docs/PLAN.md).
+> Status: Phase 1 (walking skeleton) is done: the engine and the REST adapter work, run in containers, and CI checks
+> every change and publishes their images. Next: phase 2, bookings. See the [plan](docs/PLAN.md).
 
 ## Quick start
 Your machine needs Docker and mise first: see [Set up your machine](docs/start/setup.md).

@@ -140,6 +140,7 @@ Phases 7–11 can be done in any order or skipped. Each adapter is independent.
 - Default broker behind Watermill: phase 8.
 - Where Argo CD reads manifests from: start in a `deploy/` folder in the code repo, and move to a separate config repo only if CI tag-bump commits or permissions get messy.
 - Diagrams: ASCII art for now; later proper architecture diagrams (not toy drawings). Try Mermaid first (text in the page, drawn by GitHub); if it doesn't look professional enough, choose another tool.
+- First releases (phase 4): the version rules are in ADR 0011 (one version per program). Open: when each program releases `0.1.0`, likely when phase 4's deploy files start naming exact versions; and how a release is made, by hand (tag, CI builds) or worked out from Conventional Commits. Each program's README then gets its own version badge.
 - Kubernetes engine (phase 4): people who already run a Kubernetes (Rancher Desktop's, Docker Desktop's, a cloud one) shouldn't be told to install another. Discuss: Boldly runs on any Kubernetes, with kind only as the default for CI and for people without one?
 - Where the AI concierge lives (phase 9): a chat panel in `web`, a separate agent other apps can call, or both.
 - Discovery cards (phase 9): an MCP server card for the `mcp` adapter and an A2A agent card for the concierge, so other programs can find them and learn how to connect. Both standards are still changing; check their state then.
