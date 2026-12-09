@@ -16,6 +16,16 @@ request it asks the engine and translates the answer ([How Boldly works](../../d
 | `GET /v1/voyages/{id}` | One voyage |
 
 Errors come as Problem Details: JSON with `title`, `status` and `detail`.
+Every request is checked against `openapi.yaml` before it reaches the engine, so the contract's rules (e.g.
+`pageSize` at least 0) are enforced and errors use the API's own names.
+
+| Status | When |
+|---|---|
+| 400 | An input breaks a rule of the contract; `detail` says which |
+| 404 | No such address, or no such voyage |
+| 405 | The address exists, but not with this method; `Allow` lists the methods it has |
+| 500 | Something broke on our side; no details |
+| 503 / 504 | The engine can't be reached / answered too late; try again later |
 
 ## What is where
 | Path | What |

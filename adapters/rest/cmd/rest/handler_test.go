@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -35,6 +36,7 @@ func TestOpenAPIFileIsServed(t *testing.T) {
 func TestErrorsAreProblemDetails(t *testing.T) {
 	tests := []struct {
 		name       string
+		method     string // "" means GET
 		path       string
 		wantStatus int
 		wantDetail string // text the detail must contain
@@ -42,11 +44,15 @@ func TestErrorsAreProblemDetails(t *testing.T) {
 		{name: "id that is not a UUID gives 400", path: "/v1/voyages/abc", wantStatus: 400, wantDetail: "id"},
 		{name: "page size that is not a number gives 400", path: "/v1/voyages?pageSize=abc", wantStatus: 400, wantDetail: "pageSize"},
 		{name: "unknown address gives 404", path: "/v1/starships", wantStatus: 404, wantDetail: "/v1/starships"},
+		{name: "wrong method on an address that exists gives 405", method: "POST", path: "/v1/voyages",
+			wantStatus: 405, wantDetail: "POST is not allowed at /v1/voyages"},
+		{name: "page size below the contract's minimum gives 400 in the API's names", path: "/v1/voyages?pageSize=-1",
+			wantStatus: 400, wantDetail: "pageSize: number must be at least 0"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			w := httptest.NewRecorder()
-			newHandler(slog.New(slog.DiscardHandler), nil).ServeHTTP(w, httptest.NewRequest("GET", tt.path, nil))
+			newHandler(slog.New(slog.DiscardHandler), nil).ServeHTTP(w, httptest.NewRequest(cmp.Or(tt.method, "GET"), tt.path, nil))
 
 			if w.Code != tt.wantStatus {
 				t.Errorf("got status %d, want %d", w.Code, tt.wantStatus)
@@ -69,5 +75,18 @@ func TestErrorsAreProblemDetails(t *testing.T) {
 				t.Errorf("got detail %q, want it to contain %q", problem.Detail, tt.wantDetail)
 			}
 		})
+	}
+}
+
+// A 405 answer names the methods the address does allow, as HTTP requires.
+func TestWrongMethodNamesTheAllowedOnes(t *testing.T) {
+	w := httptest.NewRecorder()
+	newHandler(slog.New(slog.DiscardHandler), nil).ServeHTTP(w, httptest.NewRequest("DELETE", "/v1/voyages/"+voyageID, nil))
+
+	if w.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("got status %d, want 405", w.Code)
+	}
+	if got := w.Header().Get("Allow"); got != "GET" {
+		t.Errorf("got Allow %q, want GET", got)
 	}
 }

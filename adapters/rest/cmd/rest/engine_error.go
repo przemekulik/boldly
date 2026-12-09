@@ -1,4 +1,5 @@
-// clientProblem and engineUnavailable: deciding how an error from the engine is answered to the REST client.
+// clientProblem, engineUnavailable and engineTooSlow: deciding how an error from the engine is answered to the REST
+// client.
 
 package main
 
@@ -15,7 +16,7 @@ import (
 // or something that doesn't exist) and, if so, returns the Problem Details answer for it, with ok true.
 //
 // For every other error, ok is false: that is our side's problem, so the caller returns the error, and the client
-// gets 503 or 500 without details while the error goes to our log (handler.go).
+// gets 503, 504 or 500 without details while the error goes to our log (handler.go).
 func clientProblem(err error) (problem api.Problem, ok bool) {
 	// Find the engine's error inside err (it may be wrapped); anything else isn't from the engine.
 	engineErr, found := errors.AsType[*connect.Error](err)
@@ -42,4 +43,10 @@ func clientProblem(err error) (problem api.Problem, ok bool) {
 // later can work. Connect gives this code when no connection could be made, among other cases.
 func engineUnavailable(err error) bool {
 	return connect.CodeOf(err) == connect.CodeUnavailable
+}
+
+// engineTooSlow reports whether err means the engine didn't answer within our time limit (the engine client's
+// Timeout in main.go). The client then gets 504: we waited for the service behind us and gave up.
+func engineTooSlow(err error) bool {
+	return connect.CodeOf(err) == connect.CodeDeadlineExceeded
 }

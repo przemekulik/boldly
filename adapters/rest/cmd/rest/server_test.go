@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -63,6 +64,9 @@ func TestGetVoyage(t *testing.T) {
 		{name: "engine not reachable gives 503 without details",
 			engine:     fakeEngine{err: connect.NewError(connect.CodeUnavailable, errors.New("connection refused"))},
 			wantStatus: 503, wantBody: `"detail":"the service is unavailable; try again later"`},
+		{name: "engine answering too late gives 504 without details",
+			engine:     fakeEngine{err: connect.NewError(connect.CodeDeadlineExceeded, errors.New("timeout"))},
+			wantStatus: 504, wantBody: `"detail":"the service took too long to answer; try again later"`},
 		{name: "voyage REST can't show gives 500 without details",
 			engine: fakeEngine{voyage: spoiled}, wantStatus: 500, wantBody: `"detail":"internal error"`},
 	}
@@ -156,5 +160,27 @@ func TestListVoyagesPassesPageSettings(t *testing.T) {
 					engine.gotList.GetPageSize(), engine.gotList.GetPageToken(), tt.wantSize, tt.wantToken)
 			}
 		})
+	}
+}
+
+// A client that hung up gets no answer, and our log gets no error line: nothing is broken on our side.
+func TestClientThatLeftIsNotAnError(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // the client has already hung up when the request is handled
+
+	var log bytes.Buffer
+	engine := &fakeEngine{err: connect.NewError(connect.CodeCanceled, context.Canceled)}
+	w := httptest.NewRecorder()
+	newHandler(slog.New(slog.NewJSONHandler(&log, nil)), engine).
+		ServeHTTP(w, httptest.NewRequestWithContext(ctx, "GET", "/v1/voyages", nil))
+
+	if w.Code != statusClientClosedRequest {
+		t.Errorf("got status %d, want %d", w.Code, statusClientClosedRequest)
+	}
+	if w.Body.Len() != 0 {
+		t.Errorf("got answer %s, want none", w.Body)
+	}
+	if strings.Contains(log.String(), `"level":"ERROR"`) {
+		t.Errorf("got an error line in the log, want none:\n%s", log.String())
 	}
 }

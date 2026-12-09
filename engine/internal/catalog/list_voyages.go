@@ -26,7 +26,7 @@ func (s *Service) ListVoyages(
 	size := req.Msg.GetPageSize()
 	switch {
 	case size < 0:
-		return nil, s.logAndReject(ctx, "page_size is negative", errors.New("page_size must not be negative"))
+		return nil, s.logAndReject(ctx, "page_size is negative", errors.New("the page size must not be negative"))
 	case size == 0:
 		size = defaultPageSize
 	case size > maxPageSize:

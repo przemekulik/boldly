@@ -15,7 +15,8 @@ import (
 )
 
 // newHandler builds the router: the API's own addresses come from the generated code (internal/api), which calls
-// server's methods; around them it adds the OpenAPI file and a Problem Details answer for unknown addresses.
+// server's methods, behind a check of every request against openapi.yaml (request_check.go); beside them it serves
+// the OpenAPI file.
 // logger has no "kind" yet: each part adds its own. engine is the engine's client, which server's methods use.
 func newHandler(logger *slog.Logger, engine catalogv1connect.CatalogServiceClient) http.Handler {
 	appLogger := logger.With("kind", "app")
@@ -27,17 +28,20 @@ func newHandler(logger *slog.Logger, engine catalogv1connect.CatalogServiceClien
 		_, _ = w.Write(rest.OpenAPI)
 	})
 
-	// Any address not registered here: a 404 in the same error format as the rest of the API.
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		writeProblem(w, http.StatusNotFound, "nothing exists at "+r.URL.Path)
-	})
+	// Every other request goes to the API's addresses, after the check against openapi.yaml, which also answers
+	// unknown addresses (404) and wrong methods (405).
+	apiMux := http.NewServeMux()
+	mux.Handle("/", checkRequests(apiMux))
 
 	// The API's addresses (GET /v1/voyages, GET /v1/voyages/{id}). The generated code reads and checks the inputs,
 	// calls server's methods and writes their answers. Its defaults for failures are plain text, so each failure
 	// gets our Problem Details answer instead:
-	//   - inputs it can't read (e.g. an id that isn't a UUID): 400, saying what was wrong;
+	//   - inputs it can't read (e.g. an id that isn't a UUID, which the check before it doesn't test): 400, saying
+	//     what was wrong;
 	//   - an error returned by one of server's methods: our side's problem, so no details for the client, and the
-	//     error to our log; 503 if the engine could not be reached (trying again later can work), else 500.
+	//     error to our log; 503 if the engine could not be reached, 504 if it answered too late (for both, trying
+	//     again later can work), else 500;
+	//   - unless the client hung up first: then nobody is waiting for an answer, and nothing is broken.
 	badRequest := func(w http.ResponseWriter, _ *http.Request, err error) {
 		// The generated message names Go types ("error unmarshaling 'abc' text as *uuid.UUID"), which tell the
 		// client about our code, not about their request; say which input was wrong instead.
@@ -48,21 +52,34 @@ func newHandler(logger *slog.Logger, engine catalogv1connect.CatalogServiceClien
 		writeProblem(w, http.StatusBadRequest, detail)
 	}
 	internalError := func(w http.ResponseWriter, r *http.Request, err error) {
-		appLogger.ErrorContext(r.Context(), "request failed", "error", err)
-		if engineUnavailable(err) {
-			writeProblem(w, http.StatusServiceUnavailable, "the service is unavailable; try again later")
+		// r.Context() ends when the client hangs up: its Err() is then not nil.
+		if r.Context().Err() != nil {
+			appLogger.InfoContext(r.Context(), "client left before the answer was ready", "error", err)
+			w.WriteHeader(statusClientClosedRequest) // only for the access log; the client is gone
 			return
 		}
-		writeProblem(w, http.StatusInternalServerError, "internal error")
+		appLogger.ErrorContext(r.Context(), "request failed", "error", err)
+		switch {
+		case engineUnavailable(err):
+			writeProblem(w, http.StatusServiceUnavailable, "the service is unavailable; try again later")
+		case engineTooSlow(err):
+			writeProblem(w, http.StatusGatewayTimeout, "the service took too long to answer; try again later")
+		default:
+			writeProblem(w, http.StatusInternalServerError, "internal error")
+		}
 	}
 	strict := api.NewStrictHandlerWithOptions(server{engine: engine}, nil, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  badRequest,
 		ResponseErrorHandlerFunc: internalError,
 	})
-	api.HandlerWithOptions(strict, api.StdHTTPServerOptions{BaseRouter: mux, ErrorHandlerFunc: badRequest})
+	api.HandlerWithOptions(strict, api.StdHTTPServerOptions{BaseRouter: apiMux, ErrorHandlerFunc: badRequest})
 
 	return telemetry.WithAccessLog(mux, logger)
 }
+
+// statusClientClosedRequest is the status the access log shows when the client hung up before the answer was ready.
+// It is not an HTTP standard (no client ever receives it), but 499 is the number widely used for this, first by nginx.
+const statusClientClosedRequest = 499
 
 // writeProblem writes an error answer as Problem Details (RFC 9457), the format openapi.yaml promises.
 func writeProblem(w http.ResponseWriter, status int, detail string) {

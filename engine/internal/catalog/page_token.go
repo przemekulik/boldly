@@ -22,7 +22,8 @@ type pagePosition struct {
 var firstPage = pagePosition{id: "00000000-0000-0000-0000-000000000000"}
 
 // errInvalidPageToken is the one answer for every broken token: it says how to fix it, not which part was wrong.
-var errInvalidPageToken = errors.New("page_token is not valid; pass next_page_token from a previous response unchanged")
+// Like every message for clients, it names no field: each adapter passes it on, and each calls fields differently.
+var errInvalidPageToken = errors.New("the page token is not valid; pass the token from the previous page unchanged")
 
 // encodePageToken turns a position into the page_token text that clients pass back.
 // Base64 makes it one opaque piece of text: clients should pass it back, not read or build it.

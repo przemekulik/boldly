@@ -49,6 +49,8 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
 
   /v1/voyages/{id}:
     get:
@@ -78,6 +80,8 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
 
 components:
   schemas:
@@ -223,6 +227,12 @@ components:
             $ref: "#/components/schemas/Problem"
     ServiceUnavailable:
       description: A service this API needs can't be reached right now. Nothing was changed; try again later.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    GatewayTimeout:
+      description: A service this API needs took too long to answer. Try again later.
       content:
         application/problem+json:
           schema:

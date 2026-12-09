@@ -3,11 +3,18 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
+
+	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
+	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
 )
 
 // The client hears about their own input and about what doesn't exist, with the engine's message; everything else
@@ -70,6 +77,8 @@ func TestEngineUnavailable(t *testing.T) {
 			err: connect.NewError(connect.CodeUnavailable, errors.New("connection refused")), want: true},
 		{name: "a wrapped unavailable error is still recognised",
 			err: fmt.Errorf("list voyages: %w", connect.NewError(connect.CodeUnavailable, errors.New("connection refused"))), want: true},
+		{name: "an engine that answered too late is not unavailable",
+			err: connect.NewError(connect.CodeDeadlineExceeded, errors.New("timeout"))},
 		{name: "the engine's own failure is not unavailable",
 			err: connect.NewError(connect.CodeInternal, errors.New("internal error"))},
 		{name: "an error that isn't from the engine is not unavailable",
@@ -81,5 +90,24 @@ func TestEngineUnavailable(t *testing.T) {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// The real engine client, with a time limit, reports an engine that answers too late as too slow, not as
+// unreachable or as our own failure. A fake engine server waits longer than the limit (50 ms here, 10 s in main.go).
+func TestSlowEngineIsTooSlowForTheRealClient(t *testing.T) {
+	slow := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done() // wait until the client gives up and hangs up; never answer
+	}))
+	defer slow.Close()
+
+	engine := catalogv1connect.NewCatalogServiceClient(&http.Client{Timeout: 50 * time.Millisecond}, slow.URL)
+	_, err := engine.ListVoyages(context.Background(), connect.NewRequest(&catalogv1.ListVoyagesRequest{}))
+
+	if !engineTooSlow(err) {
+		t.Errorf("got %v (code %v), want it to count as too slow", err, connect.CodeOf(err))
+	}
+	if engineUnavailable(err) {
+		t.Errorf("got %v counted as unavailable, want only too slow", err)
 	}
 }
