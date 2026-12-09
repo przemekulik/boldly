@@ -1,0 +1,5 @@
+# actionlint.yaml: settings for actionlint, the checker for the workflow files (task ci:lint).
+self-hosted-runner:
+  # Not self-hosted: GitHub's own Ubuntu 26.04 machines, newer than actionlint's built-in list of machine names.
+  # Remove this once `actionlint` stops reporting "label ubuntu-26.04 is unknown" without it.
+  labels: [ubuntu-26.04]

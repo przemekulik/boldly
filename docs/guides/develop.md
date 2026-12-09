@@ -31,9 +31,10 @@ demo data. Tests run only through these two tasks ([ADR 0006](../adr/0006-code-a
 task lint
 ```
 
-It checks the contracts (`proto/`, `adapters/rest/openapi.yaml`) and all Go code against the rules in the settings
-files listed in [Repository layout](../reference/layout.md), and every commit in the git history for secrets (keys,
-tokens, passwords) with gitleaks. CI will run the same command, so what passes on your machine passes there.
+It checks the contracts (`proto/`, `adapters/rest/openapi.yaml`), all Go code, the CI workflow and the shell scripts
+against the rules in the settings files listed in [Repository layout](../reference/layout.md), and every commit in the
+git history for secrets (keys, tokens, passwords) with gitleaks. CI runs the same command, so what passes on your
+machine passes there.
 
 Before that, if you ran `task setup:hooks` ([setup](../start/setup.md)), git already checked each commit for secrets
 as you made it. A secret found in the history stays there even after the file is fixed: anyone with a copy of the repository has it.

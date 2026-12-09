@@ -1,0 +1,90 @@
+# ci.yaml: the checks every change must pass, then building and publishing the images of the programs that changed.
+# The checks run the same tasks as a developer's machine, so a failure here can be reproduced locally.
+
+name: ci
+
+on:
+  push:
+    branches: [main] # every push to main (pull requests get added when collaborators join)
+  workflow_dispatch: # a "Run workflow" button on GitHub, e.g. to build everything by hand
+
+# What the workflow may do with the repository: only read it, unless a job asks for more.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # A fixed Ubuntu version, not ubuntu-latest, which GitHub moves forward on its own.
+    runs-on: ubuntu-26.04
+    steps:
+      # Actions are pinned by commit fingerprint, with the version they stand for as a comment; Dependabot updates both.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the whole history, not only the last commit: the secret scan reads every commit
+
+      # Installs every tool at the version in mise.toml, and keeps them between runs to save time.
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+
+      - run: task lint # the same checks as on a developer's machine, including the secret scan
+      - run: task test # every test; the runner has Docker, so the database tests run too
+
+      - name: Generated code is up to date
+        run: |
+          task gen
+          git diff --exit-code # fails if generating changed a file, i.e. someone forgot to run task gen
+
+  # Which programs' images must be built: those whose files changed since the last push (see the script).
+  changes:
+    needs: check # only after every check passed
+    runs-on: ubuntu-26.04
+    outputs:
+      programs: ${{ steps.pick.outputs.programs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the script compares with the newest commit before this push, so it needs the history
+
+      - id: pick
+        env:
+          BEFORE: ${{ github.event.before }} # empty for the "Run workflow" button, which builds every program
+        run: .github/scripts/changed-programs.sh "$BEFORE" >> "$GITHUB_OUTPUT"
+
+  # One run per changed program, side by side: build the image for both platforms and publish it (ADR 0011).
+  images:
+    needs: changes
+    if: needs.changes.outputs.programs != '[]'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: write # may publish images to GHCR; only this job gets it
+    strategy:
+      matrix:
+        program: ${{ fromJSON(needs.changes.outputs.programs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # A builder that makes images for several platforms in one go.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Logs in to GHCR with this run's temporary key, which expires when the run ends.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          file: deploy/docker/go.Dockerfile
+          build-args: PROGRAM=${{ matrix.program.path }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/przemekulik/boldly/${{ matrix.program.name }}:sha-${{ github.sha }}
+          # Notes on the image: source links it to this repository, revision names the exact commit.
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=Apache-2.0
+          # Reuse build steps from earlier runs (kept by GitHub), one store per program.
+          cache-from: type=gha,scope=${{ matrix.program.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.program.name }}

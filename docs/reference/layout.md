@@ -14,6 +14,7 @@ For developers: where everything is. Back to [all pages](../README.md).
 | `docs/` | Every other page ([list](../README.md)) |
 | `Taskfile.yaml` | The tasks without an area; each area's tasks are in its folder ([Tasks](tasks.md)) |
 | `mise.toml` | The version of every tool |
+| `.github/` | CI: `workflows/ci.yaml` (checks, then images of the programs that changed), `scripts/` (which programs changed, with its tests), `actionlint.yaml` (rules for checking the workflow) |
 | `.githooks/` | Git hooks, e.g. the secret check before each commit; turned on with `task setup:hooks` |
 | `AGENTS.md` | The project's rules for AI coding tools; `CLAUDE.md` includes it for Claude Code |
 | `.golangci.yaml` | Rules for checking Go code |
