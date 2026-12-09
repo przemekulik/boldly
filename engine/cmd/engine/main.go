@@ -59,7 +59,7 @@ func run(ctx context.Context, cfg config, logger *slog.Logger) error {
 		return fmt.Errorf("database unreachable: %w", err) // fail at start, not on the first request
 	}
 
-	// shortcut: HTTP/1.1 only, enough for Connect+JSON; enable unencrypted HTTP/2 when a gRPC client arrives (phase 7).
+	// shortcut: HTTP/1.1 only, enough for Connect+JSON; unencrypted HTTP/2 when a gRPC client arrives (phase 7, #8).
 	srv := &http.Server{
 		Addr:              net.JoinHostPort(cfg.host, cfg.port),
 		Handler:           newHandler(pool, logger),

@@ -27,7 +27,7 @@ type config struct {
 // all the problems together, one per line, so they can all be fixed at once.
 //
 // shortcut: the host, port and log level checks are copies of the engine's (engine/cmd/engine/config.go); move
-// them into internal/ when a third Go program needs them (realtime, phase 8).
+// them into internal/ when a third Go program needs them (realtime, phase 8; #7).
 func loadConfig() (config, error) {
 	var cfg config
 	var problems []error // every problem found; empty means all settings are fine

@@ -27,7 +27,7 @@ tasks:
     desc: Run the engine's tests (integration tests need Docker)
     cmds:
       # shortcut: works around a gap in Testcontainers for Go (v0.45, the newest when written); remove it once
-      # Testcontainers reads Docker contexts itself.
+      # Testcontainers reads Docker contexts itself (#2).
       #
       # The gap: Docker tools find Docker through the current "context" (see `docker context ls`). Testcontainers'
       # docs say it does too, but its code only looks at DOCKER_HOST and the standard socket /var/run/docker.sock.

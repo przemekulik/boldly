@@ -15,7 +15,7 @@ import (
 // there is a valid one, otherwise a new one. Code that handles the request finds the trace id in ctx with
 // trace.SpanContextFromContext(ctx).TraceID().
 //
-// shortcut: we only read and create trace ids; from phase 5 OpenTelemetry does this (and records spans) itself.
+// shortcut: we only read and create trace ids; from phase 5 OpenTelemetry does this (and records spans) itself (#9).
 func withTrace(r *http.Request) context.Context {
 	// Look for a traceparent header. If it is missing or malformed, Extract returns ctx unchanged.
 	ctx := propagation.TraceContext{}.Extract(r.Context(), propagation.HeaderCarrier(r.Header))

@@ -6,7 +6,7 @@ services:
     image: ${BOLDLY_POSTGRES_IMAGE:?set in mise.toml}
     environment:
       POSTGRES_USER: boldly
-      # shortcut: well-known dev default for a local throwaway DB; real secrets arrive with k8s in phase 4
+      # shortcut: well-known dev default for a local throwaway DB; real secrets arrive with k8s in phase 4 (#10)
       POSTGRES_PASSWORD: ${BOLDLY_POSTGRES_PASSWORD:-boldly}
       POSTGRES_DB: boldly
     ports:

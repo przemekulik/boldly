@@ -13,7 +13,7 @@ import (
 // of starting a new one, so all programs' lines for one request share one trace_id.
 //
 // shortcut: our own stop-gap, like withTrace; from phase 5, OpenTelemetry's HTTP transport does this (and records
-// spans) itself.
+// spans) itself (#9).
 func NewTraceTransport(next http.RoundTripper) http.RoundTripper {
 	return traceTransport{next}
 }

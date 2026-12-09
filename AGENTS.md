@@ -40,6 +40,7 @@ Full plan and roadmap: [docs/PLAN.md](docs/PLAN.md). Decisions and their reasons
 - Code and test organization (ADR 0006): one idea per file, every file starts with a comment saying what it holds, tests in `foo_test.go` next to `foo.go`, case names say "situation gives result". Tests run only via `task test` / `task test-quick`.
 - Documentation (ADR 0010): the README only points; pages in `docs/` are `start/`, `guides/`, `concepts/` or `reference/`; each program has a `README.md` in its folder; one fact on one page; every page starts with who it is for.
 - Domain terms come from [docs/glossary.md](docs/glossary.md). Use them unchanged in code, APIs and UI.
+- Follow-ups are GitHub issues: label `shortcut` (a deliberate simplification to revisit), `upstream` (waiting for another project) or `bug`, with the phase as milestone. A `shortcut:` comment in code names its issue, e.g. `(#9)`, and the issue names the file.
 - Commits follow Conventional Commits: `type(scope): description`. Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`. Scope is the area (`proto`, `deploy`, `engine`, `rest`, …).
 - Local settings have working defaults in the files; personal overrides (e.g. `BOLDLY_POSTGRES_PORT`) go in the gitignored `mise.local.toml` under `[env]`.
 - Settings (ADR 0008): programs read only environment variables, named `BOLDLY_<PART>_<SETTING>` (e.g. `BOLDLY_ENGINE_PORT`), all in one place at start-up. Every new one gets a row in `docs/reference/configuration.md` in the same commit.

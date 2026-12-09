@@ -32,7 +32,7 @@ func NewLogger(w io.Writer, level slog.Level) *slog.Logger {
 // field trace_id, then passes the line on. The JSON handler is embedded (listed without a field name), so
 // traceHandler gets all its methods; it replaces only Handle, WithAttrs and WithGroup.
 //
-// shortcut: our own stop-gap; from phase 5, OpenTelemetry's slog bridge adds trace_id instead.
+// shortcut: our own stop-gap; from phase 5, OpenTelemetry's slog bridge adds trace_id instead (#9).
 type traceHandler struct{ slog.Handler }
 
 // Handle is called once for every line written, with the ctx the line was written with.
