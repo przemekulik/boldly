@@ -167,6 +167,9 @@ type InternalError = Problem
 // NotFound An error, as Problem Details (RFC 9457).
 type NotFound = Problem
 
+// ServiceUnavailable An error, as Problem Details (RFC 9457).
+type ServiceUnavailable = Problem
+
 // ListVoyagesParams defines parameters for ListVoyages.
 type ListVoyagesParams struct {
 	// PageSize Max voyages to return. Omitted or 0 means the server default (20); more than 100 is reduced to 100.
@@ -399,6 +402,8 @@ type InternalErrorApplicationProblemPlusJSONResponse Problem
 
 type NotFoundApplicationProblemPlusJSONResponse Problem
 
+type ServiceUnavailableApplicationProblemPlusJSONResponse Problem
+
 type ListVoyagesRequestObject struct {
 	Params ListVoyagesParams
 }
@@ -449,6 +454,22 @@ func (response ListVoyages500ApplicationProblemPlusJSONResponse) VisitListVoyage
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVoyages503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ListVoyages503ApplicationProblemPlusJSONResponse) VisitListVoyagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -519,6 +540,22 @@ func (response GetVoyage500ApplicationProblemPlusJSONResponse) VisitGetVoyageRes
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoyage503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetVoyage503ApplicationProblemPlusJSONResponse) VisitGetVoyageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }

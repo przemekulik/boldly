@@ -36,7 +36,8 @@ func newHandler(logger *slog.Logger, engine catalogv1connect.CatalogServiceClien
 	// calls server's methods and writes their answers. Its defaults for failures are plain text, so each failure
 	// gets our Problem Details answer instead:
 	//   - inputs it can't read (e.g. an id that isn't a UUID): 400, saying what was wrong;
-	//   - an error returned by one of server's methods: our fault, so 500 without details, and the error to our log.
+	//   - an error returned by one of server's methods: our side's problem, so no details for the client, and the
+	//     error to our log; 503 if the engine could not be reached (trying again later can work), else 500.
 	badRequest := func(w http.ResponseWriter, _ *http.Request, err error) {
 		// The generated message names Go types ("error unmarshaling 'abc' text as *uuid.UUID"), which tell the
 		// client about our code, not about their request; say which input was wrong instead.
@@ -48,6 +49,10 @@ func newHandler(logger *slog.Logger, engine catalogv1connect.CatalogServiceClien
 	}
 	internalError := func(w http.ResponseWriter, r *http.Request, err error) {
 		appLogger.ErrorContext(r.Context(), "request failed", "error", err)
+		if engineUnavailable(err) {
+			writeProblem(w, http.StatusServiceUnavailable, "the service is unavailable; try again later")
+			return
+		}
 		writeProblem(w, http.StatusInternalServerError, "internal error")
 	}
 	strict := api.NewStrictHandlerWithOptions(server{engine: engine}, nil, api.StrictHTTPServerOptions{

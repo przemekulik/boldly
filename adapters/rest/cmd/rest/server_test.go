@@ -60,9 +60,9 @@ func TestGetVoyage(t *testing.T) {
 		{name: "input the engine refuses gives 400 with the engine's message",
 			engine:     fakeEngine{err: connect.NewError(connect.CodeInvalidArgument, errors.New("id is not a UUID"))},
 			wantStatus: 400, wantBody: "id is not a UUID"},
-		{name: "engine not reachable gives 500 without details",
+		{name: "engine not reachable gives 503 without details",
 			engine:     fakeEngine{err: connect.NewError(connect.CodeUnavailable, errors.New("connection refused"))},
-			wantStatus: 500, wantBody: `"detail":"internal error"`},
+			wantStatus: 503, wantBody: `"detail":"the service is unavailable; try again later"`},
 		{name: "voyage REST can't show gives 500 without details",
 			engine: fakeEngine{voyage: spoiled}, wantStatus: 500, wantBody: `"detail":"internal error"`},
 	}
@@ -108,9 +108,9 @@ func TestListVoyages(t *testing.T) {
 		{name: "not found from the engine gives 500, as openapi.yaml promises no 404 here",
 			engine:     fakeEngine{err: connect.NewError(connect.CodeNotFound, errors.New("not found"))},
 			wantStatus: 500, wantBody: `"detail":"internal error"`},
-		{name: "engine not reachable gives 500 without details",
+		{name: "engine not reachable gives 503 without details",
 			engine:     fakeEngine{err: connect.NewError(connect.CodeUnavailable, errors.New("connection refused"))},
-			wantStatus: 500, wantBody: `"detail":"internal error"`, wantNot: "connection refused"},
+			wantStatus: 503, wantBody: `"detail":"the service is unavailable; try again later"`, wantNot: "connection refused"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

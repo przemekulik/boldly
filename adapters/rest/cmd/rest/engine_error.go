@@ -1,4 +1,4 @@
-// clientProblem: deciding how an error from the engine is answered to the REST client.
+// clientProblem and engineUnavailable: deciding how an error from the engine is answered to the REST client.
 
 package main
 
@@ -14,8 +14,8 @@ import (
 // clientProblem decides whether an error from the engine is something the client should hear about (their input,
 // or something that doesn't exist) and, if so, returns the Problem Details answer for it, with ok true.
 //
-// For every other error, ok is false: that is our fault, so the caller returns the error, and the client gets
-// 500 without details while the error goes to our log (handler.go).
+// For every other error, ok is false: that is our side's problem, so the caller returns the error, and the client
+// gets 503 or 500 without details while the error goes to our log (handler.go).
 func clientProblem(err error) (problem api.Problem, ok bool) {
 	// Find the engine's error inside err (it may be wrapped); anything else isn't from the engine.
 	engineErr, found := errors.AsType[*connect.Error](err)
@@ -35,4 +35,11 @@ func clientProblem(err error) (problem api.Problem, ok bool) {
 
 	message := engineErr.Message() // the engine's message for the client, without Connect's code in front
 	return api.Problem{Title: http.StatusText(status), Status: status, Detail: &message}, true
+}
+
+// engineUnavailable reports whether err means the engine could not be reached (it is stopped, restarting or
+// overloaded). The client then gets 503 instead of 500: nothing is broken in what they asked, and trying again
+// later can work. Connect gives this code when no connection could be made, among other cases.
+func engineUnavailable(err error) bool {
+	return connect.CodeOf(err) == connect.CodeUnavailable
 }
