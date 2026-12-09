@@ -33,6 +33,7 @@ All pages are listed in [docs/README.md](docs/README.md). The most used:
 - [Every setting](docs/reference/configuration.md)
 - The programs: [engine](engine/README.md), [REST adapter](adapters/rest/README.md)
 - [Contributing](CONTRIBUTING.md): how to help while the project is young
+- [Security policy](SECURITY.md): how to report a security problem privately
 
 ## License
 [Apache-2.0](LICENSE): free to use, change and share, also commercially; the license does not cover the name
