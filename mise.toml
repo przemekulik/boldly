@@ -1,6 +1,10 @@
 # The oldest mise that is known to work with this file; an older one stops with a clear message.
 min_version = "2026.12.5"
 
+[settings]
+# Go's version is read from go.mod (its "go 1.x.y" line), the one place it is written; the image recipe reads it too.
+idiomatic_version_file_enable_tools = ["go"]
+
 [tools]
 "aqua:gitleaks/gitleaks" = "8.30.1"
 "aqua:koalaman/shellcheck" = "0.12.0"
@@ -9,7 +13,6 @@ min_version = "2026.12.5"
 "aqua:pressly/goose" = "3.30.2"
 "aqua:stoplightio/spectral" = "6.17.1"
 buf = "1.76.0"
-go = "1.27.4"
 "go:connectrpc.com/connect/cmd/protoc-gen-connect-go" = "1.21.1"
 "go:github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen" = "2.9.0"
 "go:golang.org/x/tools/gopls" = "0.24.0"
@@ -18,5 +21,7 @@ sqlc = "1.31.1"
 task = "3.55.0"
 
 [env]
+# Go runs exactly the version mise installed from go.mod, never one it would download by itself.
+GOTOOLCHAIN = "local"
 # Container images used in more than one place (compose and tests), declared once.
 BOLDLY_POSTGRES_IMAGE = "postgres:19.0-alpine"

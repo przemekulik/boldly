@@ -50,19 +50,21 @@ one name and tag; Docker picks the right one. Go builds for the other platform i
 - Every program's README says which recipe builds its image (ADR 0010 rule 3).
 - Each recipe has its own list of files Docker leaves out, next to it and named after it
   (`go.Dockerfile.dockerignore`), because each language needs a different list.
-- A Go recipe has two stages: **build** (the official Go image compiles one program file) and **run** (the image
-  itself: only that file). Go, the source code and the build tools stay in the build stage.
+- A Go recipe has a **build** stage (the official Go image compiles one program file) and a **run** stage (the image
+  itself: only that file). Go, the source code and the build tools stay in the build stage. A **debug** stage, built
+  only when asked for (`--target debug`), is the run stage plus a shell, for looking inside a container locally.
+- Go's version is written once, in `go.mod`. The Go image only starts the build; Go then downloads and uses exactly
+  the version in `go.mod`. mise reads the same line, so tests and images always use the same Go.
 
 ### 6. Base images
 - The run stage uses **distroless `static`, `nonroot` variant**: certificates, time zones and a non-root user,
   nothing else. With no shell and no package manager, a break-in finds no tools; as a non-root user, it gets no
   admin rights in the container.
-- Both base images (the Go image and the run image) are named once, at the top of the recipe, as build arguments,
-  with a tag **and a fingerprint** (`@sha256:…`). A tag can be moved by its publisher; a fingerprint pins one exact
-  image. Dependabot proposes new fingerprints as pull requests (set up together with CI), so security fixes arrive as
-  tested, reviewed changes, never silently.
-- A local build may override the run image, e.g. with distroless's `debug-nonroot` variant, which has a shell for
-  looking inside a container. CI and our own files never override it.
+- Each base image is named once, on its stage's `FROM` line, with a tag **and a fingerprint** (`@sha256:…`). A tag
+  can be moved by its publisher; a fingerprint pins one exact image. Dependabot proposes new fingerprints as pull
+  requests, so security fixes arrive as tested, reviewed changes, never silently. (The images are written out on the
+  `FROM` lines because Dependabot reads nothing else.)
+- The debug stage uses distroless's `debug-nonroot` variant. CI and our own files never build it.
 
 ### 7. Settings come from outside
 An image holds no settings of its own: they come from environment variables when the container starts (ADR 0008),
@@ -74,5 +76,5 @@ e.g. `BOLDLY_ENGINE_HOST=0.0.0.0`, so that other containers can reach the progra
   running container, so the programs' JSON logs must say enough (or a local debug build is used).
 - Releases are made per program, so CI needs to know which program changed (path filters, in the plan).
 - Without `latest`, everyone must name an exact tag.
-- The Go version is written in three places (`mise.toml`, `go.mod`, the Go recipe) and must change in all three.
+- Changing Go's version is one line in `go.mod`; the next image build downloads that Go once.
 - Phase 4 adds signatures (cosign), a list of what each image contains (SBOM) and a vulnerability scan (Trivy).
