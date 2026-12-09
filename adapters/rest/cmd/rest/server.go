@@ -36,7 +36,7 @@ func (s server) ListVoyages(ctx context.Context, req api.ListVoyagesRequestObjec
 
 	resp, err := s.engine.ListVoyages(ctx, connect.NewRequest(engineReq))
 	if err != nil {
-		// openapi.yaml promises only 400 here (an empty list is still a page, so never 404); anything else is ours.
+		// An empty list is still a page, so invalid input is the only client error here.
 		problem, ok := clientProblem(err)
 		if !ok || problem.Status != http.StatusBadRequest {
 			return nil, fmt.Errorf("list voyages from the engine: %w", err)
@@ -64,7 +64,7 @@ func (s server) GetVoyage(ctx context.Context, req api.GetVoyageRequestObject) (
 	if err != nil {
 		problem, ok := clientProblem(err)
 		switch {
-		case !ok: // our fault: the generated code passes it to internalError (handler.go), which answers 500
+		case !ok: // The generated code passes other errors to responseError in handler.go.
 			return nil, fmt.Errorf("get voyage %s from the engine: %w", req.Id, err)
 		case problem.Status == http.StatusNotFound:
 			// The generated code has one answer type per status in openapi.yaml, so only answers the contract

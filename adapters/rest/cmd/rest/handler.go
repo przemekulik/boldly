@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	"connectrpc.com/connect"
+
 	"github.com/przemekulik/boldly/adapters/rest"
 	"github.com/przemekulik/boldly/adapters/rest/internal/api"
 	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
@@ -36,7 +38,9 @@ func newHandler(logger *slog.Logger, engine catalogv1connect.CatalogServiceClien
 	// calls server's methods and writes their answers. Its defaults for failures are plain text, so each failure
 	// gets our Problem Details answer instead:
 	//   - inputs it can't read (e.g. an id that isn't a UUID): 400, saying what was wrong;
-	//   - an error returned by one of server's methods: our fault, so 500 without details, and the error to our log.
+	//   - an unavailable engine: 503 so clients know they can retry later;
+	//   - other server method failures: 500 without internal details.
+	// Both server failures are logged.
 	badRequest := func(w http.ResponseWriter, _ *http.Request, err error) {
 		// The generated message names Go types ("error unmarshaling 'abc' text as *uuid.UUID"), which tell the
 		// client about our code, not about their request; say which input was wrong instead.
@@ -46,13 +50,17 @@ func newHandler(logger *slog.Logger, engine catalogv1connect.CatalogServiceClien
 		}
 		writeProblem(w, http.StatusBadRequest, detail)
 	}
-	internalError := func(w http.ResponseWriter, r *http.Request, err error) {
+	responseError := func(w http.ResponseWriter, r *http.Request, err error) {
 		appLogger.ErrorContext(r.Context(), "request failed", "error", err)
+		if connect.CodeOf(err) == connect.CodeUnavailable {
+			writeProblem(w, http.StatusServiceUnavailable, "the engine is temporarily unavailable")
+			return
+		}
 		writeProblem(w, http.StatusInternalServerError, "internal error")
 	}
 	strict := api.NewStrictHandlerWithOptions(server{engine: engine}, nil, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  badRequest,
-		ResponseErrorHandlerFunc: internalError,
+		ResponseErrorHandlerFunc: responseError,
 	})
 	api.HandlerWithOptions(strict, api.StdHTTPServerOptions{BaseRouter: mux, ErrorHandlerFunc: badRequest})
 

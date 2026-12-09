@@ -14,8 +14,7 @@ import (
 // clientProblem decides whether an error from the engine is something the client should hear about (their input,
 // or something that doesn't exist) and, if so, returns the Problem Details answer for it, with ok true.
 //
-// For every other error, ok is false: that is our fault, so the caller returns the error, and the client gets
-// 500 without details while the error goes to our log (handler.go).
+// For every other error, ok is false so the caller can pass the error to the router's server-error handler.
 func clientProblem(err error) (problem api.Problem, ok bool) {
 	// Find the engine's error inside err (it may be wrapped); anything else isn't from the engine.
 	engineErr, found := errors.AsType[*connect.Error](err)
@@ -29,7 +28,7 @@ func clientProblem(err error) (problem api.Problem, ok bool) {
 		status = http.StatusBadRequest // 400
 	case connect.CodeNotFound: // what the client asked for doesn't exist
 		status = http.StatusNotFound // 404
-	default: // any other code: our fault
+	default: // handled by the router
 		return api.Problem{}, false
 	}
 
