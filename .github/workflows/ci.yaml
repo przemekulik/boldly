@@ -32,24 +32,44 @@ jobs:
       - name: Generated code is up to date
         run: |
           task gen
-          git diff --exit-code # fails if generating changed a file, i.e. someone forgot to run task gen
+          # Fails if generating changed or added a file, i.e. someone forgot to run task gen or to commit its files.
+          # --porcelain lists every change, also new files git doesn't track yet (git diff would miss those).
+          changes="$(git status --porcelain)"
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            exit 1
+          fi
 
-  # Which programs' images must be built: those whose files changed since the last push (see the script).
+  # Which programs' images must be built: those whose files changed since the last successful run (see the script).
   changes:
     needs: check # only after every check passed
     if: github.event_name != 'pull_request' # images are built only from main, never from a proposal
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      actions: read # may read this workflow's earlier runs, to find the last one that succeeded
     outputs:
       programs: ${{ steps.pick.outputs.programs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # the script compares with the newest commit before this push, so it needs the history
+          fetch-depth: 0 # the script compares with an earlier commit, so it needs the history
 
       - id: pick
         env:
-          BEFORE: ${{ github.event.before }} # empty for the "Run workflow" button, which builds every program
-        run: .github/scripts/changed-programs.sh "$BEFORE" >> "$GITHUB_OUTPUT"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # the gh command uses this run's temporary key
+          EVENT: ${{ github.event_name }}
+        run: |
+          # The newest commit on main whose run succeeded: its images exist. Comparing with it, not with the
+          # previous push, also rebuilds what a failed run in between didn't. The "Run workflow" button passes
+          # nothing, which builds every program.
+          base=""
+          if [ "$EVENT" = push ]; then
+            base="$(gh run list --workflow ci.yaml --branch main --status success --limit 1 \
+              --json headSha --jq '.[0].headSha // ""')"
+          fi
+          echo "comparing with: ${base:-nothing, building every program}"
+          .github/scripts/changed-programs.sh "$base" >> "$GITHUB_OUTPUT"
 
   # One run per changed program, side by side: build the image for both platforms and publish it (ADR 0011).
   images:

@@ -50,22 +50,40 @@ row() {
   fi
 }
 
+# fail: prints why the check can't finish and stops it with an error, so the workflow shows red.
+fail() {
+  echo "outdated-versions: $1; try again later" >&2
+  exit 1
+}
+
 main() {
-  local rows="" pg pg_major
+  local rows="" tools tags releases pg pg_major newest_pg newest_go
+
+  # Each lookup is checked on its own line: if one fails (a website is down), stop with an error. Unchecked, a
+  # failure looks like "nothing is newer", and the weekly workflow would close its issue although pins are still
+  # outdated. (set -e alone is not enough: bash ignores it inside a function called from an if, as the test does.)
+  tools="$(mise_outdated)" || fail "mise outdated failed"
+  tags="$(postgres_tags)" || fail "Docker Hub can't be reached"
+  releases="$(go_releases)" || fail "go.dev can't be reached"
+  # An empty answer is a failure too: both lists always have entries.
+  [[ -n "$tags" ]] || fail "Docker Hub gave an empty answer"
+  [[ -n "$releases" ]] || fail "go.dev gave an empty answer"
 
   # Tools: mise only lists the ones with a newer release. @tsv prints each as tab-separated fields.
   while IFS=$'\t' read -r tool current latest; do
     rows+="$(row "$tool" "$current" "$latest" mise.toml)"$'\n'
-  done < <(mise_outdated | jq -r 'to_entries[] | [.key, .value.current, .value.latest] | @tsv')
+  done < <(jq -r 'to_entries[] | [.key, .value.current, .value.latest] | @tsv' <<<"$tools")
 
   # Postgres: the newest release of the same major version (19.x), in the same variant (-alpine).
   # A new major version needs a data migration, so it is a decision to take on purpose, not an update.
   pg="$(pinned_postgres)"
   pg_major="${pg%%.*}" # ${var%%.*}: the text before the first ".", e.g. "19"
-  rows+="$(row postgres "$pg" "$(postgres_tags | grep -E "^${pg_major}\.[0-9]+-alpine$" | newest)" mise.toml)"$'\n'
+  newest_pg="$(grep -E "^${pg_major}\.[0-9]+-alpine$" <<<"$tags" | newest || true)" # || true: no match is not an error
+  rows+="$(row postgres "$pg" "$newest_pg" mise.toml)"$'\n'
 
   # Go: the newest release overall; go.mod writes it without the "go" prefix.
-  rows+="$(row go "$(pinned_go)" "$(go_releases | sed 's/^go//' | newest)" go.mod)"$'\n'
+  newest_go="$(newest <<<"${releases//go/}")" # ${var//go/}: the text with every "go" removed
+  rows+="$(row go "$(pinned_go)" "$newest_go" go.mod)"$'\n'
 
   rows="$(grep -v '^$' <<<"$rows" || true)" # drop the empty lines left by pins that are current
   if [[ -n "$rows" ]]; then

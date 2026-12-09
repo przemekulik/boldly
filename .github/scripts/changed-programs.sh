@@ -3,8 +3,8 @@
 #   programs=[{"name":"engine","path":"./engine/cmd/engine"}]
 #
 # Usage: changed-programs.sh [commit]
-# Compares that commit (CI passes the newest commit before the push) with the current one. Without a commit, or with
-# one git doesn't know (e.g. GitHub's all-zero value for a new branch), every program is built.
+# Compares that commit (CI passes the newest commit whose run succeeded, so its images exist) with the current one.
+# Without a commit, or with one git doesn't know (e.g. one removed from the history), every program is built.
 # Runs locally too, e.g. `.github/scripts/changed-programs.sh HEAD~3` shows what the last three commits would build.
 
 set -euo pipefail # stop at the first failing command, unset variable or failing pipe part

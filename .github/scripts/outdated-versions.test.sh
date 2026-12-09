@@ -3,6 +3,8 @@
 # (mise, Docker Hub, go.dev, the pinned versions) with fixed answers, and checks the table main prints.
 # Needs no network. Run by task ci:test.
 
+# The lookups this file replaces are called by the script's main, which shellcheck can't follow.
+# shellcheck disable=SC2329
 set -euo pipefail
 
 # source: run the script in this shell, so its functions exist here; its main does not run (see its last lines).
@@ -63,6 +65,34 @@ check "outdated tools from mise give one row each" "$header
 mise_json='{}'
 go_list=$'go1.27.3'
 check "an older release than the pin gives no row" ""
+
+# check_fails: main must stop with an error, not print "all current". It runs in a subshell ( … ), so its exit
+# does not end this test script.
+check_fails() {
+  local name="$1"
+  if (main >/dev/null 2>&1); then
+    echo "FAIL $name"
+    echo "     want: an error, got: success"
+    failures=$((failures + 1))
+  else
+    echo "ok   $name"
+  fi
+}
+
+postgres_tags() { return 1; } # Docker Hub can't be reached
+check_fails "a failed Docker Hub lookup is an error, not all current"
+postgres_tags() { echo "$pg_tags"; }
+
+go_releases() { return 1; } # go.dev can't be reached
+check_fails "a failed go.dev lookup is an error, not all current"
+
+go_releases() { echo ""; } # go.dev answers, but with nothing in it
+check_fails "an empty go.dev answer is an error"
+go_releases() { echo "$go_list"; }
+
+mise_outdated() { return 1; } # mise fails
+check_fails "a failed mise check is an error"
+mise_outdated() { echo "$mise_json"; }
 
 if ((failures > 0)); then
   echo "$failures case(s) failed"
