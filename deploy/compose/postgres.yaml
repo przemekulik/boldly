@@ -1,4 +1,5 @@
 # postgres.yaml: the local PostgreSQL and its data volume. Included by compose.yaml.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-go/master/schema/compose-spec.json
 
 services:
   postgres:

@@ -1,4 +1,5 @@
 # engine.yaml: the engine, built from the working copy. Included by compose.yaml.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-go/master/schema/compose-spec.json
 
 services:
   # Inside Docker it listens on 0.0.0.0:8080 (every connection, so other containers reach it); from the Mac it is at

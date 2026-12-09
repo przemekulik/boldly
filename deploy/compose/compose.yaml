@@ -1,5 +1,7 @@
 # compose.yaml: the local Boldly stack for docker compose. It only names the project and includes one file per part;
 # compose merges them into one model, so a service in one file can refer to a service in another.
+# The next line lets YAML-aware editors check this file against the compose rules; every part file has it too.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-go/master/schema/compose-spec.json
 
 name: boldly
 

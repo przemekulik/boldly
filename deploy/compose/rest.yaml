@@ -1,4 +1,5 @@
 # rest.yaml: the REST adapter, built from the working copy. Included by compose.yaml.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-go/master/schema/compose-spec.json
 
 services:
   # Listens on 0.0.0.0:8081 inside Docker, 127.0.0.1:BOLDLY_REST_PORT from the Mac; asks the engine container.
