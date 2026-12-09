@@ -31,7 +31,7 @@ Programs read **only environment variables**. They never load a config file them
 ### 2. One list of settings
 The **table in [docs/reference/configuration.md](../reference/configuration.md)** lists every setting Boldly defines (read by our programs, compose file,
 Taskfile or tests), with its default and meaning. It is the only list; `mise.toml` does not repeat it. Every new
-setting gets a row in the same commit (already a rule in CLAUDE.md).
+setting gets a row in the same commit (already a rule in AGENTS.md).
 
 Settings of other software that only some machines need (e.g. for an unusual Docker setup) are not Boldly settings and
 are not in the table.

@@ -9,7 +9,8 @@ Without a rule, the repo ends up with a mix, and people guess.
 
 ## Decision
 1. **A tool's or language's convention wins** where one exists:
-   `Taskfile.yaml`, `Dockerfile`, `README.md`, `LICENSE`, `CLAUDE.md`, `go.mod`, `Cargo.toml`, `package.json`.
+   `Taskfile.yaml`, `Dockerfile`, `README.md`, `LICENSE`, `AGENTS.md`, `CLAUDE.md`, `go.mod`, `Cargo.toml`,
+   `package.json`.
    - Go and Rust source files: `snake_case` (`booking_test.go`, `hold_service.rs`).
    - TypeScript/React source files: `kebab-case` (`voyage-card.tsx`), matching shadcn/ui and TanStack Router.
 2. **Otherwise: lowercase `kebab-case`** for files and folders (e.g. `docs/adr/0004-file-naming.md`).
