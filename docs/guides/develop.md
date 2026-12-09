@@ -55,3 +55,13 @@ task gen
 
 `task gen` checks each description first and stops if it breaks a rule. Commit the generated files together with
 the change that caused them.
+
+## Keep pinned versions current
+Every tool, library and image is pinned to an exact version, so updates arrive as changes you can check:
+
+| What | Who notices a newer version | What you do |
+|---|---|---|
+| GitHub Actions, base images in `deploy/docker/`, Go libraries | Dependabot, weekly ([`.github/dependabot.yaml`](../../.github/dependabot.yaml)) | Review its pull request; CI runs the checks on it. Merge or close it. |
+| Tools in `mise.toml`, the Postgres image, Go's version in `go.mod` | Our weekly check: it opens the issue "Pinned versions are outdated" | Change the version, run `mise install`, `task lint` and `task test`, commit. |
+
+`task deps:outdated` runs the weekly check on your machine.

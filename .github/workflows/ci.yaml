@@ -5,7 +5,8 @@ name: ci
 
 on:
   push:
-    branches: [main] # every push to main (pull requests get added when collaborators join)
+    branches: [main] # every push to main
+  pull_request: # proposed changes, e.g. Dependabot's updates: only the checks run, no images are built
   workflow_dispatch: # a "Run workflow" button on GitHub, e.g. to build everything by hand
 
 # What the workflow may do with the repository: only read it, unless a job asks for more.
@@ -36,6 +37,7 @@ jobs:
   # Which programs' images must be built: those whose files changed since the last push (see the script).
   changes:
     needs: check # only after every check passed
+    if: github.event_name != 'pull_request' # images are built only from main, never from a proposal
     runs-on: ubuntu-26.04
     outputs:
       programs: ${{ steps.pick.outputs.programs }}

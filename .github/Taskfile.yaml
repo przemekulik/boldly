@@ -1,0 +1,19 @@
+# ci: the GitHub workflows and their scripts in .github/ (task ci:…).
+# Included by the top Taskfile.yaml under this area's name (ADR 0009 rule 4); commands run from the repo root.
+
+version: '3'
+
+tasks:
+  lint:
+    desc: Check the GitHub workflow files (actionlint) and the shell scripts (shellcheck)
+    cmds:
+      # actionlint also checks the shell commands inside the workflows, with shellcheck.
+      - actionlint
+      # -x: also follow a script that loads another with source (the tests load the scripts they test).
+      - shellcheck -x .github/scripts/*.sh .githooks/* .claude/hooks/*.sh
+
+  test:
+    desc: Test the workflows' scripts (no Docker or network needed)
+    cmds:
+      - .github/scripts/changed-programs.test.sh
+      - .github/scripts/outdated-versions.test.sh

@@ -1,0 +1,21 @@
+# dependabot.yaml: what Dependabot keeps up to date. It proposes each update as a pull request, which CI checks.
+# Not covered (Dependabot can't read them): the tools in mise.toml, the Postgres image and Go's own version;
+# the weekly outdated check reports those (.github/workflows/outdated.yaml).
+version: 2
+updates:
+  - package-ecosystem: github-actions # the actions in our workflows
+    directory: /
+    schedule: { interval: weekly }
+    commit-message: { prefix: ci }
+
+  - package-ecosystem: docker # the base images in deploy/docker/go.Dockerfile
+    directory: /deploy/docker
+    schedule: { interval: weekly }
+    commit-message: { prefix: chore(deps) }
+
+  - package-ecosystem: gomod # the Go libraries in go.mod
+    directory: /
+    schedule: { interval: weekly }
+    commit-message: { prefix: chore(deps) }
+    groups:
+      go-libraries: { patterns: ["*"] } # one proposal per week for all of them, not one per library

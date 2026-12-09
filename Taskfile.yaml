@@ -14,6 +14,7 @@ includes:
   shared: internal/Taskfile.yaml
   engine: engine/Taskfile.yaml
   rest: adapters/rest/Taskfile.yaml
+  ci: .github/Taskfile.yaml
 
 tasks:
   # Names follow ADR 0009: area:action, plus a few short tasks at the top that only call area tasks.
@@ -115,19 +116,13 @@ tasks:
       # --redact: show where a finding is, never the secret itself, so the output is safe to share or keep in CI logs.
       - gitleaks git --redact --no-banner .
 
-  # --- ci: the GitHub workflow and its scripts (.github/) ---
+  # --- deps: pinned versions that Dependabot can't read ---
 
-  ci:lint:
-    desc: Check the GitHub workflow files (actionlint) and the shell scripts (shellcheck)
+  deps:outdated:
+    desc: List the pinned tools in mise.toml, the Postgres image and Go's version that have a newer release
     cmds:
-      # actionlint also checks the shell commands inside the workflow, with shellcheck.
-      - actionlint
-      - shellcheck .github/scripts/*.sh .githooks/* .claude/hooks/*.sh
-
-  ci:test:
-    desc: Test the script that picks which images CI builds (no Docker needed)
-    cmds:
-      - .github/scripts/changed-programs.test.sh
+      # Dependabot covers the rest (.github/dependabot.yaml); CI runs this weekly and opens an issue.
+      - .github/scripts/outdated-versions.sh
 
   # --- setup: preparing a machine ---
 

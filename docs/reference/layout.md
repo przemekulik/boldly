@@ -14,7 +14,7 @@ For developers: where everything is. Back to [all pages](../README.md).
 | `docs/` | Every other page ([list](../README.md)) |
 | `Taskfile.yaml` | The tasks without an area; each area's tasks are in its folder ([Tasks](tasks.md)) |
 | `mise.toml` | The version of every tool, except Go's, which is in `go.mod` |
-| `.github/` | CI: `workflows/ci.yaml` (checks, then images of the programs that changed), `scripts/` (which programs changed, with its tests), `actionlint.yaml` (rules for checking the workflow) |
+| `.github/` | CI: `workflows/ci.yaml` (checks, then images of the programs that changed), `workflows/outdated.yaml` (the weekly check for outdated pins), `scripts/` (the workflows' scripts, with their tests), `dependabot.yaml` (what Dependabot updates), `actionlint.yaml` (rules for checking the workflows), `Taskfile.yaml` (the `ci` tasks) |
 | `.githooks/` | Git hooks, e.g. the secret check before each commit; turned on with `task setup:hooks` |
 | `AGENTS.md` | The project's rules for AI coding tools; `CLAUDE.md` includes it for Claude Code |
 | `.golangci.yaml` | Rules for checking Go code |

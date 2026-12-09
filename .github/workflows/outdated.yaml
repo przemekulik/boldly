@@ -1,0 +1,52 @@
+# outdated.yaml: once a week, lists the pinned versions Dependabot can't read (task deps:outdated) and keeps one
+# GitHub issue in step with that list: it opens the issue, updates it, or closes it once everything is current.
+
+name: outdated
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # every Monday at 06:00 UTC (minute hour day-of-month month day-of-week)
+  workflow_dispatch: # a "Run workflow" button on GitHub, to check right away
+
+permissions:
+  contents: read
+
+jobs:
+  outdated:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      issues: write # may open, edit and close issues; it can't change any code
+    env:
+      TITLE: Pinned versions are outdated
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # the gh command uses this run's temporary key
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Installs the tools at the versions in mise.toml; mise outdated compares with what is installed.
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+
+      - name: List what is outdated
+        run: task deps:outdated > outdated.md
+
+      - name: Open, update or close the issue
+        run: |
+          # The open issue with this exact title, if there is one (gh's search also matches parts of titles).
+          issue="$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
+            --jq '.[] | select(.title == env.TITLE) | .number' | head -n 1)"
+
+          if [ -s outdated.md ]; then # -s: the file is not empty, so something is outdated
+            {
+              echo "The weekly check (.github/workflows/outdated.yaml) found pins with a newer release."
+              echo "Dependabot can't update these; update them by hand and commit. Run \`task deps:outdated\` to check."
+              echo
+              cat outdated.md
+            } > body.md
+            if [ -n "$issue" ]; then
+              gh issue edit "$issue" --body-file body.md
+            else
+              gh issue create --title "$TITLE" --body-file body.md
+            fi
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "Everything is current again."
+          fi
