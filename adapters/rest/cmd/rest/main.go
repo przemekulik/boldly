@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
@@ -30,7 +31,7 @@ func main() {
 	// The adapter's logger (ADR 0007). It has no "kind" yet: each part of the adapter adds its own.
 	logger := telemetry.NewLogger(os.Stdout, cfg.logLevel)
 	appLogger := logger.With("kind", "app") // for main's own lines
-	appLogger.Info("rest adapter settings", "host", cfg.host, "port", cfg.port, "engine_url", cfg.engineURL, "log_level", cfg.logLevel)
+	appLogger.Info("rest adapter settings", "host", cfg.host, "port", cfg.port, "engine_url", redacted(cfg.engineURL), "log_level", cfg.logLevel)
 
 	// ctx is a "stop" switch: it flips when a stop signal arrives,
 	// either Ctrl+C (SIGINT) or a container being stopped (SIGTERM).
@@ -55,7 +56,8 @@ func run(ctx context.Context, cfg config, logger *slog.Logger) error {
 		Timeout:   10 * time.Second, // a call the engine doesn't answer in time fails, instead of waiting forever
 	}, cfg.engineURL)
 
-	// shortcut: HTTP/1.1 only, which is all REST clients need.
+	// HTTP/1.1 only, on purpose: it is all REST clients need. (gRPC needs HTTP/2, but gRPC clients call the engine,
+	// not this adapter; see the engine's main.go.)
 	srv := &http.Server{
 		Addr:              net.JoinHostPort(cfg.host, cfg.port),
 		Handler:           newHandler(logger, engine),
@@ -90,4 +92,14 @@ func run(ctx context.Context, cfg config, logger *slog.Logger) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel() // defer: run this when run returns; cancel frees the timer
 	return srv.Shutdown(shutdownCtx)
+}
+
+// redacted is the URL with any password in it replaced by "xxxxx", so it can be logged: settings can carry one
+// (http://user:password@host). loadConfig has already checked that the URL can be read.
+func redacted(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return "(not a URL)"
+	}
+	return u.Redacted()
 }

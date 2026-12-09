@@ -76,3 +76,18 @@ func waitUntilServing(t *testing.T, url string) {
 	}
 	t.Fatalf("adapter did not answer %s within 5 seconds", url)
 }
+
+// A password in the engine's URL never reaches the log; a URL without one is logged as it is.
+func TestRedacted(t *testing.T) {
+	tests := []struct{ name, url, want string }{
+		{name: "password is hidden", url: "https://svc:secret@engine.internal", want: "https://svc:xxxxx@engine.internal"},
+		{name: "URL without password is unchanged", url: "http://engine:8080", want: "http://engine:8080"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := redacted(tt.url); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
