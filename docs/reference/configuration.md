@@ -14,7 +14,7 @@ names (e.g. `POSTGRES_PORT`); an old name in your `mise.local.toml` is now ignor
 |---|---|---|---|
 | `BOLDLY_POSTGRES_PORT` | compose, `db:*` tasks | `5432` | Host port of the local Postgres |
 | `BOLDLY_POSTGRES_PASSWORD` | compose, `db:*` tasks | `boldly` | Password of the local dev database (not a secret) |
-| `BOLDLY_POSTGRES_IMAGE` | compose, tests | `postgres:18.7-alpine` (in `mise.toml`) | Postgres image; declared once so compose and tests can't drift apart |
+| `BOLDLY_POSTGRES_IMAGE` | compose, tests | `postgres:19.0-alpine` (in `mise.toml`) | Postgres image; declared once so compose and tests can't drift apart |
 | `BOLDLY_ENGINE_HOST` | engine | `127.0.0.1` | IP address the engine listens on: `127.0.0.1` for this computer only, `0.0.0.0` for every connection (containers) |
 | `BOLDLY_ENGINE_PORT` | engine, compose | `8080` | Port the engine listens on; in compose, the engine container's port on this computer (inside Docker it is always 8080) |
 | `BOLDLY_ENGINE_LOG_LEVEL` | engine | `info` | Lowest log level written: `debug`, `info`, `warn` or `error` ([ADR 0007](../adr/0007-logging-and-audit.md)); anything else stops the engine at start |
