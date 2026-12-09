@@ -141,3 +141,8 @@ Phases 7–11 can be done in any order or skipped. Each adapter is independent.
 - Where Argo CD reads manifests from: start in a `deploy/` folder in the code repo, and move to a separate config repo only if CI tag-bump commits or permissions get messy.
 - Diagrams: ASCII art for now; later proper architecture diagrams (not toy drawings). Try Mermaid first (text in the page, drawn by GitHub); if it doesn't look professional enough, choose another tool.
 - Kubernetes engine (phase 4): people who already run a Kubernetes (Rancher Desktop's, Docker Desktop's, a cloud one) shouldn't be told to install another. Discuss: Boldly runs on any Kubernetes, with kind only as the default for CI and for people without one?
+- Where the AI concierge lives (phase 9): a chat panel in `web`, a separate agent other apps can call, or both.
+- Discovery cards (phase 9): an MCP server card for the `mcp` adapter and an A2A agent card for the concierge, so other programs can find them and learn how to connect. Both standards are still changing; check their state then.
+- AI gateway demos (phases 9 and 11): which ones to script, e.g. limits on AI use per caller, checking prompts for misuse, hiding personal data before it reaches a model, routing between models.
+- Agent to agent (after phase 9): a partner's travel agent talks to Boldly's concierge over A2A.
+- Galaxy map (after v1): a map of destinations, voyages and routes. It needs a position for every destination, so decide coordinates with the content model in phase 3, even if the map comes later.
