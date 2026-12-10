@@ -1,6 +1,6 @@
 # 0003: Monorepo layout and a single Go module
 
-- Status: accepted (amended 2026-12-07: shared Go code in `internal/`)
+- Status: accepted (amended 2026-12-07: shared Go code in `internal/`; 2026-12-10: `demo/`)
 - Date: 2026-11-18
 
 ## Context
@@ -19,6 +19,7 @@ engine/             Go: domain modules (catalog, inventory, booking, customer, p
 adapters/<style>/   one folder per API style: rest, graphql, mcp, realtime, events
 ui/<app>/           React SPAs: web, ops
 deploy/             compose/ and k8s/ (Kustomize, Argo CD)
+demo/               preparing demos: reset (ADR 0014), later the demo kit (load tests, gateway scripts)
 docs/               plan, glossary, ADRs
 ```
 

@@ -77,7 +77,7 @@ func Start() (stop func()) {
 		log.Fatalf("test container address: %v", err)
 	}
 
-	// 1. Seeded template: migrations, then the seed through psql, exactly like task db:seed
+	// 1. Seeded template: migrations, then the seed through psql, exactly like task demo:reset
 	//    (the seed uses psql commands such as \t, which only psql understands).
 	if err := migrate(ctx, dbURL(Seeded)); err != nil {
 		log.Fatalf("migrate: %v", err)

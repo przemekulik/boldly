@@ -1,6 +1,6 @@
 # 0009: Task structure
 
-- Status: accepted (amended 2026-12-07: rule 6, checks)
+- Status: accepted (amended 2026-12-07: rule 6, checks; 2026-12-10: rule 5 names demo:reset)
 - Date: 2026-11-26
 
 ## Context
@@ -45,7 +45,7 @@ area's name, so task names do not change.
 demo data **only if the database is empty**. So it gives a working database, also after `down`, and it never
 overwrites data someone is working with. Each program's `up` (`engine:up`, `rest:up`) first calls the `up` of what it
 needs, then starts the program; `up` starts everything. Replacing the data on purpose stays a separate task
-(`db:seed`, later `demo:reset`).
+(`demo:reset`, ADR 0014).
 
 ### 6. Checks: `area:lint` and the `lint` stage
 - Each area whose files can be checked has an **`area:lint`** task (`proto:lint`, `engine:lint`, `rest:lint`).

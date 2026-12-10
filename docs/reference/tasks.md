@@ -16,10 +16,14 @@ tasks are in a `Taskfile.yaml` in its folder.
 | `task lint` | Check every contract, all Go code, the CI workflow and shell scripts, and the git history for secrets. CI runs the same. |
 | `task gen` | Generate code again after a contract or SQL query changed. |
 
-## Demo data (`db`)
+## Demo data (`demo`)
 | Task | What it does |
 |---|---|
-| `task db:seed` | Replace the data with fresh demo data, dates counted from today. `task db:seed TODAY=2026-12-01` counts from that day instead, e.g. to rehearse a demo. |
+| `task demo:reset` | **Delete all data** and tables, build the tables again and load fresh demo data, dates counted from today. `PACK=…` picks a scenario pack (default `baseline`; the packs are the files in `engine/seeds/`). `TODAY=2026-12-01` counts from that day instead, e.g. to rehearse a demo. Why it rebuilds: [ADR 0014](../adr/0014-demo-reset.md). |
+
+## Database (`db`)
+| Task | What it does |
+|---|---|
 | `task db:migrate` | Create or update the tables (`task up` and `task stack:up` do this for you). |
 | `task db:status` | Show which table changes (migrations) are applied. |
 | `task db:gen` | Generate the Go code for the SQL queries. |
@@ -32,6 +36,7 @@ tasks are in a `Taskfile.yaml` in its folder.
 | `proto` | `lint`, `gen` | `proto/Taskfile.yaml` |
 | `shared` | `test`, `lint` | `internal/Taskfile.yaml` |
 | `stack` | `up` (PostgreSQL with tables and demo data), `down` (same as `task down`) | `deploy/compose/Taskfile.yaml` |
+| `demo` | `reset` (see above) | `demo/Taskfile.yaml` |
 | `secrets` | `scan` (every commit, with gitleaks) | `Taskfile.yaml` |
 | `ci` | `lint` (the workflows and shell scripts), `test` (the workflows' scripts) | `.github/Taskfile.yaml` |
 | `deps` | `outdated` (the pins Dependabot can't update: tools in `mise.toml`, the Postgres image, Go's version; CI checks weekly and opens an issue) | `Taskfile.yaml` |

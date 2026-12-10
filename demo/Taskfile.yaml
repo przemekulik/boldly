@@ -1,0 +1,41 @@
+# demo: preparing Boldly for a demo (task demo:…).
+# Included by the top Taskfile.yaml under this area's name (ADR 0009 rule 4); commands run from the repo root.
+# How reset works and why: ADR 0014.
+
+version: '3'
+
+vars:
+  # The scenario pack to load: a file in engine/seeds/. Choose one with PACK=…, e.g. task demo:reset PACK=peak-season.
+  PACK: '{{.PACK | default "baseline"}}'
+
+tasks:
+  reset:
+    desc: Rebuild the database and load a scenario pack (PACK=baseline by default; dates from today, or TODAY=YYYY-MM-DD)
+    # preconditions: checked before any command runs, so an unknown pack changes nothing.
+    preconditions:
+      - sh: test -f engine/seeds/{{.PACK}}.sql
+        msg: 'unknown pack "{{.PACK}}": the packs are the .sql files in engine/seeds/'
+    cmds:
+      # 1. Drop every table, the migration record included, by dropping the schema that holds them.
+      #    CASCADE: also drop everything inside it. As the owner (boldly), the only user allowed to.
+      - |
+        {{.COMPOSE}} exec -T postgres psql -q -U boldly -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+      # 2. Build the tables again from the first migration.
+      - task: :db:migrate # the leading ":" means a task named from the top Taskfile
+      # 3. Fill them.
+      - task: load
+
+  load-if-empty:
+    internal: true # a building block of stack:up
+    # status: if this command succeeds (there are voyages already), Task skips the task, so data is never overwritten.
+    status:
+      - test "$({{.COMPOSE}} exec -T postgres psql -U boldly -tAc 'SELECT count(*) FROM voyage')" != 0
+    cmds:
+      - task: load
+
+  load:
+    internal: true # loads into empty tables; on its own it would add the pack's rows a second time
+    cmds:
+      # -c sets the date (empty = real today), then -f - reads the pack from stdin, in the same session.
+      - | # a block (|): a line that starts with {{ would otherwise be read by YAML as a map
+        {{.COMPOSE}} exec -T postgres psql -q -U boldly -v ON_ERROR_STOP=1 -c "SET boldly.today = '{{.TODAY}}'" -f - < engine/seeds/{{.PACK}}.sql

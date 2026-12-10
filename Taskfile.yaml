@@ -14,6 +14,7 @@ includes:
   shared: internal/Taskfile.yaml
   engine: engine/Taskfile.yaml
   rest: adapters/rest/Taskfile.yaml
+  demo: demo/Taskfile.yaml
   ci: .github/Taskfile.yaml
 
 tasks:
@@ -80,21 +81,6 @@ tasks:
       GOOSE_DBSTRING: '{{.DB_URL}}'
     cmds:
       - goose up
-
-  db:seed:
-    desc: Replace catalog data with the baseline scenario (dates relative to today, or to TODAY=YYYY-MM-DD)
-    cmds:
-      # -c sets the date (empty = real today), then -f - reads the seed file from stdin, in the same session.
-      - | # a block (|): a line that starts with {{ would otherwise be read by YAML as a map
-        {{.COMPOSE}} exec -T postgres psql -q -U boldly -v ON_ERROR_STOP=1 -c "SET boldly.today = '{{.TODAY}}'" -f - < engine/seeds/baseline.sql
-
-  db:seed-if-empty:
-    internal: true # a building block of stack:up
-    # status: if this command succeeds (there are voyages already), Task skips the task, so data is never overwritten.
-    status:
-      - test "$({{.COMPOSE}} exec -T postgres psql -U boldly -tAc 'SELECT count(*) FROM voyage')" != 0
-    cmds:
-      - task: db:seed
 
   db:status:
     desc: Show which migrations are applied

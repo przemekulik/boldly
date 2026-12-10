@@ -1,12 +1,10 @@
 -- Baseline scenario: a small, deterministic catalog.
--- Re-runnable: wipes the catalog tables and inserts the same rows every time.
+-- Loaded into empty tables by task demo:reset (ADR 0014), which rebuilds them first.
 -- IDs are fixed so demo scripts can rely on them. The first UUID block is the
 -- entity type (1 starship, 2 destination, 3 voyage), the last block a counter.
 -- Dates are relative to today (UTC), so voyages are always in the future.
 
 BEGIN;
-
-TRUNCATE port_call, voyage, destination, starship;
 
 INSERT INTO starship (id, name, registry) VALUES
     ('00000001-0000-7000-8000-000000000001', 'Endeavour',     'BSV-1701'),
@@ -21,7 +19,7 @@ INSERT INTO destination (id, name, kind) VALUES
     ('00000002-0000-7000-8000-000000000005', 'Tau Ceti Outpost', 'station'); -- the frontier
 
 -- "Today" for all demo dates: the setting boldly.today if it is given
--- (task db:seed TODAY=2026-12-01, and the tests), otherwise the real date (UTC).
+-- (task demo:reset TODAY=2026-12-01, and the tests), otherwise the real date (UTC).
 -- d(n, 'hh:mm') reads as "n days from that today, at hh:mm UTC".
 CREATE FUNCTION pg_temp.d(days int, at time) RETURNS timestamptz
     LANGUAGE sql AS $$
