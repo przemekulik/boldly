@@ -1,6 +1,6 @@
 # 0001: Rewrite NodeTours as Boldly with an engine + adapters architecture
 
-- Status: accepted
+- Status: accepted (amended 2026-12-10: three audiences for engine calls; adapters follow the engine in the same phase)
 - Date: 2026-11-18
 
 ## Context
@@ -24,6 +24,7 @@ The new app needs to:
   - The Go engine is a modular monolith. It is the only component that touches PostgreSQL, and it exposes a protobuf/Connect contract.
   - Each API style is a stateless adapter with its own image.
   - Because the engine already speaks gRPC, a gateway can publish it as an extra API style.
+  - **Engine calls serve three audiences**, each a separate API (its own services in the contract, and in an adapter its own path and specification): **public** (guests and partners), **ops** (staff running the business, through the ops UI) and **admin** (running the demo platform, e.g. reset). Every adapter offers all public and ops calls, added in the same phase as the engine call; admin calls only where they are needed.
 - **PostgreSQL** (CloudNativePG) replaces MongoDB. It gives us transactions (no overbooking), JSONB for localized text, pgvector later, and an outbox table for events.
 - **Languages are chosen per module:**
   - Go for the engine, REST, realtime and events
@@ -37,6 +38,8 @@ The new app needs to:
 
 ## Consequences
 - Adding an API style means adding one adapter. No business logic gets duplicated.
+- Each new public or ops call in the engine means work in every adapter that exists, in the same phase.
+- A gateway can publish each audience's API to its own users, e.g. the ops API only to staff.
 - There are more moving parts than in a monolith. Early phases deliberately stay minimal: engine + REST + compose first, and east-west security comes last.
 - The polyglot stack (Go/Rust/TS) shows a realistic, mixed estate in demos. The cost is more toolchains to install and pin (via `mise`).
 - Anything internal to the cluster can bypass the gateway until phase 12. That gap is intentional and can be demoed.

@@ -116,15 +116,15 @@ All four consumer types are in scope, phased in below.
 |---|---|---|
 | 0 | Foundations | new repo, name, domain glossary, monorepo layout, `mise` tool pins, Taskfile, ADRs |
 | 1 | Walking skeleton | Postgres schema + seed, Go engine (catalog read), logging foundation (ADR, `slog` JSON, access logs, `trace_id`), REST adapter, compose, CI → GHCR |
-| 2 | Booking core + reset | holds → confirm, no overbooking, idempotency keys, outbox table, audit records (same transaction as the change), relative-date scenario seeds, `task demo:reset` |
+| 2 | Booking core + reset | cabin classes, treks, fares (CRD/EUR/USD), customers and travellers (names only); holds → confirm → cancel, no overbooking, idempotency keys, outbox table, audit records (same transaction as the change), REST calls for all of it; scenario packs `baseline` and `peak-season`, `task demo:reset` |
 | 3 | Public UI v1 | content model first (ADR: descriptions, pictures, species, languages; then the content itself), `web` booking flow via REST |
 | 4 | k8s + GitOps | kind, CNPG, Kustomize components, Argo CD app-of-apps, reset Job + `demo/<customer>` branch flow, cosign/SBOM/Trivy, distroless |
 | 5 | Observability | OTel in all modules, LGTM, logs shipped to Loki and linked to traces, inspector drawer, dashboards |
 | 6 | Identity | Keycloak realm-as-code, UI login, partner client-creds, `BOLDLY_<ADAPTER>_AUTH_MODE` |
 | 7 | GraphQL adapter | Rust adapter over Connect/gRPC |
-| 8 | Events + realtime | broker decision, CloudEvents, AsyncAPI, WS/SSE live availability & disruptions |
+| 8 | Events + realtime | broker decision, CloudEvents, AsyncAPI, WS/SSE live availability & disruptions, `disruption` scenario pack |
 | 9 | MCP + AI concierge | TS MCP server (search/hold/book tools), pgvector destination guides |
-| 10 | Ops UI | back-office: inventory, disruptions, partners |
+| 10 | Ops UI | back-office: inventory, disruptions, partners (ops API); demo reset button (admin API) |
 | 11 | Demo kit | fault injection, k6, before/after scripts per gateway, docs |
 | 12 | East-west security | `netpol` component, JWT forwarding to engine, optional Istio ambient `mesh` component |
 
