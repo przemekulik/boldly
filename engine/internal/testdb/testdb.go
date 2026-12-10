@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -50,6 +51,9 @@ var engineDir = func() string {
 	return filepath.Join(filepath.Dir(thisFile), "..", "..")
 }()
 
+// seedFile is the scenario pack the Seeded template is loaded with.
+var seedFile = filepath.Join(engineDir, "seeds", "baseline.sql")
+
 // Start runs Postgres in Docker and prepares the template databases.
 // Call it once from TestMain, after flag.Parse(); call the returned function at the end.
 // With -short it does nothing, and New makes each test skip itself.
@@ -82,8 +86,7 @@ func Start() (stop func()) {
 	if err := migrate(ctx, dbURL(Seeded)); err != nil {
 		log.Fatalf("migrate: %v", err)
 	}
-	seed := filepath.Join(engineDir, "seeds", "baseline.sql")
-	if err := ctr.CopyFileToContainer(ctx, seed, "/tmp/baseline.sql", 0o644); err != nil {
+	if err := ctr.CopyFileToContainer(ctx, seedFile, "/tmp/baseline.sql", 0o644); err != nil {
 		log.Fatalf("copy seed: %v", err)
 	}
 	setToday := fmt.Sprintf("SET boldly.today = '%s'", Today.Format(time.DateOnly))
@@ -113,6 +116,7 @@ func URL(t *testing.T, template string) string {
 	if testing.Short() {
 		t.Skip("integration test: needs Docker (skipped with -short)")
 	}
+	readInputs(t)
 	name := fmt.Sprintf("test_%d", dbCounter.Add(1))
 	if err := adminExec(t.Context(), fmt.Sprintf("CREATE DATABASE %s TEMPLATE %s", name, template)); err != nil {
 		t.Fatal(err)
@@ -141,6 +145,35 @@ func New(t *testing.T, template string) *pgxpool.Pool {
 }
 
 // --- Helpers ---
+
+// inputsRead makes readInputs do its work only once per test run. sync.Once: the first call runs the function,
+// later calls (also from tests running at the same time) wait until it is done and then do nothing.
+var inputsRead sync.Once
+
+// readInputs reads the migrations and the seed again, while the tests run.
+//
+// Why: go test reuses an earlier result ("(cached)") when the test's inputs are unchanged, and it learns which
+// files are inputs by watching what the test reads. But it starts watching only when the tests start, after
+// TestMain, and Start reads these files in TestMain. Without this, a changed migration or seed would not run the
+// tests again: they would pass from an old result.
+func readInputs(t *testing.T) {
+	inputsRead.Do(func() {
+		dir := filepath.Join(engineDir, "migrations")
+		entries, err := os.ReadDir(dir) // reading the folder also catches a new or deleted migration
+		if err != nil {
+			t.Fatal(err)
+		}
+		files := []string{seedFile}
+		for _, e := range entries {
+			files = append(files, filepath.Join(dir, e.Name()))
+		}
+		for _, f := range files {
+			if _, err := os.ReadFile(f); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+}
 
 // dbURL is the address of database name in the test container.
 func dbURL(name string) string {
