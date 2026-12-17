@@ -51,6 +51,22 @@ type Destination struct {
 	Kind string
 }
 
+type Hold struct {
+	ID             string
+	CustomerID     string
+	VoyageID       string
+	IdempotencyKey string
+	Status         string
+	CreatedAt      time.Time
+	ExpiresAt      time.Time
+}
+
+type HoldCabin struct {
+	HoldID       string
+	CabinClassID string
+	Cabins       int32
+}
+
 type Outbox struct {
 	ID      string
 	Type    string
