@@ -6,6 +6,8 @@ package db
 
 import (
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type CabinClass struct {
@@ -23,6 +25,13 @@ type CabinInventory struct {
 	Capacity     int32
 	Held         int32
 	Booked       int32
+}
+
+type Customer struct {
+	ID         string
+	GivenName  string
+	FamilyName pgtype.Text
+	CreatedAt  time.Time
 }
 
 type Destination struct {
