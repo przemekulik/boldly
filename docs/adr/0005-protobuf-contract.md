@@ -1,6 +1,6 @@
 # 0005: Protobuf contract conventions
 
-- Status: accepted
+- Status: accepted (amended 2026-12-17: service names show their audience)
 - Date: 2026-11-18
 
 ## Context
@@ -10,6 +10,10 @@ We need rules for where it lives, how it evolves and how code is generated from 
 ## Decision
 - **Layout:** `.proto` files live in `proto/`, one folder per package: `proto/boldly/<context>/v1/`.
   One package per bounded context from the glossary (`boldly.catalog.v1`, later `boldly.booking.v1`, …).
+- **Audiences (ADR 0001):** a service serves one audience, and its name says which. Public services have no
+  suffix (`InventoryService`); ops and admin services in the same package end in `OpsService` / `AdminService`
+  (`InventoryOpsService`). A gateway can then publish each audience by service name, and adding an ops service
+  never renames a public one.
 - **Tooling:** Buf. `buf lint` with the `STANDARD` rules; `buf breaking` with the `FILE` rules once CI exists.
 - **Evolution:** within a version only additive changes. A committed field's **name and number are frozen**;
   to fix a field, add a new one and mark the old one `deprecated = true`. Breaking changes mean a new `v2` package.
