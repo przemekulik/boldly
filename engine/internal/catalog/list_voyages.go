@@ -26,7 +26,7 @@ func (s *Service) ListVoyages(
 	size := req.Msg.GetPageSize()
 	switch {
 	case size < 0:
-		return nil, s.logAndReject(ctx, "page_size is negative", errors.New("the page size must not be negative"))
+		return nil, s.errs.Reject(ctx, "page_size is negative", errors.New("the page size must not be negative"))
 	case size == 0:
 		size = defaultPageSize
 	case size > maxPageSize:
@@ -34,7 +34,7 @@ func (s *Service) ListVoyages(
 	}
 	after, err := decodePageToken(req.Msg.GetPageToken()) // where the previous page ended
 	if err != nil {
-		return nil, s.logAndReject(ctx, "page_token is not valid", err)
+		return nil, s.errs.Reject(ctx, "page_token is not valid", err)
 	}
 
 	// Ask for one voyage more than the page holds: if it comes back, there is a next page.
@@ -44,7 +44,7 @@ func (s *Service) ListVoyages(
 		PageSize:       size + 1,
 	})
 	if err != nil {
-		return nil, s.logAndHide(ctx, fmt.Errorf("list voyages: %w", err))
+		return nil, s.errs.Hide(ctx, fmt.Errorf("list voyages: %w", err))
 	}
 	nextPageToken := "" // empty = this is the last page
 	if len(rows) > int(size) {
@@ -55,7 +55,7 @@ func (s *Service) ListVoyages(
 
 	voyages, err := s.toVoyages(ctx, rows)
 	if err != nil {
-		return nil, s.logAndHide(ctx, err)
+		return nil, s.errs.Hide(ctx, err)
 	}
 	return connect.NewResponse(&catalogv1.ListVoyagesResponse{Voyages: voyages, NextPageToken: nextPageToken}), nil
 }

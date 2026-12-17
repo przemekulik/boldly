@@ -24,7 +24,7 @@ func (s *Service) GetVoyage(
 	// Reject malformed IDs here, so the database only ever sees valid UUIDs.
 	// Scan tries to read id as a UUID; only its error matters here, the UUID itself is thrown away.
 	if err := new(pgtype.UUID).Scan(id); err != nil {
-		return nil, s.logAndReject(ctx, "id is not a UUID", fmt.Errorf("voyage id %q is not a UUID", id))
+		return nil, s.errs.Reject(ctx, "id is not a UUID", fmt.Errorf("voyage id %q is not a UUID", id))
 	}
 	row, err := s.q.GetVoyage(ctx, id)
 	// The database reports "nothing found" as an error, so this check must come before the general one below.
@@ -33,14 +33,14 @@ func (s *Service) GetVoyage(
 	}
 	// Any other error is our fault: the client gets a generic answer, the real error goes to our log.
 	if err != nil {
-		return nil, s.logAndHide(ctx, fmt.Errorf("get voyage: %w", err))
+		return nil, s.errs.Hide(ctx, fmt.Errorf("get voyage: %w", err))
 	}
 	// toVoyages adds the itinerary (a second database query, which can also fail). It is shared with
 	// ListVoyages, so it works on lists: we pass a list of one (the row converted to ListVoyages' row
 	// type, which has the same fields) and take the only voyage out below, as voyages[0].
 	voyages, err := s.toVoyages(ctx, []db.ListVoyagesRow{db.ListVoyagesRow(row)})
 	if err != nil {
-		return nil, s.logAndHide(ctx, err)
+		return nil, s.errs.Hide(ctx, err)
 	}
 	return connect.NewResponse(&catalogv1.GetVoyageResponse{Voyage: voyages[0]}), nil
 }
