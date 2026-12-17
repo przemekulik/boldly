@@ -15,6 +15,8 @@ services:
     environment:
       BOLDLY_ENGINE_HOST: 0.0.0.0
       BOLDLY_ENGINE_PORT: "8080"
+      # Passed on from your environment (e.g. mise.local.toml); empty keeps the engine's default (15m).
+      BOLDLY_ENGINE_HOLD_TTL: ${BOLDLY_ENGINE_HOLD_TTL:-}
       # "postgres" is a service name (postgres.yaml): inside Docker, compose makes each service name a host name.
       # As the engine's own user (boldly_engine), which owns nothing: it may only do what the migrations grant.
       BOLDLY_ENGINE_DATABASE_URL: postgres://boldly_engine:${BOLDLY_POSTGRES_ENGINE_PASSWORD:-boldly_engine}@postgres:5432/boldly?sslmode=disable

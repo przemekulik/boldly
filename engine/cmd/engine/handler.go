@@ -22,7 +22,7 @@ import (
 // newHandler builds the router, which decides which code answers which address, and wraps it in the access log
 // middleware; the health addresses sit in front of it, outside the access log. run uses it for the real server;
 // main_test.go uses it for a test server. logger has no "kind" yet: each part adds its own.
-func newHandler(pool *pgxpool.Pool, logger *slog.Logger) http.Handler {
+func newHandler(pool *pgxpool.Pool, holdTTL time.Duration, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	// db.New: the Go functions sqlc generated from engine/queries/catalog.sql, using the pool's connections.
 	catalogService := catalog.NewService(db.New(pool), logger) // the catalog adds its own "kind" (app, security)
@@ -31,8 +31,7 @@ func newHandler(pool *pgxpool.Pool, logger *slog.Logger) http.Handler {
 	mux.Handle(catalogv1connect.NewCatalogServiceHandler(catalogService))
 	// The same for inventory: its address prefix is /boldly.inventory.v1.InventoryService/. It gets the pool
 	// itself, not only the queries, because placing a hold needs a transaction.
-	// TEMPORARY: holds last 15 minutes; the BOLDLY_ENGINE_HOLD_TTL setting replaces this next.
-	mux.Handle(inventoryv1connect.NewInventoryServiceHandler(inventory.NewService(pool, 15*time.Minute, logger)))
+	mux.Handle(inventoryv1connect.NewInventoryServiceHandler(inventory.NewService(pool, holdTTL, logger)))
 
 	// root comes first: health calls go straight to their handler, every other request through the access log to
 	// mux. Health calls stay out of the access log because compose asks every few seconds (ADR 0015 rule 5).

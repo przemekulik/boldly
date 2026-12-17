@@ -10,14 +10,16 @@ import (
 	"net"
 	"os"
 	"strconv"
+	"time"
 )
 
 // config holds the engine's settings, after loadConfig has filled in the defaults and checked every value.
 type config struct {
-	databaseURL string     // secret: it contains the database password, so it is never printed or logged
-	host        string     // the IP address it listens on: 127.0.0.1 (this computer only) or 0.0.0.0 (every connection)
-	port        string     // the port the engine listens on, e.g. "8080"
-	logLevel    slog.Level // the lowest log level written
+	databaseURL string        // secret: it contains the database password, so it is never printed or logged
+	host        string        // the IP address it listens on: 127.0.0.1 (this computer only) or 0.0.0.0 (every connection)
+	port        string        // the port the engine listens on, e.g. "8080"
+	logLevel    slog.Level    // the lowest log level written
+	holdTTL     time.Duration // how long a new hold lasts before it expires (ADR 0012)
 }
 
 // loadConfig reads the engine's settings from environment variables (all listed in
@@ -50,6 +52,20 @@ func loadConfig() (config, error) {
 	if level := os.Getenv("BOLDLY_ENGINE_LOG_LEVEL"); level != "" {
 		if err := cfg.logLevel.UnmarshalText([]byte(level)); err != nil {
 			problems = append(problems, fmt.Errorf("BOLDLY_ENGINE_LOG_LEVEL %q is not a log level (debug, info, warn or error)", level))
+		}
+	}
+
+	// A Go duration, e.g. "15m", "90s" or "1h30m". Short ones are for demos that show a hold expiring.
+	cfg.holdTTL = 15 * time.Minute
+	if ttl := os.Getenv("BOLDLY_ENGINE_HOLD_TTL"); ttl != "" {
+		d, err := time.ParseDuration(ttl)
+		switch {
+		case err != nil:
+			problems = append(problems, fmt.Errorf("BOLDLY_ENGINE_HOLD_TTL %q is not a duration (e.g. 15m, 90s, 1h30m)", ttl))
+		case d <= 0:
+			problems = append(problems, fmt.Errorf("BOLDLY_ENGINE_HOLD_TTL %q is not longer than 0", ttl))
+		default:
+			cfg.holdTTL = d
 		}
 	}
 

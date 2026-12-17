@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -36,7 +37,7 @@ type answer struct {
 func TestCatalogOverHTTP(t *testing.T) {
 	// A test server with the real router and a fresh copy of the demo database.
 	// httptest picks a free port; server.URL is its address, e.g. http://127.0.0.1:53127.
-	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded), discard))
+	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded), 15*time.Minute, discard))
 	defer server.Close()
 
 	tests := []struct {
@@ -110,7 +111,7 @@ func TestCatalogOverHTTP(t *testing.T) {
 // A client walking through the voyage list in pages of 2, passing each
 // nextPageToken back, must get every voyage once, in order, in 2 pages.
 func TestCatalogPagesOverHTTP(t *testing.T) {
-	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded), discard))
+	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded), 15*time.Minute, discard))
 	defer server.Close()
 
 	wantNames := []string{
@@ -152,7 +153,7 @@ func TestCatalogPagesOverHTTP(t *testing.T) {
 
 // A request to an address the router doesn't know must get 404, not reach any code.
 func TestUnknownAddress(t *testing.T) {
-	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded), discard))
+	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded), 15*time.Minute, discard))
 	defer server.Close()
 
 	res, err := http.Post(server.URL+"/no/such/address", "application/json", strings.NewReader(`{}`))
@@ -167,7 +168,7 @@ func TestUnknownAddress(t *testing.T) {
 
 // The router serves InventoryService too: the Tau Ceti Frontier Expedition's ship has 3 cabin classes.
 func TestInventoryOverHTTP(t *testing.T) {
-	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded), discard))
+	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded), 15*time.Minute, discard))
 	defer server.Close()
 
 	res, err := http.Post(server.URL+"/boldly.inventory.v1.InventoryService/GetVoyageAvailability", "application/json",
@@ -189,7 +190,7 @@ func TestInventoryOverHTTP(t *testing.T) {
 // writes no log line (ADR 0015 rule 5).
 func TestReadyWhenPostgresAnswersGivesReadyAndNoLogLine(t *testing.T) {
 	var log strings.Builder
-	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded), slog.New(slog.NewJSONHandler(&log, nil))))
+	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded), 15*time.Minute, slog.New(slog.NewJSONHandler(&log, nil))))
 	defer server.Close()
 
 	res, err := http.Get(server.URL + "/readyz")
