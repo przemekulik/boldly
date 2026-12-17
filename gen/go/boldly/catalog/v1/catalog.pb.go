@@ -446,7 +446,9 @@ type Starship struct {
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// Registry code, e.g. "BSV-1701".
-	Registry      string `protobuf:"bytes,3,opt,name=registry,proto3" json:"registry,omitempty"`
+	Registry string `protobuf:"bytes,3,opt,name=registry,proto3" json:"registry,omitempty"`
+	// Cabin classes on this ship, simplest first.
+	CabinClasses  []*CabinClass `protobuf:"bytes,4,rep,name=cabin_classes,json=cabinClasses,proto3" json:"cabin_classes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -502,6 +504,84 @@ func (x *Starship) GetRegistry() string {
 	return ""
 }
 
+func (x *Starship) GetCabinClasses() []*CabinClass {
+	if x != nil {
+		return x.CabinClasses
+	}
+	return nil
+}
+
+// A category of quarters on a starship, e.g. "Stateroom". Cabins are counted, not numbered.
+type CabinClass struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// e.g. "Berth", "Stateroom", "Flag Suite".
+	Name           string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	GuestsPerCabin int32  `protobuf:"varint,3,opt,name=guests_per_cabin,json=guestsPerCabin,proto3" json:"guests_per_cabin,omitempty"`
+	// How many cabins of this class the ship has.
+	CabinCount    int32 `protobuf:"varint,4,opt,name=cabin_count,json=cabinCount,proto3" json:"cabin_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CabinClass) Reset() {
+	*x = CabinClass{}
+	mi := &file_boldly_catalog_v1_catalog_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CabinClass) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CabinClass) ProtoMessage() {}
+
+func (x *CabinClass) ProtoReflect() protoreflect.Message {
+	mi := &file_boldly_catalog_v1_catalog_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CabinClass.ProtoReflect.Descriptor instead.
+func (*CabinClass) Descriptor() ([]byte, []int) {
+	return file_boldly_catalog_v1_catalog_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *CabinClass) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CabinClass) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CabinClass) GetGuestsPerCabin() int32 {
+	if x != nil {
+		return x.GuestsPerCabin
+	}
+	return 0
+}
+
+func (x *CabinClass) GetCabinCount() int32 {
+	if x != nil {
+		return x.CabinCount
+	}
+	return 0
+}
+
 // One stop of a voyage at a destination.
 type PortCall struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
@@ -518,7 +598,7 @@ type PortCall struct {
 
 func (x *PortCall) Reset() {
 	*x = PortCall{}
-	mi := &file_boldly_catalog_v1_catalog_proto_msgTypes[6]
+	mi := &file_boldly_catalog_v1_catalog_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -530,7 +610,7 @@ func (x *PortCall) String() string {
 func (*PortCall) ProtoMessage() {}
 
 func (x *PortCall) ProtoReflect() protoreflect.Message {
-	mi := &file_boldly_catalog_v1_catalog_proto_msgTypes[6]
+	mi := &file_boldly_catalog_v1_catalog_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -543,7 +623,7 @@ func (x *PortCall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PortCall.ProtoReflect.Descriptor instead.
 func (*PortCall) Descriptor() ([]byte, []int) {
-	return file_boldly_catalog_v1_catalog_proto_rawDescGZIP(), []int{6}
+	return file_boldly_catalog_v1_catalog_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *PortCall) GetDestination() *Destination {
@@ -593,7 +673,7 @@ type Destination struct {
 
 func (x *Destination) Reset() {
 	*x = Destination{}
-	mi := &file_boldly_catalog_v1_catalog_proto_msgTypes[7]
+	mi := &file_boldly_catalog_v1_catalog_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -605,7 +685,7 @@ func (x *Destination) String() string {
 func (*Destination) ProtoMessage() {}
 
 func (x *Destination) ProtoReflect() protoreflect.Message {
-	mi := &file_boldly_catalog_v1_catalog_proto_msgTypes[7]
+	mi := &file_boldly_catalog_v1_catalog_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -618,7 +698,7 @@ func (x *Destination) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Destination.ProtoReflect.Descriptor instead.
 func (*Destination) Descriptor() ([]byte, []int) {
-	return file_boldly_catalog_v1_catalog_proto_rawDescGZIP(), []int{7}
+	return file_boldly_catalog_v1_catalog_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Destination) GetId() string {
@@ -669,11 +749,19 @@ const file_boldly_catalog_v1_catalog_proto_rawDesc = "" +
 	"returns_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\treturnsAt\x12$\n" +
 	"\x0ereturns_at_gsd\x18\t \x01(\tR\freturnsAtGsd\x127\n" +
 	"\x06status\x18\x06 \x01(\x0e2\x1f.boldly.catalog.v1.VoyageStatusR\x06status\x129\n" +
-	"\titinerary\x18\a \x03(\v2\x1b.boldly.catalog.v1.PortCallR\titinerary\"J\n" +
+	"\titinerary\x18\a \x03(\v2\x1b.boldly.catalog.v1.PortCallR\titinerary\"\x8e\x01\n" +
 	"\bStarship\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
-	"\bregistry\x18\x03 \x01(\tR\bregistry\"\x8e\x02\n" +
+	"\bregistry\x18\x03 \x01(\tR\bregistry\x12B\n" +
+	"\rcabin_classes\x18\x04 \x03(\v2\x1d.boldly.catalog.v1.CabinClassR\fcabinClasses\"{\n" +
+	"\n" +
+	"CabinClass\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12(\n" +
+	"\x10guests_per_cabin\x18\x03 \x01(\x05R\x0eguestsPerCabin\x12\x1f\n" +
+	"\vcabin_count\x18\x04 \x01(\x05R\n" +
+	"cabinCount\"\x8e\x02\n" +
 	"\bPortCall\x12@\n" +
 	"\vdestination\x18\x01 \x01(\v2\x1e.boldly.catalog.v1.DestinationR\vdestination\x129\n" +
 	"\n" +
@@ -715,7 +803,7 @@ func file_boldly_catalog_v1_catalog_proto_rawDescGZIP() []byte {
 }
 
 var file_boldly_catalog_v1_catalog_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_boldly_catalog_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_boldly_catalog_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_boldly_catalog_v1_catalog_proto_goTypes = []any{
 	(VoyageStatus)(0),             // 0: boldly.catalog.v1.VoyageStatus
 	(DestinationKind)(0),          // 1: boldly.catalog.v1.DestinationKind
@@ -725,31 +813,33 @@ var file_boldly_catalog_v1_catalog_proto_goTypes = []any{
 	(*GetVoyageResponse)(nil),     // 5: boldly.catalog.v1.GetVoyageResponse
 	(*Voyage)(nil),                // 6: boldly.catalog.v1.Voyage
 	(*Starship)(nil),              // 7: boldly.catalog.v1.Starship
-	(*PortCall)(nil),              // 8: boldly.catalog.v1.PortCall
-	(*Destination)(nil),           // 9: boldly.catalog.v1.Destination
-	(*timestamppb.Timestamp)(nil), // 10: google.protobuf.Timestamp
+	(*CabinClass)(nil),            // 8: boldly.catalog.v1.CabinClass
+	(*PortCall)(nil),              // 9: boldly.catalog.v1.PortCall
+	(*Destination)(nil),           // 10: boldly.catalog.v1.Destination
+	(*timestamppb.Timestamp)(nil), // 11: google.protobuf.Timestamp
 }
 var file_boldly_catalog_v1_catalog_proto_depIdxs = []int32{
 	6,  // 0: boldly.catalog.v1.ListVoyagesResponse.voyages:type_name -> boldly.catalog.v1.Voyage
 	6,  // 1: boldly.catalog.v1.GetVoyageResponse.voyage:type_name -> boldly.catalog.v1.Voyage
 	7,  // 2: boldly.catalog.v1.Voyage.starship:type_name -> boldly.catalog.v1.Starship
-	10, // 3: boldly.catalog.v1.Voyage.departs_at:type_name -> google.protobuf.Timestamp
-	10, // 4: boldly.catalog.v1.Voyage.returns_at:type_name -> google.protobuf.Timestamp
+	11, // 3: boldly.catalog.v1.Voyage.departs_at:type_name -> google.protobuf.Timestamp
+	11, // 4: boldly.catalog.v1.Voyage.returns_at:type_name -> google.protobuf.Timestamp
 	0,  // 5: boldly.catalog.v1.Voyage.status:type_name -> boldly.catalog.v1.VoyageStatus
-	8,  // 6: boldly.catalog.v1.Voyage.itinerary:type_name -> boldly.catalog.v1.PortCall
-	9,  // 7: boldly.catalog.v1.PortCall.destination:type_name -> boldly.catalog.v1.Destination
-	10, // 8: boldly.catalog.v1.PortCall.arrives_at:type_name -> google.protobuf.Timestamp
-	10, // 9: boldly.catalog.v1.PortCall.departs_at:type_name -> google.protobuf.Timestamp
-	1,  // 10: boldly.catalog.v1.Destination.kind:type_name -> boldly.catalog.v1.DestinationKind
-	2,  // 11: boldly.catalog.v1.CatalogService.ListVoyages:input_type -> boldly.catalog.v1.ListVoyagesRequest
-	4,  // 12: boldly.catalog.v1.CatalogService.GetVoyage:input_type -> boldly.catalog.v1.GetVoyageRequest
-	3,  // 13: boldly.catalog.v1.CatalogService.ListVoyages:output_type -> boldly.catalog.v1.ListVoyagesResponse
-	5,  // 14: boldly.catalog.v1.CatalogService.GetVoyage:output_type -> boldly.catalog.v1.GetVoyageResponse
-	13, // [13:15] is the sub-list for method output_type
-	11, // [11:13] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	9,  // 6: boldly.catalog.v1.Voyage.itinerary:type_name -> boldly.catalog.v1.PortCall
+	8,  // 7: boldly.catalog.v1.Starship.cabin_classes:type_name -> boldly.catalog.v1.CabinClass
+	10, // 8: boldly.catalog.v1.PortCall.destination:type_name -> boldly.catalog.v1.Destination
+	11, // 9: boldly.catalog.v1.PortCall.arrives_at:type_name -> google.protobuf.Timestamp
+	11, // 10: boldly.catalog.v1.PortCall.departs_at:type_name -> google.protobuf.Timestamp
+	1,  // 11: boldly.catalog.v1.Destination.kind:type_name -> boldly.catalog.v1.DestinationKind
+	2,  // 12: boldly.catalog.v1.CatalogService.ListVoyages:input_type -> boldly.catalog.v1.ListVoyagesRequest
+	4,  // 13: boldly.catalog.v1.CatalogService.GetVoyage:input_type -> boldly.catalog.v1.GetVoyageRequest
+	3,  // 14: boldly.catalog.v1.CatalogService.ListVoyages:output_type -> boldly.catalog.v1.ListVoyagesResponse
+	5,  // 15: boldly.catalog.v1.CatalogService.GetVoyage:output_type -> boldly.catalog.v1.GetVoyageResponse
+	14, // [14:16] is the sub-list for method output_type
+	12, // [12:14] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_boldly_catalog_v1_catalog_proto_init() }
@@ -763,7 +853,7 @@ func file_boldly_catalog_v1_catalog_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_boldly_catalog_v1_catalog_proto_rawDesc), len(file_boldly_catalog_v1_catalog_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   8,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

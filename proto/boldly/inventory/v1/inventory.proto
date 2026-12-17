@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+// Inventory: what is still available. Terms follow docs/glossary.md. Things of other contexts (voyages, cabin
+// classes) are referred to by ID only; their names come from the catalog.
+package boldly.inventory.v1;
+
+// Public: what can still be booked (ADR 0005: no suffix for public services).
+service InventoryService {
+  // Cabins left per cabin class of one voyage. Fails with NOT_FOUND if the voyage doesn't exist.
+  rpc GetVoyageAvailability(GetVoyageAvailabilityRequest) returns (GetVoyageAvailabilityResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetVoyageAvailabilityRequest {
+  string voyage_id = 1;
+}
+
+message GetVoyageAvailabilityResponse {
+  // One entry per cabin class of the voyage's starship, in the ship's order (as in the catalog).
+  repeated CabinAvailability cabin_classes = 1;
+}
+
+// How many cabins of one class are still free on a voyage.
+message CabinAvailability {
+  // A CabinClass id from the catalog.
+  string cabin_class_id = 1;
+  int32 cabins_left = 2;
+}

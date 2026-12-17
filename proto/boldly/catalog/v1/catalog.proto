@@ -71,6 +71,18 @@ message Starship {
   string name = 2;
   // Registry code, e.g. "BSV-1701".
   string registry = 3;
+  // Cabin classes on this ship, simplest first.
+  repeated CabinClass cabin_classes = 4;
+}
+
+// A category of quarters on a starship, e.g. "Stateroom". Cabins are counted, not numbered.
+message CabinClass {
+  string id = 1;
+  // e.g. "Berth", "Stateroom", "Flag Suite".
+  string name = 2;
+  int32 guests_per_cabin = 3;
+  // How many cabins of this class the ship has.
+  int32 cabin_count = 4;
 }
 
 // One stop of a voyage at a destination.
