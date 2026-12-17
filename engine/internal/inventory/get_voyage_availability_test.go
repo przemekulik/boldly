@@ -5,12 +5,12 @@ package inventory
 import (
 	"log/slog"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/go-cmp/cmp"
 	"google.golang.org/protobuf/testing/protocmp"
 
-	"github.com/przemekulik/boldly/engine/internal/db"
 	"github.com/przemekulik/boldly/engine/internal/testdb"
 	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 )
@@ -56,7 +56,7 @@ func TestGetVoyageAvailability(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			svc := NewService(db.New(pool), slog.New(slog.DiscardHandler))
+			svc := NewService(pool, 15*time.Minute, slog.New(slog.DiscardHandler))
 
 			res, err := svc.GetVoyageAvailability(t.Context(),
 				connect.NewRequest(&inventoryv1.GetVoyageAvailabilityRequest{VoyageId: tauCeti}))
@@ -79,7 +79,7 @@ func TestGetVoyageAvailabilityErrors(t *testing.T) {
 		{name: "unknown voyage gives not found", voyageID: "00000003-0000-7000-8000-000000000099", wantCode: connect.CodeNotFound},
 		{name: "id that isn't a UUID gives invalid argument", voyageID: "abc", wantCode: connect.CodeInvalidArgument},
 	}
-	svc := NewService(db.New(testdb.New(t, testdb.Seeded)), slog.New(slog.DiscardHandler))
+	svc := NewService(testdb.New(t, testdb.Seeded), 15*time.Minute, slog.New(slog.DiscardHandler))
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := svc.GetVoyageAvailability(t.Context(),

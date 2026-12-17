@@ -6,6 +6,7 @@ package main
 import (
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -28,8 +29,10 @@ func newHandler(pool *pgxpool.Pool, logger *slog.Logger) http.Handler {
 	// The generated Connect code gives the catalog's address prefix (/boldly.catalog.v1.CatalogService/) and a
 	// handler that calls catalogService's methods; mux.Handle adds both to the router.
 	mux.Handle(catalogv1connect.NewCatalogServiceHandler(catalogService))
-	// The same for inventory: its address prefix is /boldly.inventory.v1.InventoryService/.
-	mux.Handle(inventoryv1connect.NewInventoryServiceHandler(inventory.NewService(db.New(pool), logger)))
+	// The same for inventory: its address prefix is /boldly.inventory.v1.InventoryService/. It gets the pool
+	// itself, not only the queries, because placing a hold needs a transaction.
+	// TEMPORARY: holds last 15 minutes; the BOLDLY_ENGINE_HOLD_TTL setting replaces this next.
+	mux.Handle(inventoryv1connect.NewInventoryServiceHandler(inventory.NewService(pool, 15*time.Minute, logger)))
 
 	// root comes first: health calls go straight to their handler, every other request through the access log to
 	// mux. Health calls stay out of the access log because compose asks every few seconds (ADR 0015 rule 5).
