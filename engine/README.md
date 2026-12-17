@@ -9,6 +9,9 @@ The engine holds all of Boldly's business logic and is the only program that use
 [proto/boldly/catalog/v1/catalog.proto](../proto/boldly/catalog/v1/catalog.proto) describes everything the engine
 offers. Today: `ListVoyages` (one page of voyages) and `GetVoyage` (one voyage by its ID).
 
+Beside it, `GET /readyz` (200 when PostgreSQL answers, else 503) and `GET /livez` (200 while it runs) answer
+compose and, later, Kubernetes ([ADR 0015](../docs/adr/0015-health-checks.md)).
+
 ## What is where
 | Path | What |
 |---|---|

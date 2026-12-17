@@ -32,6 +32,21 @@ func TestOpenAPIFileIsServed(t *testing.T) {
 	}
 }
 
+// /readyz answers ready without any engine (ADR 0015 rule 2), not 404 from the check against openapi.yaml (which
+// doesn't list it), and writes no log line (rule 5).
+func TestReadyWithoutEngineGivesReadyAndNoLogLine(t *testing.T) {
+	var log strings.Builder
+	w := httptest.NewRecorder()
+	newHandler(slog.New(slog.NewJSONHandler(&log, nil)), nil).ServeHTTP(w, httptest.NewRequest("GET", "/readyz", nil))
+
+	if w.Code != http.StatusOK {
+		t.Errorf("got status %d, want 200", w.Code)
+	}
+	if log.Len() != 0 {
+		t.Errorf("got log lines, want none:\n%s", log.String())
+	}
+}
+
 // Every error is answered as Problem Details, with the status openapi.yaml promises.
 func TestErrorsAreProblemDetails(t *testing.T) {
 	tests := []struct {

@@ -16,5 +16,14 @@ services:
       BOLDLY_REST_ENGINE_URL: http://engine:8080 # "engine" is a service name (engine.yaml)
     ports:
       - "127.0.0.1:${BOLDLY_REST_PORT:-8081}:8081"
+    # Starts once the engine is ready (its healthcheck in engine.yaml), not merely started.
     depends_on:
-      - engine
+      engine:
+        condition: service_healthy
+    # The adapter asks itself whether it is ready (ADR 0015); the same timing as the engine's.
+    healthcheck:
+      test: ["CMD", "/program", "healthcheck"]
+      start_period: 30s
+      start_interval: 1s
+      interval: 10s
+      retries: 3

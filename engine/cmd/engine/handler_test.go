@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -161,6 +162,26 @@ func TestUnknownAddress(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != http.StatusNotFound {
 		t.Errorf("got HTTP status %d, want 404", res.StatusCode)
+	}
+}
+
+// /readyz runs the real check, pool.Ping, against the test database: Postgres answers, so the engine is ready. It
+// writes no log line (ADR 0015 rule 5).
+func TestReadyWhenPostgresAnswersGivesReadyAndNoLogLine(t *testing.T) {
+	var log strings.Builder
+	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded), slog.New(slog.NewJSONHandler(&log, nil))))
+	defer server.Close()
+
+	res, err := http.Get(server.URL + "/readyz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Errorf("got HTTP status %d, want 200", res.StatusCode)
+	}
+	if log.Len() != 0 {
+		t.Errorf("got log lines, want none:\n%s", log.String())
 	}
 }
 

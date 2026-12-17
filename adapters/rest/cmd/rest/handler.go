@@ -1,4 +1,5 @@
-// newHandler: the adapter's router, which decides which code answers which address, wrapped in the access log.
+// newHandler: the adapter's router, which decides which code answers which address; all but health calls go
+// through the access log.
 
 package main
 
@@ -11,12 +12,13 @@ import (
 	"github.com/przemekulik/boldly/adapters/rest"
 	"github.com/przemekulik/boldly/adapters/rest/internal/api"
 	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
+	"github.com/przemekulik/boldly/internal/health"
 	"github.com/przemekulik/boldly/internal/telemetry"
 )
 
 // newHandler builds the router: the API's own addresses come from the generated code (internal/api), which calls
 // server's methods, behind a check of every request against openapi.yaml (request_check.go); beside them it serves
-// the OpenAPI file.
+// the OpenAPI file, and in front of everything the health addresses, which skip the access log.
 // logger has no "kind" yet: each part adds its own. engine is the engine's client, which server's methods use.
 func newHandler(logger *slog.Logger, engine catalogv1connect.CatalogServiceClient) http.Handler {
 	appLogger := logger.With("kind", "app")
@@ -74,7 +76,16 @@ func newHandler(logger *slog.Logger, engine catalogv1connect.CatalogServiceClien
 	})
 	api.HandlerWithOptions(strict, api.StdHTTPServerOptions{BaseRouter: apiMux, ErrorHandlerFunc: badRequest})
 
-	return telemetry.WithAccessLog(mux, logger)
+	// root comes first: health calls go straight to their handler, every other request through the access log to
+	// mux. Health calls stay out of the access log because compose asks every few seconds (ADR 0015 rule 5), and out
+	// of the check against openapi.yaml, which doesn't list them.
+	// shortcut: nothing counts health calls yet, so a flood would go unnoticed (#17).
+	root := http.NewServeMux()
+	// nil: the adapter owns nothing to check; when the engine is down it answers 503 to each API request instead.
+	root.Handle("GET /readyz", health.Ready(nil))
+	root.Handle("GET /livez", health.Live()) // alive whenever it answers; only Kubernetes asks (phase 4)
+	root.Handle("/", telemetry.WithAccessLog(mux, logger))
+	return root
 }
 
 // statusClientClosedRequest is the status the access log shows when the client hung up before the answer was ready.

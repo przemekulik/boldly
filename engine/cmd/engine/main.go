@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/przemekulik/boldly/internal/health"
 	"github.com/przemekulik/boldly/internal/telemetry"
 )
 
@@ -26,6 +27,17 @@ func main() {
 		fmt.Fprintln(os.Stderr, "engine not started, these settings are wrong:")
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
+	}
+
+	// "engine healthcheck": Docker starts this second copy to ask the running engine whether it is ready
+	// (ADR 0015 rule 3). It asks over 127.0.0.1, inside the same container, then exits without starting anything:
+	// 0 for ready, 1 otherwise, with the reason on stderr (Docker keeps it, see docker inspect).
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		if err := health.Ask("http://" + net.JoinHostPort("127.0.0.1", cfg.port) + "/readyz"); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
 	}
 
 	// The engine's logger (ADR 0007). It has no "kind" yet: each part of the engine adds its own.

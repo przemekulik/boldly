@@ -22,3 +22,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # Docker runs "/program healthcheck" inside the container: the engine asks itself whether it is ready, i.e.
+    # can reach Postgres (ADR 0015). Every second while starting (up to 30 s), then every 10 s; 3 misses in a row
+    # mark it unhealthy.
+    healthcheck:
+      test: ["CMD", "/program", "healthcheck"]
+      start_period: 30s
+      start_interval: 1s
+      interval: 10s
+      retries: 3

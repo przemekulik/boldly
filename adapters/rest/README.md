@@ -15,6 +15,9 @@ request it asks the engine and translates the answer ([How Boldly works](../../d
 | `GET /v1/voyages` | One page of voyages; `pageSize` and `pageToken` choose the page |
 | `GET /v1/voyages/{id}` | One voyage |
 
+Not part of the API: `GET /readyz` and `GET /livez` answer compose and, later, Kubernetes; both are 200 while the
+adapter runs, even when the engine is down ([ADR 0015](../../docs/adr/0015-health-checks.md)).
+
 Errors come as Problem Details: JSON with `title`, `status` and `detail`.
 Every request is checked against `openapi.yaml` before it reaches the engine, so the contract's rules (e.g.
 `pageSize` at least 0) are enforced and errors use the API's own names.
