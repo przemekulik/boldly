@@ -1,7 +1,7 @@
 -- Baseline scenario: a small, deterministic catalog.
 -- Loaded into empty tables by task demo:reset (ADR 0014), which rebuilds them first.
 -- IDs are fixed so demo scripts can rely on them. The first UUID block is the
--- entity type (1 starship, 2 destination, 3 voyage), the last block a counter.
+-- entity type (1 starship, 2 destination, 3 voyage, 4 cabin class), the last block a counter.
 -- Dates are relative to today (UTC), so voyages are always in the future.
 
 BEGIN;
@@ -10,6 +10,22 @@ INSERT INTO starship (id, name, registry) VALUES
     ('00000001-0000-7000-8000-000000000001', 'Endeavour',     'BSV-1701'),
     ('00000001-0000-7000-8000-000000000002', 'Constellation', 'BSV-1017'),
     ('00000001-0000-7000-8000-000000000003', 'Intrepid',      'BSV-7465');
+
+-- Berths are shared quarters with bunks (4 guests); staterooms and suites take 2. Constellation is the largest ship.
+-- Intrepid, small and for short trips, has no Flag Suite. Endeavour has only 2 Flag Suites, so a demo can sell out
+-- the last cabin quickly.
+INSERT INTO cabin_class (id, starship_id, seq, name, guests_per_cabin, cabin_count) VALUES
+    -- Endeavour
+    ('00000004-0000-7000-8000-000000000001', '00000001-0000-7000-8000-000000000001', 1, 'Berth',      4, 30),
+    ('00000004-0000-7000-8000-000000000002', '00000001-0000-7000-8000-000000000001', 2, 'Stateroom',  2, 16),
+    ('00000004-0000-7000-8000-000000000003', '00000001-0000-7000-8000-000000000001', 3, 'Flag Suite', 2,  2),
+    -- Constellation
+    ('00000004-0000-7000-8000-000000000004', '00000001-0000-7000-8000-000000000002', 1, 'Berth',      4, 48),
+    ('00000004-0000-7000-8000-000000000005', '00000001-0000-7000-8000-000000000002', 2, 'Stateroom',  2, 24),
+    ('00000004-0000-7000-8000-000000000006', '00000001-0000-7000-8000-000000000002', 3, 'Flag Suite', 2,  4),
+    -- Intrepid
+    ('00000004-0000-7000-8000-000000000007', '00000001-0000-7000-8000-000000000003', 1, 'Berth',      4, 20),
+    ('00000004-0000-7000-8000-000000000008', '00000001-0000-7000-8000-000000000003', 2, 'Stateroom',  2,  8);
 
 INSERT INTO destination (id, name, kind) VALUES
     ('00000002-0000-7000-8000-000000000001', 'Starbase Polaris', 'station'), -- departure hub
@@ -54,10 +70,17 @@ INSERT INTO port_call (voyage_id, seq, destination_id, arrives_at, departs_at) V
     ('00000003-0000-7000-8000-000000000004', 1, '00000002-0000-7000-8000-000000000003', pg_temp.d(46, '08:00'), pg_temp.d(46, '18:00')),
     ('00000003-0000-7000-8000-000000000004', 2, '00000002-0000-7000-8000-000000000004', pg_temp.d(48, '08:00'), pg_temp.d(48, '20:00'));
 
+-- Inventory: every voyage gets one row per cabin class of its own starship, all cabins free. Made from the join,
+-- not listed by hand, so a voyage can never get a cabin class of another ship (migration 00002).
+INSERT INTO cabin_inventory (voyage_id, cabin_class_id, capacity)
+SELECT v.id, c.id, c.cabin_count
+FROM voyage v
+JOIN cabin_class c ON c.starship_id = v.starship_id;
+
 COMMIT;
 
 -- One-line confirmation (\t prints the value without table headers).
 \t on
-SELECT format('Seeded baseline: %s starships, %s destinations, %s voyages, %s port calls',
-    (SELECT count(*) FROM starship), (SELECT count(*) FROM destination),
-    (SELECT count(*) FROM voyage), (SELECT count(*) FROM port_call));
+SELECT format('Seeded baseline: %s starships, %s cabin classes, %s destinations, %s voyages, %s port calls, %s inventory rows',
+    (SELECT count(*) FROM starship), (SELECT count(*) FROM cabin_class), (SELECT count(*) FROM destination),
+    (SELECT count(*) FROM voyage), (SELECT count(*) FROM port_call), (SELECT count(*) FROM cabin_inventory));
