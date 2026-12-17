@@ -11,7 +11,9 @@ import (
 
 	"github.com/przemekulik/boldly/engine/internal/catalog"
 	"github.com/przemekulik/boldly/engine/internal/db"
+	"github.com/przemekulik/boldly/engine/internal/inventory"
 	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
+	"github.com/przemekulik/boldly/gen/go/boldly/inventory/v1/inventoryv1connect"
 	"github.com/przemekulik/boldly/internal/health"
 	"github.com/przemekulik/boldly/internal/telemetry"
 )
@@ -26,6 +28,8 @@ func newHandler(pool *pgxpool.Pool, logger *slog.Logger) http.Handler {
 	// The generated Connect code gives the catalog's address prefix (/boldly.catalog.v1.CatalogService/) and a
 	// handler that calls catalogService's methods; mux.Handle adds both to the router.
 	mux.Handle(catalogv1connect.NewCatalogServiceHandler(catalogService))
+	// The same for inventory: its address prefix is /boldly.inventory.v1.InventoryService/.
+	mux.Handle(inventoryv1connect.NewInventoryServiceHandler(inventory.NewService(db.New(pool), logger)))
 
 	// root comes first: health calls go straight to their handler, every other request through the access log to
 	// mux. Health calls stay out of the access log because compose asks every few seconds (ADR 0015 rule 5).

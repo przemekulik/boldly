@@ -165,6 +165,26 @@ func TestUnknownAddress(t *testing.T) {
 	}
 }
 
+// The router serves InventoryService too: the Tau Ceti Frontier Expedition's ship has 3 cabin classes.
+func TestInventoryOverHTTP(t *testing.T) {
+	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded), discard))
+	defer server.Close()
+
+	res, err := http.Post(server.URL+"/boldly.inventory.v1.InventoryService/GetVoyageAvailability", "application/json",
+		strings.NewReader(`{"voyageId": "00000003-0000-7000-8000-000000000002"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var got struct{ CabinClasses []struct{ CabinsLeft int } }
+	if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusOK || len(got.CabinClasses) != 3 {
+		t.Errorf("got HTTP status %d with %d cabin classes, want 200 with 3", res.StatusCode, len(got.CabinClasses))
+	}
+}
+
 // /readyz runs the real check, pool.Ping, against the test database: Postgres answers, so the engine is ready. It
 // writes no log line (ADR 0015 rule 5).
 func TestReadyWhenPostgresAnswersGivesReadyAndNoLogLine(t *testing.T) {
