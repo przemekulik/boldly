@@ -50,3 +50,16 @@ func TestRejectGivesInvalidArgumentAndLogsOnlyTheReason(t *testing.T) {
 		t.Error("the client's value is in our log")
 	}
 }
+
+func TestRejectCallerGivesUnauthenticatedAndLogsTheReason(t *testing.T) {
+	var log strings.Builder
+	err := New(slog.New(slog.NewJSONHandler(&log, nil))).RejectCaller(t.Context(), "no caller", errors.New("caller unknown"))
+
+	if connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("client got %v, want unauthenticated", err)
+	}
+	line := logLine(t, &log)
+	if line["kind"] != "security" || line["event"] != "input.rejected" || line["reason"] != "no caller" {
+		t.Errorf("got log line %v, want kind security, event input.rejected, reason no caller", line)
+	}
+}

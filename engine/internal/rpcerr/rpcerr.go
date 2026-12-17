@@ -41,3 +41,10 @@ func (e Errors) Reject(ctx context.Context, reason string, err error) error {
 	e.security.WarnContext(ctx, "input rejected", "event", "input.rejected", "reason", reason)
 	return connect.NewError(connect.CodeInvalidArgument, err)
 }
+
+// RejectCaller is Reject for calls that don't say who is asking (no or malformed Boldly-Customer-Id, see
+// internal/caller): the same security line, but the client gets "unauthenticated", the code for "who are you?".
+func (e Errors) RejectCaller(ctx context.Context, reason string, err error) error {
+	e.security.WarnContext(ctx, "input rejected", "event", "input.rejected", "reason", reason)
+	return connect.NewError(connect.CodeUnauthenticated, err)
+}

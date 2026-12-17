@@ -1,0 +1,68 @@
+// Unit tests for readPlaceHold (place_hold_input.go): which requests pass and the clean input they give.
+
+package inventory
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+
+	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
+)
+
+// request builds a PlaceHold request for the Tau Ceti voyage with key "key-1" and the given claims.
+func request(claims ...*inventoryv1.CabinClaim) *inventoryv1.PlaceHoldRequest {
+	return &inventoryv1.PlaceHoldRequest{VoyageId: tauCeti, Cabins: claims, IdempotencyKey: "key-1"}
+}
+
+func TestReadPlaceHoldGivesLowercaseIDsAndClaimsSortedByClass(t *testing.T) {
+	req := request(
+		&inventoryv1.CabinClaim{CabinClassId: flagSuite, Cabins: 1},
+		&inventoryv1.CabinClaim{CabinClassId: strings.ToUpper(berth), Cabins: 2},
+	)
+	req.VoyageId = strings.ToUpper(tauCeti)
+
+	got, err := readPlaceHold(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := holdInput{voyageID: tauCeti, claims: []claim{{berth, 2}, {flagSuite, 1}}, key: "key-1"}
+	// cmp.AllowUnexported: cmp compares lowercase (unexported) fields only when told to.
+	if diff := cmp.Diff(want, got, cmp.AllowUnexported(holdInput{}, claim{})); diff != "" {
+		t.Errorf("input differs (-want +got):\n%s", diff)
+	}
+}
+
+func TestReadPlaceHoldRefusals(t *testing.T) {
+	berth2 := &inventoryv1.CabinClaim{CabinClassId: berth, Cabins: 2}
+	tests := []struct {
+		name string
+		req  *inventoryv1.PlaceHoldRequest
+	}{
+		{"voyage id that isn't a UUID is refused", &inventoryv1.PlaceHoldRequest{VoyageId: "tau-ceti", Cabins: []*inventoryv1.CabinClaim{berth2}, IdempotencyKey: "k"}},
+		{"no cabins is refused", request()},
+		{"cabin class id that isn't a UUID is refused", request(&inventoryv1.CabinClaim{CabinClassId: "berth", Cabins: 1})},
+		{"0 cabins of a class is refused", request(&inventoryv1.CabinClaim{CabinClassId: berth, Cabins: 0})},
+		{"negative cabins of a class is refused", request(&inventoryv1.CabinClaim{CabinClassId: berth, Cabins: -1})},
+		{"the same class twice is refused", request(berth2, &inventoryv1.CabinClaim{CabinClassId: strings.ToUpper(berth), Cabins: 1})},
+		{"no key is refused", &inventoryv1.PlaceHoldRequest{VoyageId: tauCeti, Cabins: []*inventoryv1.CabinClaim{berth2}}},
+		{"key of 256 characters is refused", &inventoryv1.PlaceHoldRequest{VoyageId: tauCeti, Cabins: []*inventoryv1.CabinClaim{berth2}, IdempotencyKey: strings.Repeat("k", 256)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := readPlaceHold(tt.req); err == nil {
+				t.Error("got no error, want the request refused")
+			}
+		})
+	}
+}
+
+func TestReadPlaceHoldCountsKeyLengthInCharacters(t *testing.T) {
+	// 255 characters of 2 bytes each: 510 bytes, but within the limit, as Postgres counts it.
+	req := request(&inventoryv1.CabinClaim{CabinClassId: berth, Cabins: 1})
+	req.IdempotencyKey = strings.Repeat("é", 255)
+	if _, err := readPlaceHold(req); err != nil {
+		t.Errorf("got %v, want a 255-character key accepted", err)
+	}
+}

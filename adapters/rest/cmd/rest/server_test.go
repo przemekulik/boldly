@@ -24,6 +24,7 @@ type fakeEngine struct {
 	voyages       []*catalogv1.Voyage              // the page ListVoyages answers with
 	nextPageToken string                           // ListVoyages' next_page_token; "" on the last page
 	availability  []*inventoryv1.CabinAvailability // the cabins left GetVoyageAvailability answers with
+	hold          *inventoryv1.Hold                // the hold PlaceHold answers with
 	err           error                            // if set, every call fails with it
 
 	gotList *catalogv1.ListVoyagesRequest // what ListVoyages was asked, for the test to check
@@ -49,6 +50,13 @@ func (f *fakeEngine) GetVoyageAvailability(context.Context, *connect.Request[inv
 		return nil, f.err
 	}
 	return connect.NewResponse(&inventoryv1.GetVoyageAvailabilityResponse{CabinClasses: f.availability}), nil
+}
+
+func (f *fakeEngine) PlaceHold(context.Context, *connect.Request[inventoryv1.PlaceHoldRequest]) (*connect.Response[inventoryv1.PlaceHoldResponse], error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return connect.NewResponse(&inventoryv1.PlaceHoldResponse{Hold: f.hold}), nil
 }
 
 // One voyage: the engine's answer becomes the REST answer, with the status openapi.yaml promises.

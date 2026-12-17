@@ -4,12 +4,26 @@ syntax = "proto3";
 // classes) are referred to by ID only; their names come from the catalog.
 package boldly.inventory.v1;
 
-// Public: what can still be booked (ADR 0005: no suffix for public services).
+import "google/protobuf/timestamp.proto";
+
+// Public: what can still be booked, and holding it (ADR 0005: no suffix for public services).
+//
+// Calls that act for someone read two metadata entries (headers), set by the adapter, never by fields the client
+// fills in (ADR 0007):
+//   Boldly-Customer-Id: whose action it is. Until phase 6 the adapter passes on what its client sent; from phase 6
+//                       it comes from a verified login token.
+//   Boldly-Via:         the adapter the request came through, e.g. "rest".
 service InventoryService {
   // Cabins left per cabin class of one voyage. Fails with NOT_FOUND if the voyage doesn't exist.
   rpc GetVoyageAvailability(GetVoyageAvailabilityRequest) returns (GetVoyageAvailabilityResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // Claims cabins on one voyage until expires_at, all or nothing (ADR 0012). The customer comes from the metadata.
+  // Fails with INVALID_ARGUMENT (bad input), UNAUTHENTICATED (no or unknown customer), NOT_FOUND (unknown voyage),
+  // FAILED_PRECONDITION (no room, or the voyage can't be booked) and ALREADY_EXISTS (idempotency key reused with a
+  // different request). The same key with the same request returns the first hold again.
+  rpc PlaceHold(PlaceHoldRequest) returns (PlaceHoldResponse);
 }
 
 message GetVoyageAvailabilityRequest {
@@ -26,4 +40,34 @@ message CabinAvailability {
   // A CabinClass id from the catalog.
   string cabin_class_id = 1;
   int32 cabins_left = 2;
+}
+
+message PlaceHoldRequest {
+  string voyage_id = 1;
+  // At least one; each cabin class at most once.
+  repeated CabinClaim cabins = 2;
+  // Required: made by the client, the same on every retry of this action (ADR 0012), at most 255 characters.
+  string idempotency_key = 3;
+}
+
+message PlaceHoldResponse {
+  Hold hold = 1;
+}
+
+// A temporary claim on cabins, released when it expires (glossary: hold).
+message Hold {
+  string id = 1;
+  string voyage_id = 2;
+  repeated CabinClaim cabins = 3;
+  google.protobuf.Timestamp expires_at = 4;
+  // expires_at as a Galactic Standard Date.
+  string expires_at_gsd = 5;
+}
+
+// Some cabins of one class.
+message CabinClaim {
+  // A CabinClass id from the catalog.
+  string cabin_class_id = 1;
+  // At least 1.
+  int32 cabins = 2;
 }

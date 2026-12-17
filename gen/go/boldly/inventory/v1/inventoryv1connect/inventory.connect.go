@@ -38,12 +38,20 @@ const (
 	// InventoryServiceGetVoyageAvailabilityProcedure is the fully-qualified name of the
 	// InventoryService's GetVoyageAvailability RPC.
 	InventoryServiceGetVoyageAvailabilityProcedure = "/boldly.inventory.v1.InventoryService/GetVoyageAvailability"
+	// InventoryServicePlaceHoldProcedure is the fully-qualified name of the InventoryService's
+	// PlaceHold RPC.
+	InventoryServicePlaceHoldProcedure = "/boldly.inventory.v1.InventoryService/PlaceHold"
 )
 
 // InventoryServiceClient is a client for the boldly.inventory.v1.InventoryService service.
 type InventoryServiceClient interface {
 	// Cabins left per cabin class of one voyage. Fails with NOT_FOUND if the voyage doesn't exist.
 	GetVoyageAvailability(context.Context, *connect.Request[v1.GetVoyageAvailabilityRequest]) (*connect.Response[v1.GetVoyageAvailabilityResponse], error)
+	// Claims cabins on one voyage until expires_at, all or nothing (ADR 0012). The customer comes from the metadata.
+	// Fails with INVALID_ARGUMENT (bad input), UNAUTHENTICATED (no or unknown customer), NOT_FOUND (unknown voyage),
+	// FAILED_PRECONDITION (no room, or the voyage can't be booked) and ALREADY_EXISTS (idempotency key reused with a
+	// different request). The same key with the same request returns the first hold again.
+	PlaceHold(context.Context, *connect.Request[v1.PlaceHoldRequest]) (*connect.Response[v1.PlaceHoldResponse], error)
 }
 
 // NewInventoryServiceClient constructs a client for the boldly.inventory.v1.InventoryService
@@ -64,12 +72,19 @@ func NewInventoryServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		placeHold: connect.NewClient[v1.PlaceHoldRequest, v1.PlaceHoldResponse](
+			httpClient,
+			baseURL+InventoryServicePlaceHoldProcedure,
+			connect.WithSchema(inventoryServiceMethods.ByName("PlaceHold")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // inventoryServiceClient implements InventoryServiceClient.
 type inventoryServiceClient struct {
 	getVoyageAvailability *connect.Client[v1.GetVoyageAvailabilityRequest, v1.GetVoyageAvailabilityResponse]
+	placeHold             *connect.Client[v1.PlaceHoldRequest, v1.PlaceHoldResponse]
 }
 
 // GetVoyageAvailability calls boldly.inventory.v1.InventoryService.GetVoyageAvailability.
@@ -77,10 +92,20 @@ func (c *inventoryServiceClient) GetVoyageAvailability(ctx context.Context, req 
 	return c.getVoyageAvailability.CallUnary(ctx, req)
 }
 
+// PlaceHold calls boldly.inventory.v1.InventoryService.PlaceHold.
+func (c *inventoryServiceClient) PlaceHold(ctx context.Context, req *connect.Request[v1.PlaceHoldRequest]) (*connect.Response[v1.PlaceHoldResponse], error) {
+	return c.placeHold.CallUnary(ctx, req)
+}
+
 // InventoryServiceHandler is an implementation of the boldly.inventory.v1.InventoryService service.
 type InventoryServiceHandler interface {
 	// Cabins left per cabin class of one voyage. Fails with NOT_FOUND if the voyage doesn't exist.
 	GetVoyageAvailability(context.Context, *connect.Request[v1.GetVoyageAvailabilityRequest]) (*connect.Response[v1.GetVoyageAvailabilityResponse], error)
+	// Claims cabins on one voyage until expires_at, all or nothing (ADR 0012). The customer comes from the metadata.
+	// Fails with INVALID_ARGUMENT (bad input), UNAUTHENTICATED (no or unknown customer), NOT_FOUND (unknown voyage),
+	// FAILED_PRECONDITION (no room, or the voyage can't be booked) and ALREADY_EXISTS (idempotency key reused with a
+	// different request). The same key with the same request returns the first hold again.
+	PlaceHold(context.Context, *connect.Request[v1.PlaceHoldRequest]) (*connect.Response[v1.PlaceHoldResponse], error)
 }
 
 // NewInventoryServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -97,10 +122,18 @@ func NewInventoryServiceHandler(svc InventoryServiceHandler, opts ...connect.Han
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	inventoryServicePlaceHoldHandler := connect.NewUnaryHandler(
+		InventoryServicePlaceHoldProcedure,
+		svc.PlaceHold,
+		connect.WithSchema(inventoryServiceMethods.ByName("PlaceHold")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/boldly.inventory.v1.InventoryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case InventoryServiceGetVoyageAvailabilityProcedure:
 			inventoryServiceGetVoyageAvailabilityHandler.ServeHTTP(w, r)
+		case InventoryServicePlaceHoldProcedure:
+			inventoryServicePlaceHoldHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -112,4 +145,8 @@ type UnimplementedInventoryServiceHandler struct{}
 
 func (UnimplementedInventoryServiceHandler) GetVoyageAvailability(context.Context, *connect.Request[v1.GetVoyageAvailabilityRequest]) (*connect.Response[v1.GetVoyageAvailabilityResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("boldly.inventory.v1.InventoryService.GetVoyageAvailability is not implemented"))
+}
+
+func (UnimplementedInventoryServiceHandler) PlaceHold(context.Context, *connect.Request[v1.PlaceHoldRequest]) (*connect.Response[v1.PlaceHoldResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("boldly.inventory.v1.InventoryService.PlaceHold is not implemented"))
 }
