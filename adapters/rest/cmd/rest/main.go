@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
+	"github.com/przemekulik/boldly/gen/go/boldly/inventory/v1/inventoryv1connect"
 	"github.com/przemekulik/boldly/internal/health"
 	"github.com/przemekulik/boldly/internal/telemetry"
 )
@@ -62,11 +63,16 @@ func main() {
 func run(ctx context.Context, cfg config, logger *slog.Logger) error {
 	appLogger := logger.With("kind", "app") // for run's own lines
 
-	// The engine's client: it sends each call to the engine over the network, passing the request's trace on.
-	engine := catalogv1connect.NewCatalogServiceClient(&http.Client{
+	// The engine's clients, one per service, sharing one HTTP client: they send each call to the engine over the
+	// network, passing the request's trace on.
+	httpClient := &http.Client{
 		Transport: telemetry.NewTraceTransport(http.DefaultTransport),
 		Timeout:   10 * time.Second, // a call the engine doesn't answer in time fails, instead of waiting forever
-	}, cfg.engineURL)
+	}
+	engine := engineClients{
+		catalogv1connect.NewCatalogServiceClient(httpClient, cfg.engineURL),
+		inventoryv1connect.NewInventoryServiceClient(httpClient, cfg.engineURL),
+	}
 
 	// HTTP/1.1 only, on purpose: it is all REST clients need. (gRPC needs HTTP/2, but gRPC clients call the engine,
 	// not this adapter; see the engine's main.go.)

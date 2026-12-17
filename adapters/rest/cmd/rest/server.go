@@ -11,12 +11,12 @@ import (
 
 	"github.com/przemekulik/boldly/adapters/rest/internal/api"
 	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
-	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
+	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 )
 
 // server answers the REST API's operations by asking the engine.
 type server struct {
-	engine catalogv1connect.CatalogServiceClient // the engine's catalog; a fake one in tests
+	engine engineClient // the engine's services (engine_client.go); a fake one in tests
 }
 
 // Compile-time check that server has every method the generated code calls.
@@ -84,4 +84,33 @@ func (s server) GetVoyage(ctx context.Context, req api.GetVoyageRequestObject) (
 		return nil, err // our fault, as above
 	}
 	return api.GetVoyage200JSONResponse(voyage), nil
+}
+
+// GetVoyageAvailability answers GET /v1/voyages/{id}/availability: it asks the engine for the cabins left and
+// translates the answer.
+func (s server) GetVoyageAvailability(ctx context.Context, req api.GetVoyageAvailabilityRequestObject) (api.GetVoyageAvailabilityResponseObject, error) {
+	resp, err := s.engine.GetVoyageAvailability(ctx,
+		connect.NewRequest(&inventoryv1.GetVoyageAvailabilityRequest{VoyageId: req.Id.String()}))
+	if err != nil {
+		// The same answers as GetVoyage: 404 for an unknown voyage, 400 for bad input, anything else is ours.
+		problem, ok := clientProblem(err)
+		switch {
+		case !ok:
+			return nil, fmt.Errorf("get availability of voyage %s from the engine: %w", req.Id, err)
+		case problem.Status == http.StatusNotFound:
+			return api.GetVoyageAvailability404ApplicationProblemPlusJSONResponse{
+				NotFoundApplicationProblemPlusJSONResponse: api.NotFoundApplicationProblemPlusJSONResponse(problem),
+			}, nil
+		default: // 400
+			return api.GetVoyageAvailability400ApplicationProblemPlusJSONResponse{
+				BadRequestApplicationProblemPlusJSONResponse: api.BadRequestApplicationProblemPlusJSONResponse(problem),
+			}, nil
+		}
+	}
+
+	availability, err := toAvailability(resp.Msg)
+	if err != nil {
+		return nil, err // our fault, as in GetVoyage
+	}
+	return api.GetVoyageAvailability200JSONResponse(availability), nil
 }

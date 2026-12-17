@@ -6,8 +6,11 @@ The engine holds all of Boldly's business logic and is the only program that use
 (the adapters) ask it over Connect ([How Boldly works](../docs/concepts/how-it-works.md)).
 
 ## Its contract
-[proto/boldly/catalog/v1/catalog.proto](../proto/boldly/catalog/v1/catalog.proto) describes everything the engine
-offers. Today: `ListVoyages` (one page of voyages) and `GetVoyage` (one voyage by its ID).
+The `.proto` files in [proto/boldly/](../proto/boldly/) describe everything the engine offers, one folder per area.
+Today:
+- [catalog](../proto/boldly/catalog/v1/catalog.proto): `ListVoyages` (one page of voyages) and `GetVoyage` (one
+  voyage by its ID), each with its starship's cabin classes;
+- [inventory](../proto/boldly/inventory/v1/inventory.proto): `GetVoyageAvailability` (cabins left per cabin class).
 
 Beside it, `GET /readyz` (200 when PostgreSQL answers, else 503) and `GET /livez` (200 while it runs) answer
 compose and, later, Kubernetes ([ADR 0015](../docs/adr/0015-health-checks.md)).
@@ -16,7 +19,9 @@ compose and, later, Kubernetes ([ADR 0015](../docs/adr/0015-health-checks.md)).
 | Path | What |
 |---|---|
 | `cmd/engine/` | The program: start-up, settings, stopping cleanly |
-| `internal/catalog/` | The catalog: voyages, starships, destinations ([glossary](../docs/glossary.md)) |
+| `internal/catalog/` | The catalog: voyages, starships, cabin classes, destinations ([glossary](../docs/glossary.md)) |
+| `internal/inventory/` | Inventory: cabins left per voyage and cabin class |
+| `internal/rpcerr/` | Error answers to engine calls, the same in every module |
 | `internal/gsd/` | Galactic Standard Date, the story's date format |
 | `internal/db/` | Generated: Go code for the SQL queries |
 | `internal/testdb/` | Tests only: a throw-away PostgreSQL in Docker |

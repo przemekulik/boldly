@@ -13,6 +13,7 @@ import (
 
 	"github.com/przemekulik/boldly/adapters/rest/internal/api"
 	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
+	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 )
 
 // Made-up ids and times, only for these tests.
@@ -20,6 +21,7 @@ const (
 	voyageID      = "00000003-0000-7000-8000-000000000004"
 	starshipID    = "00000001-0000-7000-8000-000000000001"
 	destinationID = "00000002-0000-7000-8000-000000000001"
+	cabinClassID  = "00000004-0000-7000-8000-000000000001"
 )
 
 var (
@@ -30,9 +32,12 @@ var (
 // engineVoyage is one voyage as the engine sends it, with one port call.
 func engineVoyage() *catalogv1.Voyage {
 	return &catalogv1.Voyage{
-		Id:           voyageID,
-		Name:         "Nebula Rim Expedition",
-		Starship:     &catalogv1.Starship{Id: starshipID, Name: "Endeavour", Registry: "BSV-1701"},
+		Id:   voyageID,
+		Name: "Nebula Rim Expedition",
+		Starship: &catalogv1.Starship{
+			Id: starshipID, Name: "Endeavour", Registry: "BSV-1701",
+			CabinClasses: []*catalogv1.CabinClass{{Id: cabinClassID, Name: "Berth", GuestsPerCabin: 4, CabinCount: 30}},
+		},
 		DepartsAt:    timestamppb.New(departs),
 		DepartsAtGsd: "3026.967",
 		ReturnsAt:    timestamppb.New(returns),
@@ -51,9 +56,12 @@ func engineVoyage() *catalogv1.Voyage {
 // Every field is carried over; times become Go times, and status and kind become plain words.
 func TestToVoyage(t *testing.T) {
 	want := api.Voyage{
-		Id:           uuid.MustParse(voyageID),
-		Name:         "Nebula Rim Expedition",
-		Starship:     api.Starship{Id: uuid.MustParse(starshipID), Name: "Endeavour", Registry: "BSV-1701"},
+		Id:   uuid.MustParse(voyageID),
+		Name: "Nebula Rim Expedition",
+		Starship: api.Starship{
+			Id: uuid.MustParse(starshipID), Name: "Endeavour", Registry: "BSV-1701",
+			CabinClasses: []api.CabinClass{{Id: uuid.MustParse(cabinClassID), Name: "Berth", GuestsPerCabin: 4, CabinCount: 30}},
+		},
 		DepartsAt:    departs,
 		DepartsAtGsd: "3026.967",
 		ReturnsAt:    returns,
@@ -85,6 +93,8 @@ func TestToVoyageRefusesWhatRESTCantShow(t *testing.T) {
 	}{
 		{name: "voyage id that isn't a UUID", wantErr: `voyage id "abc"`,
 			change: func(v *catalogv1.Voyage) { v.Id = "abc" }},
+		{name: "cabin class id that isn't a UUID", wantErr: `cabin class id "abc"`,
+			change: func(v *catalogv1.Voyage) { v.Starship.CabinClasses[0].Id = "abc" }},
 		{name: "unspecified status", wantErr: "VOYAGE_STATUS_UNSPECIFIED",
 			change: func(v *catalogv1.Voyage) { v.Status = catalogv1.VoyageStatus_VOYAGE_STATUS_UNSPECIFIED }},
 		{name: "unspecified destination kind", wantErr: "DESTINATION_KIND_UNSPECIFIED",
@@ -103,5 +113,29 @@ func TestToVoyageRefusesWhatRESTCantShow(t *testing.T) {
 				t.Errorf("got error %v, want one containing %q", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+// Cabins left are carried over by cabin class ID, in the engine's order.
+func TestToAvailability(t *testing.T) {
+	got, err := toAvailability(&inventoryv1.GetVoyageAvailabilityResponse{
+		CabinClasses: []*inventoryv1.CabinAvailability{{CabinClassId: cabinClassID, CabinsLeft: 22}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := api.VoyageAvailability{CabinClasses: []api.CabinAvailability{{CabinClassId: uuid.MustParse(cabinClassID), CabinsLeft: 22}}}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("availability (-want +got):\n%s", diff)
+	}
+}
+
+// A cabin class ID that isn't a UUID is an error (our fault, so the client will get 500), never a wrong answer.
+func TestToAvailabilityRefusesIDThatIsNotAUUID(t *testing.T) {
+	_, err := toAvailability(&inventoryv1.GetVoyageAvailabilityResponse{
+		CabinClasses: []*inventoryv1.CabinAvailability{{CabinClassId: "abc", CabinsLeft: 1}},
+	})
+	if err == nil || !strings.Contains(err.Error(), `cabin class id "abc"`) {
+		t.Errorf("got error %v, want one naming the cabin class id", err)
 	}
 }

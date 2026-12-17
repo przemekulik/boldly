@@ -15,14 +15,16 @@ import (
 	"connectrpc.com/connect"
 
 	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
+	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 )
 
 // fakeEngine stands in for the engine's client: it answers every call with what the test gave it.
 type fakeEngine struct {
-	voyage        *catalogv1.Voyage   // the voyage GetVoyage answers with
-	voyages       []*catalogv1.Voyage // the page ListVoyages answers with
-	nextPageToken string              // ListVoyages' next_page_token; "" on the last page
-	err           error               // if set, every call fails with it
+	voyage        *catalogv1.Voyage                // the voyage GetVoyage answers with
+	voyages       []*catalogv1.Voyage              // the page ListVoyages answers with
+	nextPageToken string                           // ListVoyages' next_page_token; "" on the last page
+	availability  []*inventoryv1.CabinAvailability // the cabins left GetVoyageAvailability answers with
+	err           error                            // if set, every call fails with it
 
 	gotList *catalogv1.ListVoyagesRequest // what ListVoyages was asked, for the test to check
 }
@@ -40,6 +42,13 @@ func (f *fakeEngine) ListVoyages(_ context.Context, req *connect.Request[catalog
 		return nil, f.err
 	}
 	return connect.NewResponse(&catalogv1.ListVoyagesResponse{Voyages: f.voyages, NextPageToken: f.nextPageToken}), nil
+}
+
+func (f *fakeEngine) GetVoyageAvailability(context.Context, *connect.Request[inventoryv1.GetVoyageAvailabilityRequest]) (*connect.Response[inventoryv1.GetVoyageAvailabilityResponse], error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return connect.NewResponse(&inventoryv1.GetVoyageAvailabilityResponse{CabinClasses: f.availability}), nil
 }
 
 // One voyage: the engine's answer becomes the REST answer, with the status openapi.yaml promises.
@@ -81,6 +90,42 @@ func TestGetVoyage(t *testing.T) {
 			}
 			if !json.Valid(w.Body.Bytes()) {
 				t.Fatalf("answer is not JSON: %s", w.Body)
+			}
+			if !strings.Contains(w.Body.String(), tt.wantBody) {
+				t.Errorf("got answer %s, want it to contain %s", w.Body, tt.wantBody)
+			}
+		})
+	}
+}
+
+// Cabins left: the engine's answer becomes the REST answer, with the status openapi.yaml promises.
+func TestGetVoyageAvailability(t *testing.T) {
+	tests := []struct {
+		name       string
+		engine     fakeEngine
+		wantStatus int
+		wantBody   string // text the answer must contain
+	}{
+		{name: "voyage the engine has gives 200 with cabins left",
+			engine:     fakeEngine{availability: []*inventoryv1.CabinAvailability{{CabinClassId: cabinClassID, CabinsLeft: 2}}},
+			wantStatus: 200, wantBody: `{"cabinClasses":[{"cabinClassId":"` + cabinClassID + `","cabinsLeft":2}]}`},
+		{name: "ship without cabin classes gives 200 with an empty list, not null",
+			engine: fakeEngine{}, wantStatus: 200, wantBody: `{"cabinClasses":[]}`},
+		{name: "voyage the engine doesn't have gives 404 with the engine's message",
+			engine:     fakeEngine{err: connect.NewError(connect.CodeNotFound, errors.New(`voyage "x" not found`))},
+			wantStatus: 404, wantBody: `voyage \"x\" not found`},
+		{name: "engine not reachable gives 503 without details",
+			engine:     fakeEngine{err: connect.NewError(connect.CodeUnavailable, errors.New("connection refused"))},
+			wantStatus: 503, wantBody: `"detail":"the service is unavailable; try again later"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			newHandler(slog.New(slog.DiscardHandler), &tt.engine).
+				ServeHTTP(w, httptest.NewRequest("GET", "/v1/voyages/"+voyageID+"/availability", nil))
+
+			if w.Code != tt.wantStatus {
+				t.Errorf("got status %d, want %d", w.Code, tt.wantStatus)
 			}
 			if !strings.Contains(w.Body.String(), tt.wantBody) {
 				t.Errorf("got answer %s, want it to contain %s", w.Body, tt.wantBody)

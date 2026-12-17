@@ -62,6 +62,24 @@ func (e VoyageStatus) Valid() bool {
 	}
 }
 
+// CabinAvailability How many cabins of one class are still free on a voyage.
+type CabinAvailability struct {
+	// CabinClassId A cabinClasses id from the voyage's starship.
+	CabinClassId openapi_types.UUID `json:"cabinClassId"`
+	CabinsLeft   int32              `json:"cabinsLeft"`
+}
+
+// CabinClass A category of quarters on a starship. Cabins are counted, not numbered.
+type CabinClass struct {
+	// CabinCount How many cabins of this class the ship has.
+	CabinCount     int32              `json:"cabinCount"`
+	GuestsPerCabin int32              `json:"guestsPerCabin"`
+	Id             openapi_types.UUID `json:"id"`
+
+	// Name Example: Stateroom
+	Name string `json:"name"`
+}
+
 // Destination A place a starship can stop.
 type Destination struct {
 	Id   openapi_types.UUID `json:"id"`
@@ -110,8 +128,10 @@ type Problem struct {
 
 // Starship A vessel that carries guests.
 type Starship struct {
-	Id   openapi_types.UUID `json:"id"`
-	Name string             `json:"name"`
+	// CabinClasses Cabin classes on this ship, simplest first.
+	CabinClasses []CabinClass       `json:"cabinClasses"`
+	Id           openapi_types.UUID `json:"id"`
+	Name         string             `json:"name"`
 
 	// Registry Registry code.
 	//
@@ -150,6 +170,12 @@ type Voyage struct {
 
 // VoyageStatus defines model for Voyage.Status.
 type VoyageStatus string
+
+// VoyageAvailability The cabins still free on one voyage.
+type VoyageAvailability struct {
+	// CabinClasses One entry per cabin class of the voyage's starship, in the ship's order.
+	CabinClasses []CabinAvailability `json:"cabinClasses"`
+}
 
 // VoyagePage defines model for VoyagePage.
 type VoyagePage struct {
@@ -190,6 +216,9 @@ type ServerInterface interface {
 	// GetVoyage Get a voyage
 	// (GET /v1/voyages/{id})
 	GetVoyage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetVoyageAvailability Get the cabins left on a voyage
+	// (GET /v1/voyages/{id}/availability)
+	GetVoyageAvailability(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -264,6 +293,32 @@ func (siw *ServerInterfaceWrapper) GetVoyage(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetVoyage(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVoyageAvailability operation middleware
+func (siw *ServerInterfaceWrapper) GetVoyageAvailability(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVoyageAvailability(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -395,6 +450,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/voyages", wrapper.ListVoyages)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/voyages/{id}", wrapper.GetVoyage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/voyages/{id}/availability", wrapper.GetVoyageAvailability)
 
 	return m
 }
@@ -597,6 +653,108 @@ func (response GetVoyage504ApplicationProblemPlusJSONResponse) VisitGetVoyageRes
 	return err
 }
 
+type GetVoyageAvailabilityRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetVoyageAvailabilityResponseObject interface {
+	VisitGetVoyageAvailabilityResponse(w http.ResponseWriter) error
+}
+
+type GetVoyageAvailability200JSONResponse VoyageAvailability
+
+func (response GetVoyageAvailability200JSONResponse) VisitGetVoyageAvailabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoyageAvailability400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetVoyageAvailability400ApplicationProblemPlusJSONResponse) VisitGetVoyageAvailabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoyageAvailability404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetVoyageAvailability404ApplicationProblemPlusJSONResponse) VisitGetVoyageAvailabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoyageAvailability500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetVoyageAvailability500ApplicationProblemPlusJSONResponse) VisitGetVoyageAvailabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoyageAvailability503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetVoyageAvailability503ApplicationProblemPlusJSONResponse) VisitGetVoyageAvailabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoyageAvailability504ApplicationProblemPlusJSONResponse struct {
+	GatewayTimeoutApplicationProblemPlusJSONResponse
+}
+
+func (response GetVoyageAvailability504ApplicationProblemPlusJSONResponse) VisitGetVoyageAvailabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GatewayTimeoutApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(504)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListVoyages List voyages
@@ -605,6 +763,9 @@ type StrictServerInterface interface {
 	// GetVoyage Get a voyage
 	// (GET /v1/voyages/{id})
 	GetVoyage(ctx context.Context, request GetVoyageRequestObject) (GetVoyageResponseObject, error)
+	// GetVoyageAvailability Get the cabins left on a voyage
+	// (GET /v1/voyages/{id}/availability)
+	GetVoyageAvailability(ctx context.Context, request GetVoyageAvailabilityRequestObject) (GetVoyageAvailabilityResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -694,6 +855,32 @@ func (sh *strictHandler) GetVoyage(w http.ResponseWriter, r *http.Request, id op
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetVoyageResponseObject); ok {
 		if err := validResponse.VisitGetVoyageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVoyageAvailability operation middleware
+func (sh *strictHandler) GetVoyageAvailability(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetVoyageAvailabilityRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVoyageAvailability(ctx, request.(GetVoyageAvailabilityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVoyageAvailability")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVoyageAvailabilityResponseObject); ok {
+		if err := validResponse.VisitGetVoyageAvailabilityResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

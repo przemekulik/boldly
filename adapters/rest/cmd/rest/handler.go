@@ -11,7 +11,6 @@ import (
 
 	"github.com/przemekulik/boldly/adapters/rest"
 	"github.com/przemekulik/boldly/adapters/rest/internal/api"
-	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
 	"github.com/przemekulik/boldly/internal/health"
 	"github.com/przemekulik/boldly/internal/telemetry"
 )
@@ -19,8 +18,8 @@ import (
 // newHandler builds the router: the API's own addresses come from the generated code (internal/api), which calls
 // server's methods, behind a check of every request against openapi.yaml (request_check.go); beside them it serves
 // the OpenAPI file, and in front of everything the health addresses, which skip the access log.
-// logger has no "kind" yet: each part adds its own. engine is the engine's client, which server's methods use.
-func newHandler(logger *slog.Logger, engine catalogv1connect.CatalogServiceClient) http.Handler {
+// logger has no "kind" yet: each part adds its own. engine is the engine's clients, which server's methods use.
+func newHandler(logger *slog.Logger, engine engineClient) http.Handler {
 	appLogger := logger.With("kind", "app")
 	mux := http.NewServeMux()
 
@@ -35,9 +34,9 @@ func newHandler(logger *slog.Logger, engine catalogv1connect.CatalogServiceClien
 	apiMux := http.NewServeMux()
 	mux.Handle("/", checkRequests(apiMux))
 
-	// The API's addresses (GET /v1/voyages, GET /v1/voyages/{id}). The generated code reads and checks the inputs,
-	// calls server's methods and writes their answers. Its defaults for failures are plain text, so each failure
-	// gets our Problem Details answer instead:
+	// The API's addresses (GET /v1/voyages, GET /v1/voyages/{id}, GET /v1/voyages/{id}/availability). The
+	// generated code reads and checks the inputs, calls server's methods and writes their answers. Its defaults for
+	// failures are plain text, so each failure gets our Problem Details answer instead:
 	//   - inputs it can't read (e.g. an id that isn't a UUID, which the check before it doesn't test): 400, saying
 	//     what was wrong;
 	//   - an error returned by one of server's methods: our side's problem, so no details for the client, and the

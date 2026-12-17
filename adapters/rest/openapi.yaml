@@ -2,8 +2,10 @@
 openapi: 3.0.3
 info:
   title: Boldly REST API
-  version: 1.0.0
-  description: Boldly runs expedition cruises to the frontier of space. This API lists its voyages.
+  version: 1.1.0
+  description: |
+    Boldly runs expedition cruises to the frontier of space. This API lists its voyages and the cabins still free
+    on each.
   contact:
     name: Boldly API team
     email: api@boldly.example
@@ -83,6 +85,40 @@ paths:
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
+  /v1/voyages/{id}/availability:
+    get:
+      operationId: getVoyageAvailability
+      tags: [voyages]
+      summary: Get the cabins left on a voyage
+      description: |
+        Returns the cabins still free per cabin class of one voyage, in the ship's order. Cabin classes are named by
+        ID only: their names are in the voyage (GET /v1/voyages/{id}, starship.cabinClasses). Availability changes
+        with every booking, so fetch it again rather than keeping it.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The cabins left per cabin class.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoyageAvailability"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
 components:
   schemas:
     VoyagePage:
@@ -138,7 +174,7 @@ components:
     Starship:
       description: A vessel that carries guests.
       type: object
-      required: [id, name, registry]
+      required: [id, name, registry, cabinClasses]
       properties:
         id:
           type: string
@@ -149,6 +185,57 @@ components:
           type: string
           description: Registry code.
           example: BSV-1701
+        cabinClasses:
+          type: array
+          description: Cabin classes on this ship, simplest first.
+          items:
+            $ref: "#/components/schemas/CabinClass"
+
+    CabinClass:
+      description: A category of quarters on a starship. Cabins are counted, not numbered.
+      type: object
+      required: [id, name, guestsPerCabin, cabinCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Stateroom
+        guestsPerCabin:
+          type: integer
+          format: int32
+          minimum: 1
+        cabinCount:
+          type: integer
+          format: int32
+          minimum: 1
+          description: How many cabins of this class the ship has.
+
+    VoyageAvailability:
+      description: The cabins still free on one voyage.
+      type: object
+      required: [cabinClasses]
+      properties:
+        cabinClasses:
+          type: array
+          description: One entry per cabin class of the voyage's starship, in the ship's order.
+          items:
+            $ref: "#/components/schemas/CabinAvailability"
+
+    CabinAvailability:
+      description: How many cabins of one class are still free on a voyage.
+      type: object
+      required: [cabinClassId, cabinsLeft]
+      properties:
+        cabinClassId:
+          type: string
+          format: uuid
+          description: A cabinClasses id from the voyage's starship.
+        cabinsLeft:
+          type: integer
+          format: int32
+          minimum: 0
 
     PortCall:
       description: One stop of a voyage at a destination.

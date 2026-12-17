@@ -1,4 +1,5 @@
-// toVoyage and its helpers: turning the engine's answers (protobuf messages) into the REST API's shapes.
+// toVoyage, toAvailability and their helpers: turning the engine's answers (protobuf messages) into the REST API's
+// shapes.
 
 package main
 
@@ -10,6 +11,7 @@ import (
 
 	"github.com/przemekulik/boldly/adapters/rest/internal/api"
 	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
+	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 )
 
 // toVoyage turns one voyage from the engine into the REST shape. It fails only if the engine sent something the
@@ -26,6 +28,17 @@ func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
 	status := api.VoyageStatus(enumWord(v.GetStatus().String(), "VOYAGE_STATUS_"))
 	if !status.Valid() {
 		return api.Voyage{}, fmt.Errorf("voyage %s has status %s, which the REST API doesn't know", id, v.GetStatus())
+	}
+
+	cabinClasses := make([]api.CabinClass, len(v.GetStarship().GetCabinClasses())) // [] rather than null when empty
+	for i, c := range v.GetStarship().GetCabinClasses() {
+		cabinClassID, err := uuid.Parse(c.GetId())
+		if err != nil {
+			return api.Voyage{}, fmt.Errorf("cabin class id %q: %w", c.GetId(), err)
+		}
+		cabinClasses[i] = api.CabinClass{
+			Id: cabinClassID, Name: c.GetName(), GuestsPerCabin: c.GetGuestsPerCabin(), CabinCount: c.GetCabinCount(),
+		}
 	}
 
 	itinerary := make([]api.PortCall, len(v.GetItinerary()))
@@ -49,9 +62,12 @@ func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
 	}
 
 	return api.Voyage{
-		Id:           id,
-		Name:         v.GetName(),
-		Starship:     api.Starship{Id: starshipID, Name: v.GetStarship().GetName(), Registry: v.GetStarship().GetRegistry()},
+		Id:   id,
+		Name: v.GetName(),
+		Starship: api.Starship{
+			Id: starshipID, Name: v.GetStarship().GetName(), Registry: v.GetStarship().GetRegistry(),
+			CabinClasses: cabinClasses,
+		},
 		DepartsAt:    v.GetDepartsAt().AsTime(),
 		DepartsAtGsd: v.GetDepartsAtGsd(),
 		ReturnsAt:    v.GetReturnsAt().AsTime(),
@@ -59,6 +75,20 @@ func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
 		Status:       status,
 		Itinerary:    itinerary,
 	}, nil
+}
+
+// toAvailability turns the engine's cabins left into the REST shape. Like toVoyage, it fails only on an ID that
+// isn't a UUID: our fault.
+func toAvailability(a *inventoryv1.GetVoyageAvailabilityResponse) (api.VoyageAvailability, error) {
+	out := api.VoyageAvailability{CabinClasses: make([]api.CabinAvailability, len(a.GetCabinClasses()))}
+	for i, c := range a.GetCabinClasses() {
+		id, err := uuid.Parse(c.GetCabinClassId())
+		if err != nil {
+			return api.VoyageAvailability{}, fmt.Errorf("cabin class id %q: %w", c.GetCabinClassId(), err)
+		}
+		out.CabinClasses[i] = api.CabinAvailability{CabinClassId: id, CabinsLeft: c.GetCabinsLeft()}
+	}
+	return out, nil
 }
 
 // --- Helpers ---

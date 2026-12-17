@@ -13,7 +13,8 @@ request it asks the engine and translates the answer ([How Boldly works](../../d
 | Request | Answer |
 |---|---|
 | `GET /v1/voyages` | One page of voyages; `pageSize` and `pageToken` choose the page |
-| `GET /v1/voyages/{id}` | One voyage |
+| `GET /v1/voyages/{id}` | One voyage, with its starship's cabin classes |
+| `GET /v1/voyages/{id}/availability` | Cabins left per cabin class, by cabin class ID (names are in the voyage) |
 
 Not part of the API: `GET /readyz` and `GET /livez` answer compose and, later, Kubernetes; both are 200 while the
 adapter runs, even when the engine is down ([ADR 0015](../../docs/adr/0015-health-checks.md)).
