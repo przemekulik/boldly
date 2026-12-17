@@ -7,7 +7,173 @@ package db
 
 import (
 	"context"
+	"time"
 )
+
+const claimCabins = `-- name: ClaimCabins :execrows
+UPDATE cabin_inventory SET held = held + $1::int
+WHERE voyage_id = $2 AND cabin_class_id = $3
+  AND capacity - held - booked >= $1::int
+`
+
+type ClaimCabinsParams struct {
+	N            int32
+	VoyageID     string
+	CabinClassID string
+}
+
+// Holds n more cabins of one class, only if that many are left. Returns 1 if it did, 0 if there wasn't room.
+// Check and change are one statement: Postgres locks the row while changing it, so a second request for the same
+// row waits and then checks again with the new numbers.
+func (q *Queries) ClaimCabins(ctx context.Context, arg ClaimCabinsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimCabins, arg.N, arg.VoyageID, arg.CabinClassID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const countVoyageCabinClasses = `-- name: CountVoyageCabinClasses :one
+SELECT count(*)::int FROM cabin_inventory
+WHERE voyage_id = $1 AND cabin_class_id = ANY ($2::uuid[])
+`
+
+type CountVoyageCabinClassesParams struct {
+	VoyageID      string
+	CabinClassIds []string
+}
+
+// How many of the given cabin classes this voyage has. Fewer than asked for: some class isn't on its ship.
+func (q *Queries) CountVoyageCabinClasses(ctx context.Context, arg CountVoyageCabinClassesParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countVoyageCabinClasses, arg.VoyageID, arg.CabinClassIds)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const getHoldByKey = `-- name: GetHoldByKey :one
+SELECT id, voyage_id, expires_at FROM hold
+WHERE customer_id = $1 AND idempotency_key = $2
+`
+
+type GetHoldByKeyParams struct {
+	CustomerID     string
+	IdempotencyKey string
+}
+
+type GetHoldByKeyRow struct {
+	ID        string
+	VoyageID  string
+	ExpiresAt time.Time
+}
+
+// The hold an earlier try with this key made, to compare it with a retry.
+func (q *Queries) GetHoldByKey(ctx context.Context, arg GetHoldByKeyParams) (GetHoldByKeyRow, error) {
+	row := q.db.QueryRow(ctx, getHoldByKey, arg.CustomerID, arg.IdempotencyKey)
+	var i GetHoldByKeyRow
+	err := row.Scan(&i.ID, &i.VoyageID, &i.ExpiresAt)
+	return i, err
+}
+
+const getVoyageForHold = `-- name: GetVoyageForHold :one
+
+SELECT status, departs_at FROM voyage WHERE id = $1
+`
+
+type GetVoyageForHoldRow struct {
+	Status    string
+	DepartsAt time.Time
+}
+
+// Placing a hold (ADR 0012). PlaceHold runs these in one transaction, in this order.
+// Whether the voyage can still be held: its status and when it leaves.
+func (q *Queries) GetVoyageForHold(ctx context.Context, id string) (GetVoyageForHoldRow, error) {
+	row := q.db.QueryRow(ctx, getVoyageForHold, id)
+	var i GetVoyageForHoldRow
+	err := row.Scan(&i.Status, &i.DepartsAt)
+	return i, err
+}
+
+const insertHold = `-- name: InsertHold :one
+INSERT INTO hold (customer_id, voyage_id, idempotency_key, expires_at)
+VALUES ($1, $2, $3,
+        now() + make_interval(secs => $4::float8))
+ON CONFLICT (customer_id, idempotency_key) DO NOTHING
+RETURNING id, expires_at
+`
+
+type InsertHoldParams struct {
+	CustomerID     string
+	VoyageID       string
+	IdempotencyKey string
+	TtlSeconds     float64
+}
+
+type InsertHoldRow struct {
+	ID        string
+	ExpiresAt time.Time
+}
+
+// Adds the hold, expiring ttl_seconds from now. If this customer already used the key, adds nothing and returns no
+// row: the key belongs to an earlier action. When that earlier action is still in another transaction, Postgres
+// waits for it to finish before deciding, so two tries at once can't both get in.
+func (q *Queries) InsertHold(ctx context.Context, arg InsertHoldParams) (InsertHoldRow, error) {
+	row := q.db.QueryRow(ctx, insertHold,
+		arg.CustomerID,
+		arg.VoyageID,
+		arg.IdempotencyKey,
+		arg.TtlSeconds,
+	)
+	var i InsertHoldRow
+	err := row.Scan(&i.ID, &i.ExpiresAt)
+	return i, err
+}
+
+const insertHoldCabin = `-- name: InsertHoldCabin :exec
+INSERT INTO hold_cabin (hold_id, cabin_class_id, cabins)
+VALUES ($1, $2, $3)
+`
+
+type InsertHoldCabinParams struct {
+	HoldID       string
+	CabinClassID string
+	Cabins       int32
+}
+
+func (q *Queries) InsertHoldCabin(ctx context.Context, arg InsertHoldCabinParams) error {
+	_, err := q.db.Exec(ctx, insertHoldCabin, arg.HoldID, arg.CabinClassID, arg.Cabins)
+	return err
+}
+
+const listHoldCabins = `-- name: ListHoldCabins :many
+SELECT cabin_class_id, cabins FROM hold_cabin WHERE hold_id = $1 ORDER BY cabin_class_id
+`
+
+type ListHoldCabinsRow struct {
+	CabinClassID string
+	Cabins       int32
+}
+
+// The cabins a hold claims, one row per cabin class.
+func (q *Queries) ListHoldCabins(ctx context.Context, holdID string) ([]ListHoldCabinsRow, error) {
+	rows, err := q.db.Query(ctx, listHoldCabins, holdID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListHoldCabinsRow
+	for rows.Next() {
+		var i ListHoldCabinsRow
+		if err := rows.Scan(&i.CabinClassID, &i.Cabins); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const listVoyageAvailability = `-- name: ListVoyageAvailability :many
 
