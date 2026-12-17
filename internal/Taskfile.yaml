@@ -7,7 +7,8 @@ tasks:
   test:
     desc: Run the shared code's tests (none need Docker, so test-quick runs this too)
     cmds:
-      - go test ./internal/...
+      # -race: Go's race detector reports two goroutines touching the same memory unsafely (slower, so tests only).
+      - go test -race ./internal/...
 
   lint:
     desc: Check the shared Go code against Go's conventions (.golangci.yaml)

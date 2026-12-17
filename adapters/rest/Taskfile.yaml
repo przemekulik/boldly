@@ -23,7 +23,8 @@ tasks:
   test:
     desc: Run the REST adapter's tests (none need Docker, so test-quick runs this too)
     cmds:
-      - go test ./adapters/rest/...
+      # -race: Go's race detector reports two goroutines touching the same memory unsafely (slower, so tests only).
+      - go test -race ./adapters/rest/...
 
   lint:
     desc: Check the REST adapter's OpenAPI file (.spectral.yaml) and Go code (.golangci.yaml)

@@ -49,12 +49,13 @@ tasks:
         if [ "$(uname)" = Darwin ] && [ -z "${TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE+set}" ]; then
           export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
         fi
-        go test ./engine/...
+        # -race: Go's race detector reports two goroutines touching the same memory unsafely (slower, so tests only).
+        go test -race ./engine/...
 
   test-quick:
     desc: Run only the engine's tests that need no Docker
     cmds:
-      - go test -short ./engine/...
+      - go test -race -short ./engine/...
 
   lint:
     desc: Check the engine's Go code against Go's conventions (.golangci.yaml)
