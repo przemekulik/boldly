@@ -19,7 +19,7 @@ tasks:
   run:
     desc: Run the engine from the source code on :8080 (stop it in Docker first, or the port is taken)
     env:
-      BOLDLY_ENGINE_DATABASE_URL: '{{.DB_URL}}'
+      BOLDLY_ENGINE_DATABASE_URL: '{{.ENGINE_DB_URL}}' # as the engine's own user, like in compose
     cmds:
       - go run ./engine/cmd/engine
 

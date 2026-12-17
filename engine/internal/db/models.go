@@ -10,6 +10,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AuditRecord struct {
+	ID           string
+	Time         time.Time
+	Action       string
+	Actor        string
+	AuthorizedBy string
+	Target       string
+	Via          string
+	TraceID      string
+}
+
 type CabinClass struct {
 	ID             string
 	StarshipID     string
@@ -38,6 +49,14 @@ type Destination struct {
 	ID   string
 	Name string
 	Kind string
+}
+
+type Outbox struct {
+	ID      string
+	Type    string
+	Subject string
+	Time    time.Time
+	Data    []byte
 }
 
 type PortCall struct {

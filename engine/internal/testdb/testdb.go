@@ -54,6 +54,16 @@ var engineDir = func() string {
 // seedFile is the scenario pack the Seeded template is loaded with.
 var seedFile = filepath.Join(engineDir, "seeds", "baseline.sql")
 
+// engineUserFile creates the engine's own database user, the same file task db:migrate runs.
+var engineUserFile = filepath.Join(engineDir, "..", "deploy", "compose", "engine-user.sql")
+
+// The engine's own user in the test container. Tests connect as this user, like the real engine, so a table the
+// migrations forgot to grant fails here with "permission denied".
+const (
+	engineUser     = "boldly_engine"
+	enginePassword = "boldly_engine"
+)
+
 // Start runs Postgres in Docker and prepares the template databases.
 // Call it once from TestMain, after flag.Parse(); call the returned function at the end.
 // With -short it does nothing, and New makes each test skip itself.
@@ -79,6 +89,14 @@ func Start() (stop func()) {
 	baseURL, err = url.Parse(ctr.MustConnectionString(ctx, "sslmode=disable"))
 	if err != nil {
 		log.Fatalf("test container address: %v", err)
+	}
+
+	// 0. The engine's own user, before the migrations that grant it rights, exactly like task db:migrate.
+	if err := ctr.CopyFileToContainer(ctx, engineUserFile, "/tmp/engine-user.sql", 0o644); err != nil {
+		log.Fatalf("copy engine user file: %v", err)
+	}
+	if code, _, err := ctr.Exec(ctx, []string{"psql", "-q", "-U", "boldly", "-d", Seeded, "-v", "ON_ERROR_STOP=1", "-v", "password=" + enginePassword, "-f", "/tmp/engine-user.sql"}); err != nil || code != 0 {
+		log.Fatalf("engine user: exit %d, %v", code, err)
 	}
 
 	// 1. Seeded template: migrations, then the seed through psql, exactly like task demo:reset
@@ -109,8 +127,8 @@ func Start() (stop func()) {
 	}
 }
 
-// URL gives one test its own fresh database, copied from a template, and returns its address.
-// Postgres copies a template database in milliseconds; the copy is deleted when the test ends.
+// URL gives one test its own fresh database, copied from a template, and returns its address for the engine's own
+// user. Postgres copies a template database in milliseconds; the copy is deleted when the test ends.
 func URL(t *testing.T, template string) string {
 	t.Helper() // failures are reported at the caller's line, not here
 	if testing.Short() {
@@ -130,10 +148,10 @@ func URL(t *testing.T, template string) string {
 			t.Errorf("drop %s: %v", name, err)
 		}
 	})
-	return dbURL(name)
+	return engineURL(name)
 }
 
-// New is like URL, but returns a connection pool to the fresh database.
+// New is like URL, but returns a connection pool to the fresh database, as the engine's own user.
 func New(t *testing.T, template string) *pgxpool.Pool {
 	t.Helper()
 	pool, err := pgxpool.New(t.Context(), URL(t, template))
@@ -141,6 +159,18 @@ func New(t *testing.T, template string) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close) // cleanups run last-registered-first, so this closes before the database is deleted
+	return pool
+}
+
+// Owner returns a second pool to the same database as engine (a pool from New), but as the owner, boldly, who may
+// do anything. For tests that check what the engine's user can't see, e.g. the audit records it wrote.
+func Owner(t *testing.T, engine *pgxpool.Pool) *pgxpool.Pool {
+	t.Helper()
+	pool, err := pgxpool.New(t.Context(), dbURL(engine.Config().ConnConfig.Database))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close) // registered after New's clean-ups, so it runs before the database is deleted
 	return pool
 }
 
@@ -163,7 +193,7 @@ func readInputs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		files := []string{seedFile}
+		files := []string{seedFile, engineUserFile}
 		for _, e := range entries {
 			files = append(files, filepath.Join(dir, e.Name()))
 		}
@@ -175,10 +205,17 @@ func readInputs(t *testing.T) {
 	})
 }
 
-// dbURL is the address of database name in the test container.
+// dbURL is the address of database name in the test container, as the owner, boldly.
 func dbURL(name string) string {
 	u := *baseURL // a copy, so the shared baseURL is never changed
 	u.Path = "/" + name
+	return u.String()
+}
+
+// engineURL is the address of database name in the test container, as the engine's own user.
+func engineURL(name string) string {
+	u, _ := url.Parse(dbURL(name)) // a valid URL: dbURL built it
+	u.User = url.UserPassword(engineUser, enginePassword)
 	return u.String()
 }
 

@@ -16,7 +16,8 @@ services:
       BOLDLY_ENGINE_HOST: 0.0.0.0
       BOLDLY_ENGINE_PORT: "8080"
       # "postgres" is a service name (postgres.yaml): inside Docker, compose makes each service name a host name.
-      BOLDLY_ENGINE_DATABASE_URL: postgres://boldly:${BOLDLY_POSTGRES_PASSWORD:-boldly}@postgres:5432/boldly?sslmode=disable
+      # As the engine's own user (boldly_engine), which owns nothing: it may only do what the migrations grant.
+      BOLDLY_ENGINE_DATABASE_URL: postgres://boldly_engine:${BOLDLY_POSTGRES_ENGINE_PASSWORD:-boldly_engine}@postgres:5432/boldly?sslmode=disable
     ports:
       - "127.0.0.1:${BOLDLY_ENGINE_PORT:-8080}:8080"
     depends_on:

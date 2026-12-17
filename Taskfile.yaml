@@ -4,6 +4,9 @@ vars:
   # The local Postgres from compose; BOLDLY_POSTGRES_* overrides come from mise.local.toml.
   DB_URL:
     sh: echo "postgres://boldly:${BOLDLY_POSTGRES_PASSWORD:-boldly}@localhost:${BOLDLY_POSTGRES_PORT:-5432}/boldly?sslmode=disable"
+  # The same database as the engine's own user, which owns nothing and may only do what the migrations grant.
+  ENGINE_DB_URL:
+    sh: echo "postgres://boldly_engine:${BOLDLY_POSTGRES_ENGINE_PASSWORD:-boldly_engine}@localhost:${BOLDLY_POSTGRES_PORT:-5432}/boldly?sslmode=disable"
   # The compose command for the local stack, written once; every task that talks to compose uses it.
   COMPOSE: docker compose -f deploy/compose/compose.yaml
 
@@ -74,12 +77,16 @@ tasks:
   # --- db: the local database ---
 
   db:migrate:
-    desc: Apply database migrations (engine/migrations) to the local stack
+    desc: Apply database migrations (engine/migrations) to the local stack, after making sure the engine's user exists
     env: &goose
       GOOSE_DRIVER: postgres
       GOOSE_MIGRATION_DIR: engine/migrations
       GOOSE_DBSTRING: '{{.DB_URL}}'
     cmds:
+      # The migrations grant rights to boldly_engine, so it must exist first. As the owner, boldly; -f - reads the
+      # file from stdin, and -v password=… becomes :'password' inside it.
+      - |
+        {{.COMPOSE}} exec -T postgres psql -q -U boldly -v ON_ERROR_STOP=1 -v password="${BOLDLY_POSTGRES_ENGINE_PASSWORD:-boldly_engine}" -f - < deploy/compose/engine-user.sql
       - goose up
 
   db:status:
