@@ -1,7 +1,7 @@
 -- Baseline scenario: a small, deterministic catalog.
 -- Loaded into empty tables by task demo:reset (ADR 0014), which rebuilds them first.
 -- IDs are fixed so demo scripts can rely on them. The first UUID block is the
--- entity type (1 starship, 2 destination, 3 voyage, 4 cabin class), the last block a counter.
+-- entity type (1 starship, 2 destination, 3 voyage, 4 cabin class, 5 customer), the last block a counter.
 -- Dates are relative to today (UTC), so voyages are always in the future.
 
 BEGIN;
@@ -70,6 +70,14 @@ INSERT INTO port_call (voyage_id, seq, destination_id, arrives_at, departs_at) V
     ('00000003-0000-7000-8000-000000000004', 1, '00000002-0000-7000-8000-000000000003', pg_temp.d(46, '08:00'), pg_temp.d(46, '18:00')),
     ('00000003-0000-7000-8000-000000000004', 2, '00000002-0000-7000-8000-000000000004', pg_temp.d(48, '08:00'), pg_temp.d(48, '20:00'));
 
+-- Customers (personal data, but invented): one of each name pattern the table supports. Their peoples are only
+-- hinted here; species are part of the content model (phase 3).
+INSERT INTO customer (id, given_name, family_name) VALUES
+    ('00000005-0000-7000-8000-000000000001', 'Elena',   'Marsh'),        -- human, from Earth
+    ('00000005-0000-7000-8000-000000000002', 'Dask',    'Pell'),         -- Ostrani trader, Vega Prime
+    ('00000005-0000-7000-8000-000000000003', 'Dravek',  'son of Okh''ar'), -- Kharrak, Antares IV; '' is one ' in SQL
+    ('00000005-0000-7000-8000-000000000004', 'K''Lunae', NULL);          -- Seravi monastic, Ishara: a single name
+
 -- Inventory: every voyage gets one row per cabin class of its own starship, all cabins free. Made from the join,
 -- not listed by hand, so a voyage can never get a cabin class of another ship (migration 00002).
 INSERT INTO cabin_inventory (voyage_id, cabin_class_id, capacity)
@@ -81,6 +89,7 @@ COMMIT;
 
 -- One-line confirmation (\t prints the value without table headers).
 \t on
-SELECT format('Seeded baseline: %s starships, %s cabin classes, %s destinations, %s voyages, %s port calls, %s inventory rows',
+SELECT format('Seeded baseline: %s starships, %s cabin classes, %s destinations, %s voyages, %s port calls, %s inventory rows, %s customers',
     (SELECT count(*) FROM starship), (SELECT count(*) FROM cabin_class), (SELECT count(*) FROM destination),
-    (SELECT count(*) FROM voyage), (SELECT count(*) FROM port_call), (SELECT count(*) FROM cabin_inventory));
+    (SELECT count(*) FROM voyage), (SELECT count(*) FROM port_call), (SELECT count(*) FROM cabin_inventory),
+    (SELECT count(*) FROM customer));
