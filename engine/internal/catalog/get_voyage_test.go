@@ -28,6 +28,11 @@ func TestGetVoyage(t *testing.T) {
 		Name: "Seravi Moonrise Pilgrimage",
 		Starship: &catalogv1.Starship{
 			Id: "00000001-0000-7000-8000-000000000003", Name: "Intrepid", Registry: "BSV-7465",
+			// Intrepid has no Flag Suite; the list keeps the ship's order.
+			CabinClasses: []*catalogv1.CabinClass{
+				{Id: "00000004-0000-7000-8000-000000000007", Name: "Berth", GuestsPerCabin: 4, CabinCount: 20},
+				{Id: "00000004-0000-7000-8000-000000000008", Name: "Stateroom", GuestsPerCabin: 2, CabinCount: 8},
+			},
 		},
 		DepartsAt: departs, DepartsAtGsd: departsGSD,
 		ReturnsAt: returns, ReturnsAtGsd: returnsGSD,

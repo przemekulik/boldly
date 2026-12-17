@@ -39,6 +39,41 @@ func (q *Queries) GetVoyage(ctx context.Context, id string) (GetVoyageRow, error
 	return i, err
 }
 
+const listCabinClasses = `-- name: ListCabinClasses :many
+SELECT id, starship_id, seq, name, guests_per_cabin, cabin_count
+FROM cabin_class
+WHERE starship_id = ANY($1::uuid[])
+ORDER BY starship_id, seq
+`
+
+// Cabin classes for many starships in one round trip, each ship's simplest first.
+func (q *Queries) ListCabinClasses(ctx context.Context, starshipIds []string) ([]CabinClass, error) {
+	rows, err := q.db.Query(ctx, listCabinClasses, starshipIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CabinClass
+	for rows.Next() {
+		var i CabinClass
+		if err := rows.Scan(
+			&i.ID,
+			&i.StarshipID,
+			&i.Seq,
+			&i.Name,
+			&i.GuestsPerCabin,
+			&i.CabinCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPortCalls = `-- name: ListPortCalls :many
 SELECT pc.voyage_id, pc.arrives_at, pc.departs_at, d.id, d.name, d.kind
 FROM port_call pc

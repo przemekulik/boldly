@@ -23,3 +23,10 @@ FROM port_call pc
 JOIN destination d ON d.id = pc.destination_id
 WHERE pc.voyage_id = ANY(sqlc.arg(voyage_ids)::uuid[])
 ORDER BY pc.voyage_id, pc.seq;
+
+-- name: ListCabinClasses :many
+-- Cabin classes for many starships in one round trip, each ship's simplest first.
+SELECT *
+FROM cabin_class
+WHERE starship_id = ANY(sqlc.arg(starship_ids)::uuid[])
+ORDER BY starship_id, seq;

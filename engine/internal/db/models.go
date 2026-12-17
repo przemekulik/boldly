@@ -8,6 +8,23 @@ import (
 	"time"
 )
 
+type CabinClass struct {
+	ID             string
+	StarshipID     string
+	Seq            int32
+	Name           string
+	GuestsPerCabin int32
+	CabinCount     int32
+}
+
+type CabinInventory struct {
+	VoyageID     string
+	CabinClassID string
+	Capacity     int32
+	Held         int32
+	Booked       int32
+}
+
 type Destination struct {
 	ID   string
 	Name string

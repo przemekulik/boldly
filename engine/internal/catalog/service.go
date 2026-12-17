@@ -36,7 +36,8 @@ var _ catalogv1connect.CatalogServiceHandler = (*Service)(nil)
 
 // --- Helpers ---
 
-// toVoyages turns database rows into API messages, loading all itineraries in one query.
+// toVoyages turns database rows into API messages, loading all itineraries in one query and all cabin classes in
+// another.
 func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow) ([]*catalogv1.Voyage, error) {
 	// 1. One query for the port calls of all these voyages.
 	ids := make([]string, len(rows))
@@ -64,7 +65,27 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow) ([]*c
 		})
 	}
 
-	// 3. Build each voyage, with its starship and its itinerary from step 2.
+	// 3. One query for the cabin classes of all their starships, sorted by starship the same way. Two voyages on
+	//    the same ship share its cabin classes.
+	starshipIDs := make([]string, len(rows))
+	for i, r := range rows {
+		starshipIDs[i] = r.Starship.ID
+	}
+	cabinClasses, err := s.q.ListCabinClasses(ctx, starshipIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list cabin classes: %w", err)
+	}
+	classesByShip := map[string][]*catalogv1.CabinClass{}
+	for _, c := range cabinClasses {
+		classesByShip[c.StarshipID] = append(classesByShip[c.StarshipID], &catalogv1.CabinClass{
+			Id:             c.ID,
+			Name:           c.Name,
+			GuestsPerCabin: c.GuestsPerCabin,
+			CabinCount:     c.CabinCount,
+		})
+	}
+
+	// 4. Build each voyage, with its starship, cabin classes and itinerary from steps 2 and 3.
 	out := make([]*catalogv1.Voyage, len(rows))
 	for i, r := range rows {
 		v := r.Voyage
@@ -72,9 +93,10 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow) ([]*c
 			Id:   v.ID,
 			Name: v.Name,
 			Starship: &catalogv1.Starship{
-				Id:       r.Starship.ID,
-				Name:     r.Starship.Name,
-				Registry: r.Starship.Registry,
+				Id:           r.Starship.ID,
+				Name:         r.Starship.Name,
+				Registry:     r.Starship.Registry,
+				CabinClasses: classesByShip[r.Starship.ID],
 			},
 			DepartsAt:    timestamppb.New(v.DepartsAt),
 			DepartsAtGsd: gsd.Format(v.DepartsAt),
