@@ -65,16 +65,26 @@ func (e VoyageStatus) Valid() bool {
 // CabinAvailability How many cabins of one class are still free on a voyage.
 type CabinAvailability struct {
 	// CabinClassId A cabinClasses id from the voyage's starship.
+	//
+	// Example: 00000004-0000-7000-8000-000000000003
 	CabinClassId openapi_types.UUID `json:"cabinClassId"`
-	CabinsLeft   int32              `json:"cabinsLeft"`
+
+	// CabinsLeft Example: 2
+	CabinsLeft int32 `json:"cabinsLeft"`
 }
 
 // CabinClass A category of quarters on a starship. Cabins are counted, not numbered.
 type CabinClass struct {
 	// CabinCount How many cabins of this class the ship has.
-	CabinCount     int32              `json:"cabinCount"`
-	GuestsPerCabin int32              `json:"guestsPerCabin"`
-	Id             openapi_types.UUID `json:"id"`
+	//
+	// Example: 16
+	CabinCount int32 `json:"cabinCount"`
+
+	// GuestsPerCabin Example: 2
+	GuestsPerCabin int32 `json:"guestsPerCabin"`
+
+	// Id Example: 00000004-0000-7000-8000-000000000002
+	Id openapi_types.UUID `json:"id"`
 
 	// Name Example: Stateroom
 	Name string `json:"name"`
@@ -82,12 +92,17 @@ type CabinClass struct {
 
 // Destination A place a starship can stop.
 type Destination struct {
-	Id   openapi_types.UUID `json:"id"`
-	Kind DestinationKind    `json:"kind"`
-	Name string             `json:"name"`
+	// Id Example: 00000002-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Kind Example: station
+	Kind DestinationKind `json:"kind"`
+
+	// Name Example: Starbase Polaris
+	Name string `json:"name"`
 }
 
-// DestinationKind defines model for Destination.Kind.
+// DestinationKind Example: station
 type DestinationKind string
 
 // PortCall One stop of a voyage at a destination.
@@ -129,9 +144,13 @@ type Problem struct {
 // Starship A vessel that carries guests.
 type Starship struct {
 	// CabinClasses Cabin classes on this ship, simplest first.
-	CabinClasses []CabinClass       `json:"cabinClasses"`
-	Id           openapi_types.UUID `json:"id"`
-	Name         string             `json:"name"`
+	CabinClasses []CabinClass `json:"cabinClasses"`
+
+	// Id Example: 00000001-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Name Example: Endeavour
+	Name string `json:"name"`
 
 	// Registry Registry code.
 	//
@@ -148,15 +167,17 @@ type Voyage struct {
 	//
 	//
 	// Example: 3026.882
-	DepartsAtGsd string             `json:"departsAtGsd"`
-	Id           openapi_types.UUID `json:"id"`
+	DepartsAtGsd string `json:"departsAtGsd"`
+
+	// Id Example: 00000003-0000-7000-8000-000000000002
+	Id openapi_types.UUID `json:"id"`
 
 	// Itinerary Port calls in visiting order.
 	Itinerary []PortCall `json:"itinerary"`
 
 	// Name Marketing name.
 	//
-	// Example: Nebula Rim Expedition
+	// Example: Tau Ceti Frontier Expedition
 	Name      string    `json:"name"`
 	ReturnsAt time.Time `json:"returnsAt"`
 
@@ -172,6 +193,8 @@ type Voyage struct {
 type VoyageStatus string
 
 // VoyageAvailability The cabins still free on one voyage.
+//
+// Example: {"cabinClasses":[{"cabinClassId":"00000004-0000-7000-8000-000000000001","cabinsLeft":30},{"cabinClassId":"00000004-0000-7000-8000-000000000002","cabinsLeft":16},{"cabinClassId":"00000004-0000-7000-8000-000000000003","cabinsLeft":2}]}
 type VoyageAvailability struct {
 	// CabinClasses One entry per cabin class of the voyage's starship, in the ship's order.
 	CabinClasses []CabinAvailability `json:"cabinClasses"`

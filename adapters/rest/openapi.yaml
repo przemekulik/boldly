@@ -10,6 +10,8 @@ info:
     name: Boldly API team
     email: api@boldly.example
 
+# Examples are the demo seed's fixed values (engine/seeds/baseline.sql), so requests built from them work against
+# a local stack after task demo:reset. Dates move with the seed's "today", so date examples are only illustrations.
 servers:
   - url: http://localhost:8081
     description: Local development
@@ -33,6 +35,7 @@ paths:
             type: integer
             format: int32
             minimum: 0
+          example: 2
         - name: pageToken
           in: query
           description: The nextPageToken of a previous page. Omitted for the first page.
@@ -64,9 +67,11 @@ paths:
         - name: id
           in: path
           required: true
+          description: The voyage's ID; the example is the seed's Tau Ceti Frontier Expedition.
           schema:
             type: string
             format: uuid
+          example: "00000003-0000-7000-8000-000000000002"
       responses:
         "200":
           description: The voyage.
@@ -98,9 +103,11 @@ paths:
         - name: id
           in: path
           required: true
+          description: The voyage's ID; the example is the seed's Tau Ceti Frontier Expedition.
           schema:
             type: string
             format: uuid
+          example: "00000003-0000-7000-8000-000000000002"
       responses:
         "200":
           description: The cabins left per cabin class.
@@ -141,10 +148,11 @@ components:
         id:
           type: string
           format: uuid
+          example: "00000003-0000-7000-8000-000000000002"
         name:
           type: string
           description: Marketing name.
-          example: Nebula Rim Expedition
+          example: Tau Ceti Frontier Expedition
         starship:
           $ref: "#/components/schemas/Starship"
         departsAt:
@@ -179,8 +187,10 @@ components:
         id:
           type: string
           format: uuid
+          example: "00000001-0000-7000-8000-000000000001"
         name:
           type: string
+          example: Endeavour
         registry:
           type: string
           description: Registry code.
@@ -199,6 +209,7 @@ components:
         id:
           type: string
           format: uuid
+          example: "00000004-0000-7000-8000-000000000002"
         name:
           type: string
           example: Stateroom
@@ -206,10 +217,12 @@ components:
           type: integer
           format: int32
           minimum: 1
+          example: 2
         cabinCount:
           type: integer
           format: int32
           minimum: 1
+          example: 16
           description: How many cabins of this class the ship has.
 
     VoyageAvailability:
@@ -222,6 +235,14 @@ components:
           description: One entry per cabin class of the voyage's starship, in the ship's order.
           items:
             $ref: "#/components/schemas/CabinAvailability"
+      example:
+        cabinClasses:
+          - cabinClassId: "00000004-0000-7000-8000-000000000001" # Berth
+            cabinsLeft: 30
+          - cabinClassId: "00000004-0000-7000-8000-000000000002" # Stateroom
+            cabinsLeft: 16
+          - cabinClassId: "00000004-0000-7000-8000-000000000003" # Flag Suite
+            cabinsLeft: 2
 
     CabinAvailability:
       description: How many cabins of one class are still free on a voyage.
@@ -232,10 +253,12 @@ components:
           type: string
           format: uuid
           description: A cabinClasses id from the voyage's starship.
+          example: "00000004-0000-7000-8000-000000000003"
         cabinsLeft:
           type: integer
           format: int32
           minimum: 0
+          example: 2
 
     PortCall:
       description: One stop of a voyage at a destination.
@@ -265,11 +288,14 @@ components:
         id:
           type: string
           format: uuid
+          example: "00000002-0000-7000-8000-000000000001"
         name:
           type: string
+          example: Starbase Polaris
         kind:
           type: string
           enum: [planet, moon, station]
+          example: station
 
     Problem:
       description: An error, as Problem Details (RFC 9457).
