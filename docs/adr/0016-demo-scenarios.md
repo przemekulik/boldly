@@ -1,6 +1,6 @@
 # 0016: Demo scenarios
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-18
 
 ## Context
