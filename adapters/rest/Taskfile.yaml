@@ -5,9 +5,11 @@ version: '3'
 
 tasks:
   up:
-    desc: Build the REST adapter from the working copy and start it in Docker on :8081 (starts the engine first)
+    desc: Build the REST adapter from the working copy and start it in Docker on :8081 (with the engine it needs)
     cmds:
-      - task: :engine:up # the leading ":" means a task named from the top Taskfile
+      - task: :stack:up # the database, ready; the leading ":" means a task named from the top Taskfile
+      # One compose command: it builds and starts rest and what rest needs (the engine, from compose.yaml's
+      # depends_on), each image once, and restarts a container whose image changed.
       - '{{.COMPOSE}} up -d --wait --build rest'
 
   stop:
