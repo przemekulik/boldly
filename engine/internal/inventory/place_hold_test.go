@@ -91,8 +91,8 @@ func TestPlaceHoldGivesHoldAndWritesEverythingOnce(t *testing.T) {
 	if n := count(t, pool, "SELECT count(*) FROM audit_record WHERE action = 'hold.place' AND via = 'rest'"); n != 1 {
 		t.Errorf("got %d audit records, want 1", n)
 	}
-	if n := count(t, pool, "SELECT count(*) FROM outbox WHERE type = 'hold.placed' AND data->>'holdId' = '"+hold.GetId()+"'"); n != 1 {
-		t.Errorf("got %d hold.placed events, want 1", n)
+	if n := count(t, pool, "SELECT count(*) FROM outbox WHERE type = 'hold.placed' AND data->>'holdId' = '"+hold.GetId()+"' AND data->>'customerId' = '"+elena+"'"); n != 1 {
+		t.Errorf("got %d hold.placed events with the customer, want 1", n)
 	}
 }
 

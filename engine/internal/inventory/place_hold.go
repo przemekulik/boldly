@@ -128,7 +128,7 @@ func (s *Service) placeHold(ctx context.Context, c caller.Caller, in holdInput) 
 	if err := audit.Write(ctx, q, c, "hold.place", subject); err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
-	if err := outbox.Add(ctx, q, "hold.placed", subject, newHoldPlaced(row.ID, in, row.ExpiresAt)); err != nil {
+	if err := outbox.Add(ctx, q, "hold.placed", subject, newHoldPlaced(row.ID, c.CustomerID, in, row.ExpiresAt)); err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
 
@@ -177,13 +177,15 @@ func toHold(id, voyageID string, claims []claim, expiresAt time.Time) *inventory
 	}
 }
 
-// holdPlaced is the content of a hold.placed event. It leaves out the customer: events reach subscribers we don't
-// control, and one that needs the customer asks the engine. The json tags give the field names in the event.
+// holdPlaced is the content of a hold.placed event as the outbox stores it. The outbox is the engine's own record;
+// which fields each subscriber gets, the customer ID included, is decided when events are published (ADR 0013,
+// phase 8). The json tags give the field names in the event.
 type holdPlaced struct {
-	HoldID    string             `json:"holdId"`
-	VoyageID  string             `json:"voyageId"`
-	Cabins    []holdPlacedCabins `json:"cabins"`
-	ExpiresAt time.Time          `json:"expiresAt"`
+	HoldID     string             `json:"holdId"`
+	CustomerID string             `json:"customerId"`
+	VoyageID   string             `json:"voyageId"`
+	Cabins     []holdPlacedCabins `json:"cabins"`
+	ExpiresAt  time.Time          `json:"expiresAt"`
 }
 
 type holdPlacedCabins struct {
@@ -191,10 +193,10 @@ type holdPlacedCabins struct {
 	Cabins       int32  `json:"cabins"`
 }
 
-func newHoldPlaced(holdID string, in holdInput, expiresAt time.Time) holdPlaced {
+func newHoldPlaced(holdID, customerID string, in holdInput, expiresAt time.Time) holdPlaced {
 	cabins := make([]holdPlacedCabins, len(in.claims))
 	for i, cl := range in.claims {
 		cabins[i] = holdPlacedCabins{CabinClassID: cl.cabinClassID, Cabins: cl.cabins}
 	}
-	return holdPlaced{HoldID: holdID, VoyageID: in.voyageID, Cabins: cabins, ExpiresAt: expiresAt}
+	return holdPlaced{HoldID: holdID, CustomerID: customerID, VoyageID: in.voyageID, Cabins: cabins, ExpiresAt: expiresAt}
 }
