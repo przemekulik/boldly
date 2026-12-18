@@ -62,6 +62,7 @@ personal). It decides what is audited and what never goes into logs: see [ADR 00
 | Term | Class | Meaning |
 |---|---|---|
 | **Disruption** | public | An event that changes a voyage (e.g. "ion storm delays departure 6 h"). Drives the events and realtime demos. |
+| **Demo scenario** | internal | The story shown during a demo, as a series of API calls (e.g. hold the last Flag Suite, then show a second hold refused). Runs on a scenario pack. |
 | **Scenario pack** | internal | A named, deterministic seed data set (`baseline`, `peak-season`, `disruption`) with dates relative to today. |
 
 ## Shared: used by every context
