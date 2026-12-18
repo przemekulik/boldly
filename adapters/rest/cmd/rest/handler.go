@@ -30,15 +30,16 @@ func newHandler(logger *slog.Logger, engine engineClient) http.Handler {
 	})
 
 	// Every other request goes to the API's addresses, after the check against openapi.yaml, which also answers
-	// unknown addresses (404) and wrong methods (405).
+	// unknown addresses (404) and wrong methods (405), and with the client's customer in its context
+	// (caller_headers.go).
 	apiMux := http.NewServeMux()
-	mux.Handle("/", checkRequests(apiMux))
+	mux.Handle("/", checkRequests(withCustomer(apiMux)))
 
 	// The API's addresses (GET /v1/voyages, GET /v1/voyages/{id}, GET /v1/voyages/{id}/availability). The
 	// generated code reads and checks the inputs, calls server's methods and writes their answers. Its defaults for
 	// failures are plain text, so each failure gets our Problem Details answer instead:
-	//   - inputs it can't read (e.g. an id that isn't a UUID, which the check before it doesn't test): 400, saying
-	//     what was wrong;
+	//   - inputs it can't read: 400, saying which. A safety net only: the check before it already refuses every
+	//     input that breaks openapi.yaml, UUIDs included;
 	//   - an error returned by one of server's methods: our side's problem, so no details for the client, and the
 	//     error to our log; 503 if the engine could not be reached, 504 if it answered too late (for both, trying
 	//     again later can work), else 500;

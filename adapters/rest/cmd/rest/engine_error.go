@@ -28,8 +28,14 @@ func clientProblem(err error) (problem api.Problem, ok bool) {
 	switch engineErr.Code() {
 	case connect.CodeInvalidArgument: // the client's input was wrong
 		status = http.StatusBadRequest // 400
+	case connect.CodeUnauthenticated: // no customer, or one that doesn't exist
+		status = http.StatusUnauthorized // 401
 	case connect.CodeNotFound: // what the client asked for doesn't exist
 		status = http.StatusNotFound // 404
+	case connect.CodeFailedPrecondition: // a valid request the current state doesn't allow, e.g. too few cabins left
+		status = http.StatusConflict // 409
+	case connect.CodeAlreadyExists: // an idempotency key already used for a different request
+		status = http.StatusUnprocessableEntity // 422, as the Idempotency-Key header's IETF draft says
 	default: // any other code: our fault
 		return api.Problem{}, false
 	}

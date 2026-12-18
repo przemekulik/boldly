@@ -15,6 +15,11 @@ request it asks the engine and translates the answer ([How Boldly works](../../d
 | `GET /v1/voyages` | One page of voyages; `pageSize` and `pageToken` choose the page |
 | `GET /v1/voyages/{id}` | One voyage, with its starship's cabin classes |
 | `GET /v1/voyages/{id}/availability` | Cabins left per cabin class, by cabin class ID (names are in the voyage) |
+| `POST /v1/holds` | Holds cabins for the customer for a while (201); needs `Boldly-Customer-Id` and `Idempotency-Key` |
+
+Until sign-in exists, the customer is whatever `Boldly-Customer-Id` says, unchecked
+([#20](https://github.com/przemekulik/boldly/issues/20)). The adapter passes it to the engine with
+`Boldly-Via: rest`. A retry with the same `Idempotency-Key` and body gets the first hold again.
 
 Not part of the API: `GET /readyz` and `GET /livez` answer compose and, later, Kubernetes; both are 200 while the
 adapter runs, even when the engine is down ([ADR 0015](../../docs/adr/0015-health-checks.md)).
@@ -26,8 +31,11 @@ Every request is checked against `openapi.yaml` before it reaches the engine, so
 | Status | When |
 |---|---|
 | 400 | An input breaks a rule of the contract; `detail` says which |
+| 401 | No customer, or one that doesn't exist |
 | 404 | No such address, or no such voyage |
 | 405 | The address exists, but not with this method; `Allow` lists the methods it has |
+| 409 | Valid, but the current state doesn't allow it: too few cabins left, or the voyage can no longer be held |
+| 422 | The `Idempotency-Key` was already used for a different request |
 | 500 | Something broke on our side; no details |
 | 503 / 504 | The engine can't be reached / answered too late; try again later |
 

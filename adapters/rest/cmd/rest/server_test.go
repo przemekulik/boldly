@@ -28,6 +28,7 @@ type fakeEngine struct {
 	err           error                            // if set, every call fails with it
 
 	gotList *catalogv1.ListVoyagesRequest // what ListVoyages was asked, for the test to check
+	gotHold *inventoryv1.PlaceHoldRequest // what PlaceHold was asked, for the test to check
 }
 
 func (f *fakeEngine) GetVoyage(context.Context, *connect.Request[catalogv1.GetVoyageRequest]) (*connect.Response[catalogv1.GetVoyageResponse], error) {
@@ -52,7 +53,8 @@ func (f *fakeEngine) GetVoyageAvailability(context.Context, *connect.Request[inv
 	return connect.NewResponse(&inventoryv1.GetVoyageAvailabilityResponse{CabinClasses: f.availability}), nil
 }
 
-func (f *fakeEngine) PlaceHold(context.Context, *connect.Request[inventoryv1.PlaceHoldRequest]) (*connect.Response[inventoryv1.PlaceHoldResponse], error) {
+func (f *fakeEngine) PlaceHold(_ context.Context, req *connect.Request[inventoryv1.PlaceHoldRequest]) (*connect.Response[inventoryv1.PlaceHoldResponse], error) {
+	f.gotHold = req.Msg
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -86,6 +88,9 @@ func TestGetVoyage(t *testing.T) {
 			wantStatus: 504, wantBody: `"detail":"the service took too long to answer; try again later"`},
 		{name: "voyage REST can't show gives 500 without details",
 			engine: fakeEngine{voyage: spoiled}, wantStatus: 500, wantBody: `"detail":"internal error"`},
+		{name: "engine error openapi.yaml doesn't list here gives 500 without details",
+			engine:     fakeEngine{err: connect.NewError(connect.CodeFailedPrecondition, errors.New("not allowed"))},
+			wantStatus: 500, wantBody: `"detail":"internal error"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -12,10 +12,28 @@ import (
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/gorillamux"
+	"github.com/google/uuid"
 	nethttpmiddleware "github.com/oapi-codegen/nethttp-middleware"
 
 	"github.com/przemekulik/boldly/adapters/rest"
 )
+
+// init runs once, when the program starts, before main (Go calls every init function by itself). It tells the
+// checker how to recognise a UUID: OpenAPI names the "uuid" format, but the checker only checks formats it has
+// been given a rule for, and without one a voyageId like "abc" would pass. The checker keeps its rules in one
+// shared list, so this is done once for the whole program, not per check.
+func init() {
+	openapi3.DefineStringFormatValidator("uuid", openapi3.NewCallbackValidator(isUUID))
+}
+
+// isUUID accepts the standard 36-character form only (uuid.Parse alone also takes forms like "urn:uuid:…"). Its
+// error is the reason the client reads, e.g. "voyageId: string doesn't match the format "uuid" (not a UUID)".
+func isUUID(s string) error {
+	if _, err := uuid.Parse(s); err != nil || len(s) != 36 {
+		return errors.New("not a UUID")
+	}
+	return nil
+}
 
 // checkRequests wraps the API's addresses (next): each request is checked against openapi.yaml, its address, its
 // method and its inputs with the rules written there (e.g. pageSize at least 0), before next sees it. So every rule
@@ -34,6 +52,10 @@ func checkRequests(next http.Handler) http.Handler {
 	}
 
 	check := nethttpmiddleware.OapiRequestValidatorWithOptions(doc, &nethttpmiddleware.Options{
+		// Who the caller is (the security schemes in openapi.yaml) is not checked here: the engine decides and
+		// answers "unauthenticated" (401). Without a function here the checker would refuse every such request.
+		// shortcut: until sign-in exists, there is nothing to check (#20).
+		Options: openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc},
 		ErrorHandlerWithOpts: func(_ context.Context, err error, w http.ResponseWriter, r *http.Request, opts nethttpmiddleware.ErrorHandlerOpts) {
 			switch {
 			case errors.Is(err, routers.ErrMethodNotAllowed):
@@ -64,14 +86,26 @@ func loadOpenAPI() *openapi3.T {
 }
 
 // inputProblem says, in the API's own names, which input broke which rule, e.g. "pageSize: number must be at
-// least 0". The checker's full message also prints the rule itself, which the client already has in openapi.yaml.
+// least 0" or "cabins.0.cabins: number must be at least 1" for a field inside the body. The checker's full message
+// also prints the rule itself, which the client already has in openapi.yaml.
 func inputProblem(err error) string {
 	reqErr, ok := errors.AsType[*openapi3filter.RequestError](err)
-	if !ok || reqErr.Parameter == nil {
+	if !ok {
 		return "the request is not valid"
 	}
-	name := reqErr.Parameter.Name
+	name := "the request body" // the checker names a parameter, or nothing when the problem is in the body
+	if reqErr.Parameter != nil {
+		name = reqErr.Parameter.Name
+	}
+	if errors.Is(err, openapi3filter.ErrInvalidRequired) {
+		return name + " is missing"
+	}
 	if schemaErr, ok := errors.AsType[*openapi3.SchemaError](err); ok {
+		// In the body, the path to the field that broke the rule, e.g. [cabins 0 cabins] for the first claim's
+		// cabins; empty when the rule is about the body as a whole.
+		if path := schemaErr.JSONPointer(); reqErr.Parameter == nil && len(path) > 0 {
+			name = strings.Join(path, ".")
+		}
 		return name + ": " + schemaErr.Reason // a rule in the contract, e.g. a minimum
 	}
 	return name + " is not in the format the API describes" // e.g. text where a number belongs

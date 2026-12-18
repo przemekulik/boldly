@@ -2,10 +2,10 @@
 openapi: 3.0.3
 info:
   title: Boldly REST API
-  version: 1.1.0
+  version: 1.2.0
   description: |
     Boldly runs expedition cruises to the frontier of space. This API lists its voyages and the cabins still free
-    on each.
+    on each, and holds cabins for a customer while they book.
   contact:
     name: Boldly API team
     email: api@boldly.example
@@ -19,6 +19,8 @@ servers:
 tags:
   - name: voyages
     description: Scheduled departures of Boldly's starships.
+  - name: holds
+    description: Cabins kept for a customer for a short time, while they finish booking.
 
 paths:
   /v1/voyages:
@@ -126,7 +128,72 @@ paths:
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
+  /v1/holds:
+    post:
+      operationId: placeHold
+      tags: [holds]
+      summary: Place a hold
+      description: |
+        Holds cabins of one or more cabin classes on a voyage for the customer, all or nothing: if any class has too
+        few cabins left, nothing is held. The hold expires at expiresAt unless it is confirmed before (not available
+        yet).
+
+        Retries are safe: send the same Idempotency-Key with the same body and you get the first answer's hold
+        again, never a second hold. Make a new key (e.g. a random UUID) for each new hold, not for each retry. This
+        also covers a 504: the hold may have been placed, so retry with the same key to find out.
+      security:
+        - customer: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: The client's key for this one action, the same on every retry of it. At most 255 characters.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+          example: "6f1c2b9e-8d4a-4c3e-9b71-2a5d0e7f4c18"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaceHoldRequest"
+      responses:
+        "201":
+          description: The hold, placed now or, for a retry, by the first request with this key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hold"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/KeyReused"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
 components:
+  # How a client says who it is. One scheme for now; each audience may get its own later (phase 6).
+  securitySchemes:
+    customer:
+      type: apiKey
+      in: header
+      name: Boldly-Customer-Id
+      description: |
+        The customer's ID, e.g. 00000005-0000-7000-8000-000000000001 (the seed's Elena Marsh). Temporary: until
+        sign-in exists, the API trusts this header as it is, so anyone can act as any customer.
+
   schemas:
     VoyagePage:
       type: object
@@ -260,6 +327,69 @@ components:
           minimum: 0
           example: 2
 
+    PlaceHoldRequest:
+      description: What to hold.
+      type: object
+      required: [voyageId, cabins]
+      properties:
+        voyageId:
+          type: string
+          format: uuid
+          example: "00000003-0000-7000-8000-000000000002"
+        cabins:
+          type: array
+          description: How many cabins of each cabin class; each class at most once.
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/CabinClaim"
+      example:
+        voyageId: "00000003-0000-7000-8000-000000000002" # Tau Ceti Frontier Expedition
+        cabins:
+          - cabinClassId: "00000004-0000-7000-8000-000000000001" # Berth
+            cabins: 2
+          - cabinClassId: "00000004-0000-7000-8000-000000000003" # Flag Suite
+            cabins: 1
+
+    CabinClaim:
+      description: A number of cabins of one cabin class.
+      type: object
+      required: [cabinClassId, cabins]
+      properties:
+        cabinClassId:
+          type: string
+          format: uuid
+          description: A cabinClasses id from the voyage's starship.
+          example: "00000004-0000-7000-8000-000000000003"
+        cabins:
+          type: integer
+          format: int32
+          minimum: 1
+          example: 1
+
+    Hold:
+      description: Cabins kept for a customer until expiresAt.
+      type: object
+      required: [id, voyageId, cabins, expiresAt, expiresAtGsd]
+      properties:
+        id:
+          type: string
+          format: uuid
+        voyageId:
+          type: string
+          format: uuid
+          example: "00000003-0000-7000-8000-000000000002"
+        cabins:
+          type: array
+          description: The cabins held, ordered by cabin class ID.
+          items:
+            $ref: "#/components/schemas/CabinClaim"
+        expiresAt:
+          type: string
+          format: date-time
+        expiresAtGsd:
+          type: string
+          description: expiresAt as a Galactic Standard Date.
+
     PortCall:
       description: One stop of a voyage at a destination.
       type: object
@@ -326,8 +456,30 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    Unauthorized:
+      description: The request doesn't say which customer is asking, or that customer doesn't exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     NotFound:
-      description: Nothing exists at this address.
+      description: Nothing exists at this address, or something the request names doesn't exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Conflict:
+      description: |
+        The request is valid, but the current state doesn't allow it: e.g. too few cabins are left, or the voyage
+        can no longer be held. Nothing was changed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    KeyReused:
+      description: |
+        This Idempotency-Key was already used for a different request. Nothing was changed. Use a new key for a new
+        action.
       content:
         application/problem+json:
           schema:

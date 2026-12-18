@@ -1,5 +1,5 @@
-// toVoyage, toAvailability and their helpers: turning the engine's answers (protobuf messages) into the REST API's
-// shapes.
+// toVoyage, toAvailability, toHold and their helpers: turning the engine's answers (protobuf messages) into the
+// REST API's shapes.
 
 package main
 
@@ -98,4 +98,32 @@ func toAvailability(a *inventoryv1.GetVoyageAvailabilityResponse) (api.VoyageAva
 // that REST clients shouldn't have to see.
 func enumWord(name, prefix string) string {
 	return strings.ToLower(strings.TrimPrefix(name, prefix))
+}
+
+// toHold turns a hold from the engine into the REST shape. Like toVoyage, it fails only if the engine sent an ID
+// that isn't a UUID: our fault, not the client's.
+func toHold(h *inventoryv1.Hold) (api.Hold, error) {
+	id, err := uuid.Parse(h.GetId())
+	if err != nil {
+		return api.Hold{}, fmt.Errorf("hold id %q: %w", h.GetId(), err)
+	}
+	voyageID, err := uuid.Parse(h.GetVoyageId())
+	if err != nil {
+		return api.Hold{}, fmt.Errorf("voyage id %q: %w", h.GetVoyageId(), err)
+	}
+	cabins := make([]api.CabinClaim, len(h.GetCabins()))
+	for i, c := range h.GetCabins() {
+		classID, err := uuid.Parse(c.GetCabinClassId())
+		if err != nil {
+			return api.Hold{}, fmt.Errorf("cabin class id %q: %w", c.GetCabinClassId(), err)
+		}
+		cabins[i] = api.CabinClaim{CabinClassId: classID, Cabins: c.GetCabins()}
+	}
+	return api.Hold{
+		Id:           id,
+		VoyageId:     voyageID,
+		Cabins:       cabins,
+		ExpiresAt:    h.GetExpiresAt().AsTime(),
+		ExpiresAtGsd: h.GetExpiresAtGsd(),
+	}, nil
 }

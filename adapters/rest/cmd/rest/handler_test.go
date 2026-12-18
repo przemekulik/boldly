@@ -53,21 +53,40 @@ func TestErrorsAreProblemDetails(t *testing.T) {
 		name       string
 		method     string // "" means GET
 		path       string
+		key        string // Idempotency-Key; "" means none
+		body       string // JSON request body; "" means none
 		wantStatus int
 		wantDetail string // text the detail must contain
 	}{
-		{name: "id that is not a UUID gives 400", path: "/v1/voyages/abc", wantStatus: 400, wantDetail: "id"},
+		{name: "id that is not a UUID gives 400 saying so", path: "/v1/voyages/abc", wantStatus: 400, wantDetail: "id: string doesn't match the format \"uuid\" (not a UUID)"},
+		{name: "UUID in the body that isn't one gives 400 naming the field", method: "POST", path: "/v1/holds", key: "k",
+			body:       `{"voyageId":"abc","cabins":[{"cabinClassId":"00000004-0000-7000-8000-000000000001","cabins":1}]}`,
+			wantStatus: 400, wantDetail: "voyageId: string doesn't match the format \"uuid\" (not a UUID)"},
 		{name: "page size that is not a number gives 400", path: "/v1/voyages?pageSize=abc", wantStatus: 400, wantDetail: "pageSize"},
 		{name: "unknown address gives 404", path: "/v1/starships", wantStatus: 404, wantDetail: "/v1/starships"},
 		{name: "wrong method on an address that exists gives 405", method: "POST", path: "/v1/voyages",
 			wantStatus: 405, wantDetail: "POST is not allowed at /v1/voyages"},
 		{name: "page size below the contract's minimum gives 400 in the API's names", path: "/v1/voyages?pageSize=-1",
 			wantStatus: 400, wantDetail: "pageSize: number must be at least 0"},
+		{name: "missing required header gives 400 saying it is missing", method: "POST", path: "/v1/holds",
+			body: holdBody, wantStatus: 400, wantDetail: "Idempotency-Key is missing"},
+		{name: "missing body gives 400 saying it is missing", method: "POST", path: "/v1/holds", key: "k",
+			wantStatus: 400, wantDetail: "the request body is missing"},
+		{name: "field in the body that breaks a rule gives 400 naming the field", method: "POST", path: "/v1/holds", key: "k",
+			body:       `{"voyageId":"00000003-0000-7000-8000-000000000002","cabins":[{"cabinClassId":"00000004-0000-7000-8000-000000000001","cabins":0}]}`,
+			wantStatus: 400, wantDetail: "cabins.0.cabins: number must be at least 1"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			r := httptest.NewRequest(cmp.Or(tt.method, "GET"), tt.path, strings.NewReader(tt.body))
+			if tt.body != "" {
+				r.Header.Set("Content-Type", "application/json")
+			}
+			if tt.key != "" {
+				r.Header.Set("Idempotency-Key", tt.key)
+			}
 			w := httptest.NewRecorder()
-			newHandler(slog.New(slog.DiscardHandler), nil).ServeHTTP(w, httptest.NewRequest(cmp.Or(tt.method, "GET"), tt.path, nil))
+			newHandler(slog.New(slog.DiscardHandler), nil).ServeHTTP(w, r)
 
 			if w.Code != tt.wantStatus {
 				t.Errorf("got status %d, want %d", w.Code, tt.wantStatus)

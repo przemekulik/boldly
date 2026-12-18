@@ -72,10 +72,12 @@ func (s server) GetVoyage(ctx context.Context, req api.GetVoyageRequestObject) (
 			return api.GetVoyage404ApplicationProblemPlusJSONResponse{
 				NotFoundApplicationProblemPlusJSONResponse: api.NotFoundApplicationProblemPlusJSONResponse(problem),
 			}, nil
-		default: // 400
+		case problem.Status == http.StatusBadRequest:
 			return api.GetVoyage400ApplicationProblemPlusJSONResponse{
 				BadRequestApplicationProblemPlusJSONResponse: api.BadRequestApplicationProblemPlusJSONResponse(problem),
 			}, nil
+		default: // a status openapi.yaml doesn't promise here, e.g. 409: the engine broke the contract, our fault
+			return nil, fmt.Errorf("get voyage %s from the engine: %w", req.Id, err)
 		}
 	}
 
@@ -101,10 +103,12 @@ func (s server) GetVoyageAvailability(ctx context.Context, req api.GetVoyageAvai
 			return api.GetVoyageAvailability404ApplicationProblemPlusJSONResponse{
 				NotFoundApplicationProblemPlusJSONResponse: api.NotFoundApplicationProblemPlusJSONResponse(problem),
 			}, nil
-		default: // 400
+		case problem.Status == http.StatusBadRequest:
 			return api.GetVoyageAvailability400ApplicationProblemPlusJSONResponse{
 				BadRequestApplicationProblemPlusJSONResponse: api.BadRequestApplicationProblemPlusJSONResponse(problem),
 			}, nil
+		default: // a status openapi.yaml doesn't promise here: our fault, as in GetVoyage
+			return nil, fmt.Errorf("get availability of voyage %s from the engine: %w", req.Id, err)
 		}
 	}
 
