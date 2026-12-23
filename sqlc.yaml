@@ -3,7 +3,7 @@ sql:
   - engine: postgresql
     # sqlc learns the tables from our migrations; it ignores the "-- +goose Down" parts.
     schema: engine/migrations
-    # One .sql file per bounded context (catalog.sql, inventory.sql; booking.sql later).
+    # One .sql file per bounded context (catalog.sql, inventory.sql, booking.sql, …).
     queries: engine/queries
     gen:
       go:

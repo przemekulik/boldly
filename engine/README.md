@@ -21,6 +21,11 @@ Today:
 In the background, it releases expired holds every 30 seconds
 ([ADR 0012](../docs/adr/0012-booking-core.md)).
 
+Every change, and every read of a hold or booking, adds an audit record
+([ADR 0007](../docs/adr/0007-logging-and-audit.md)). Every change to a hold or booking also adds an event, which nothing
+publishes before phase 8 ([ADR 0013](../docs/adr/0013-events-outbox.md)). A request may have at most 1 MB and must
+arrive within 15 seconds.
+
 Beside it, `GET /readyz` (200 when PostgreSQL answers, else 503) and `GET /livez` (200 while it runs) answer
 compose and, later, Kubernetes ([ADR 0015](../docs/adr/0015-health-checks.md)).
 
@@ -31,15 +36,17 @@ compose and, later, Kubernetes ([ADR 0015](../docs/adr/0015-health-checks.md)).
 | `internal/catalog/` | The catalog: voyages, starships, cabin classes, destinations ([glossary](../docs/glossary.md)) |
 | `internal/inventory/` | Inventory: cabins left per voyage and cabin class, places left per trek; placing holds and releasing expired ones |
 | `internal/pricing/` | Pricing: fares and trek prices in CRD, EUR and USD |
-| `internal/booking/` | Bookings, their cabins and travellers (personal data) |
+| `internal/booking/` | Bookings: confirming a hold, cancelling, and their cabins, treks, prices and travellers (personal data) |
 | `internal/customer/` | Customers: the accounts that make and pay for bookings (personal data) |
+| `internal/audit/` | Writes audit records |
+| `internal/outbox/` | Writes events to the outbox table |
 | `internal/rpcerr/` | Error answers to engine calls, the same in every module |
 | `internal/gsd/` | Galactic Standard Date, the story's date format |
 | `internal/db/` | Generated: Go code for the SQL queries |
 | `internal/testdb/` | Tests only: a throw-away PostgreSQL in Docker |
 | `migrations/` | The tables, one numbered SQL file per change |
 | `queries/` | The SQL queries the engine runs |
-| `seeds/` | The demo data |
+| `seeds/` | The demo data, one file per scenario pack; every other pack adds to `baseline.sql` ([ADR 0014](../docs/adr/0014-demo-reset.md)) |
 
 ## Run and test only the engine
 | Task | What it does |

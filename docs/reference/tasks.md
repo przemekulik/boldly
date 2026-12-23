@@ -19,7 +19,7 @@ tasks are in a `Taskfile.yaml` in its folder.
 ## Demo data (`demo`)
 | Task | What it does |
 |---|---|
-| `task demo:reset` | **Delete all data** and tables, build the tables again and load fresh demo data, dates counted from today. `PACK=…` picks a scenario pack (default `baseline`; the packs are the files in `engine/seeds/`). `TODAY=2026-12-01` counts from that day instead, e.g. to rehearse a demo. Why it rebuilds: [ADR 0014](../adr/0014-demo-reset.md). |
+| `task demo:reset` | **Delete all data** and tables, build the tables again and load fresh demo data, dates counted from today. `PACK=…` picks a scenario pack: `baseline` (the default: every cabin free) or `peak-season` (nearly full ships, 136 bookings, higher prices). `TODAY=2026-12-01` counts from that day instead, e.g. to rehearse a demo. Why it rebuilds: [ADR 0014](../adr/0014-demo-reset.md). |
 
 ## Database (`db`)
 | Task | What it does |

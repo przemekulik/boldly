@@ -112,6 +112,8 @@ All four consumer types are in scope, phased in below.
 
 ## Roadmap (each phase ends demoable)
 
+Done so far: phases 0, 1 and 2.
+
 | # | Phase | Outcome |
 |---|---|---|
 | 0 | Foundations | new repo, name, domain glossary, monorepo layout, `mise` tool pins, Taskfile, ADRs |

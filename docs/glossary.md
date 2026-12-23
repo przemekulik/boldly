@@ -31,8 +31,8 @@ personal). It decides what is audited and what never goes into logs: see [ADR 00
 |---|---|---|
 | **Booking** | personal | A confirmed purchase: one voyage, one or more cabins, travellers, optional treks. Created by **confirming** a hold. |
 | **Booking reference** | personal | Human-friendly booking ID shown to guests (e.g. `BLD-7Q4K2`). |
-| **Idempotency key** | internal | Client-supplied key so a retried "confirm" never creates two bookings. |
-| **Cancellation** | personal | Ending a booking; releases inventory and may trigger a refund. |
+| **Idempotency key** | internal | Client-supplied key so a retried request never places two holds or makes two bookings. |
+| **Cancellation** | personal | Ending a booking, possible until the voyage departs; releases inventory. Free of charge, because there are no payments yet. |
 
 ## Customer: who travels
 | Term | Class | Meaning | Not to be confused with |
@@ -47,9 +47,9 @@ personal). It decides what is audited and what never goes into logs: see [ADR 00
 | Term | Class | Meaning |
 |---|---|---|
 | **Fare** | public | The base price of one cabin of a class on a voyage, set in each currency. |
-| **Quote** | personal | A computed total for a would-be booking (fare × cabins + treks − discounts), valid until an expiry. |
+| **Quote** | personal | A computed total for a would-be booking (fare × cabins + treks − discounts), valid until an expiry. Not built: a hold does this job for now (ADR 0020). |
 | **Currency** | public | Credits (`CRD`, in-universe) plus EUR and USD. Amounts are stored as integer minor units: hundredths, for credits too. |
-| **Dynamic pricing** | internal | Fare adjustment from load factor and time to departure. |
+| **Dynamic pricing** | internal | Fare adjustment from load factor and time to departure. Not built yet. |
 
 ## Partners: B2B sales
 | Term | Class | Meaning |

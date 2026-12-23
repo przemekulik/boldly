@@ -50,7 +50,7 @@ task gen
 | You changed | Tool | It writes |
 |---|---|---|
 | `proto/` (the engine's contract) | Buf | `gen/go/` |
-| `engine/queries/` (SQL) | sqlc | `engine/internal/db/` |
+| `engine/queries/` or `engine/migrations/` (SQL) | sqlc | `engine/internal/db/` |
 | `adapters/rest/openapi.yaml` (the REST contract) | oapi-codegen | `adapters/rest/internal/api/` |
 
 `task gen` checks each description first and stops if it breaks a rule. Commit the generated files together with

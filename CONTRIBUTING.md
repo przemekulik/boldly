@@ -2,7 +2,7 @@
 
 For people who want to help: how to contribute while Boldly is young.
 
-Boldly is early: phase 1 of 12 in the [plan](docs/PLAN.md). Designs still change quickly, so:
+Boldly is early: 2 of 12 phases in the [plan](docs/PLAN.md) are done. Designs still change quickly, so:
 
 1. **Talk before you code.** Comment on an issue, or open one, and wait for a reply before you start.
    We may already be working on it, or plan to solve it differently. Pull requests that weren't

@@ -1,6 +1,6 @@
 # Set up your machine
 
-For developers and presenters: what your computer needs before the [quick start](../README.md#quick-start) works.
+For developers and presenters: what your computer needs before the [quick start](../../README.md#quick-start) works.
 Back to [all pages](../README.md).
 
 Boldly is developed and tested on **macOS (Apple silicon) with zsh**. Linux should work as is; on Windows, use WSL2.

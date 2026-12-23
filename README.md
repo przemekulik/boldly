@@ -13,8 +13,9 @@ client  ──►  adapter (REST; later GraphQL, MCP, …)  ──►  engine  �
 The **engine** holds all business logic and the data. Each **adapter** offers the engine in one API style.
 [How Boldly works](docs/concepts/how-it-works.md) explains the programs and how a request travels through them.
 
-> Status: Phase 1 (walking skeleton) is done: the engine and the REST adapter work, run in containers, and CI checks
-> every change and publishes their images. Next: phase 2, bookings. See the [plan](docs/PLAN.md).
+> Status: Phases 1 and 2 are done. Through the REST API you can browse voyages, see what is free and what it costs, hold
+> cabins and shore excursions, book them and cancel. There is no sign-in yet (phase 6), so run it on your own machine
+> only. Next: phase 3, the public website. See the [plan](docs/PLAN.md).
 
 ## Quick start
 Your machine needs Docker and mise first: see [Set up your machine](docs/start/setup.md).
