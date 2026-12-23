@@ -1,6 +1,7 @@
 # 0007: Logging and audit
 
-- Status: accepted (amended 2026-11-26: `trace_id` following W3C Trace Context, to match the plan's trace propagation)
+- Status: accepted (amended 2026-11-26: `trace_id` following W3C Trace Context, to match the plan's trace propagation;
+  amended 2026-12-23: the engine's own actions, such as releasing expired holds)
 - Date: 2026-11-20
 
 ## Context
@@ -82,10 +83,10 @@ change.
 |---|---|
 | `time` | when, in UTC |
 | `action` | fixed name made of glossary words, e.g. `booking.cancel`, `travel_document.read` |
-| `actor` | who actually did it, e.g. `client:ai-concierge` |
+| `actor` | who actually did it, e.g. `client:ai-concierge`, or `engine:hold-expiry` for the engine's own actions |
 | `authorized_by` | whose rights the action used, e.g. `customer:4f1c…`. Equal to `actor` when people act for themselves. It does not mean anyone clicked "approve" |
 | `target` | the record's type and id, never its contents, e.g. `booking:BLD-7Q4K2` |
-| `via` | the adapter the request came through: `rest`, `graphql`, `mcp`, … |
+| `via` | the adapter the request came through: `rest`, `graphql`, `mcp`, …; `engine` when there was no request |
 | `trace_id` | links the record to the access and application lines of the same request, in every program |
 
 **Each record names its fields from its own point of view.** A login token calls the person it is about the
@@ -95,6 +96,11 @@ identity enters the engine.
 **Where `actor` and `authorized_by` come from:** the verified identity that the edge (the adapter or the gateway,
 per `BOLDLY_<ADAPTER>_AUTH_MODE`) passes to the engine after checking the login token. Never from fields the client fills in.
 The engine never sees tokens; how identity is passed is decided in the identity phase (phase 6).
+
+**The engine's own actions** have no request and no person behind them, e.g. releasing a hold whose time is up
+(ADR 0012). Their record names the engine task that acted: `actor` and `authorized_by` are both `engine:<task>`
+(`engine:hold-expiry`), and `via` is `engine`. Naming the hold's customer instead would claim they did something
+they didn't, and an audit record must say who actually acted.
 
 **Protection:**
 - The record is written **in the same transaction** as the change, so it exists only if the change happened.
@@ -124,6 +130,8 @@ gateway is in front of it.
 - Phase 1 builds the JSON logs, `BOLDLY_ENGINE_LOG_LEVEL`, the access log with `trace_id`, and `input.rejected`.
   Audit records come in phase 2; `access.denied` and real identities in phase 6; shipping to Loki in phase 5.
 - Until phase 6, `actor` and `authorized_by` hold placeholders.
+- The engine's own actions have no request to link to, so their `trace_id` is all zeros until phase 5 gives each
+  background round its own trace.
 - The engine trusts that its callers have checked the login token. This is safe only while nobody else can reach
   the engine; east-west security (phase 12) enforces that.
 - The access line uses OpenTelemetry's names where one exists (`http.request.method`, `url.path`,
