@@ -10,6 +10,47 @@ import (
 	"time"
 )
 
+const countBookingGuestRoom = `-- name: CountBookingGuestRoom :one
+SELECT coalesce(sum(b.cabins * c.guests_per_cabin), 0)::bigint
+FROM booking_cabin b
+JOIN cabin_class c ON c.id = b.cabin_class_id
+WHERE b.booking_id = $1
+`
+
+// How many guests the booking's cabins have room for, over all its cabin classes.
+func (q *Queries) CountBookingGuestRoom(ctx context.Context, bookingID string) (int64, error) {
+	row := q.db.QueryRow(ctx, countBookingGuestRoom, bookingID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const getBookingByHold = `-- name: GetBookingByHold :one
+SELECT id, reference, voyage_id, idempotency_key, confirmed_at FROM booking WHERE hold_id = $1
+`
+
+type GetBookingByHoldRow struct {
+	ID             string
+	Reference      string
+	VoyageID       string
+	IdempotencyKey string
+	ConfirmedAt    time.Time
+}
+
+// The booking a hold became, to compare it with a retry.
+func (q *Queries) GetBookingByHold(ctx context.Context, holdID string) (GetBookingByHoldRow, error) {
+	row := q.db.QueryRow(ctx, getBookingByHold, holdID)
+	var i GetBookingByHoldRow
+	err := row.Scan(
+		&i.ID,
+		&i.Reference,
+		&i.VoyageID,
+		&i.IdempotencyKey,
+		&i.ConfirmedAt,
+	)
+	return i, err
+}
+
 const insertBooking = `-- name: InsertBooking :one
 
 INSERT INTO booking (reference, customer_id, voyage_id, hold_id, idempotency_key)
@@ -46,4 +87,104 @@ func (q *Queries) InsertBooking(ctx context.Context, arg InsertBookingParams) (I
 	var i InsertBookingRow
 	err := row.Scan(&i.ID, &i.Reference, &i.ConfirmedAt)
 	return i, err
+}
+
+const insertBookingCabin = `-- name: InsertBookingCabin :exec
+INSERT INTO booking_cabin (booking_id, cabin_class_id, cabins)
+VALUES ($1, $2, $3)
+`
+
+type InsertBookingCabinParams struct {
+	BookingID    string
+	CabinClassID string
+	Cabins       int32
+}
+
+func (q *Queries) InsertBookingCabin(ctx context.Context, arg InsertBookingCabinParams) error {
+	_, err := q.db.Exec(ctx, insertBookingCabin, arg.BookingID, arg.CabinClassID, arg.Cabins)
+	return err
+}
+
+const insertTraveller = `-- name: InsertTraveller :exec
+INSERT INTO traveller (booking_id, seq, given_name, family_name)
+VALUES ($1, $2, $3, nullif($4::text, ''))
+`
+
+type InsertTravellerParams struct {
+	BookingID  string
+	Seq        int32
+	GivenName  string
+	FamilyName string
+}
+
+// An empty family name means none, which the table stores as NULL.
+func (q *Queries) InsertTraveller(ctx context.Context, arg InsertTravellerParams) error {
+	_, err := q.db.Exec(ctx, insertTraveller,
+		arg.BookingID,
+		arg.Seq,
+		arg.GivenName,
+		arg.FamilyName,
+	)
+	return err
+}
+
+const listBookingCabins = `-- name: ListBookingCabins :many
+SELECT cabin_class_id, cabins FROM booking_cabin WHERE booking_id = $1 ORDER BY cabin_class_id
+`
+
+type ListBookingCabinsRow struct {
+	CabinClassID string
+	Cabins       int32
+}
+
+// One row per cabin class, in class ID order.
+func (q *Queries) ListBookingCabins(ctx context.Context, bookingID string) ([]ListBookingCabinsRow, error) {
+	rows, err := q.db.Query(ctx, listBookingCabins, bookingID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListBookingCabinsRow
+	for rows.Next() {
+		var i ListBookingCabinsRow
+		if err := rows.Scan(&i.CabinClassID, &i.Cabins); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTravellers = `-- name: ListTravellers :many
+SELECT given_name, coalesce(family_name, '')::text AS family_name FROM traveller
+WHERE booking_id = $1 ORDER BY seq
+`
+
+type ListTravellersRow struct {
+	GivenName  string
+	FamilyName string
+}
+
+// In the order the customer gave them. No family name comes back as ”.
+func (q *Queries) ListTravellers(ctx context.Context, bookingID string) ([]ListTravellersRow, error) {
+	rows, err := q.db.Query(ctx, listTravellers, bookingID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTravellersRow
+	for rows.Next() {
+		var i ListTravellersRow
+		if err := rows.Scan(&i.GivenName, &i.FamilyName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

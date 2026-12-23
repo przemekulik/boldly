@@ -186,6 +186,17 @@ func TestInventoryOverHTTP(t *testing.T) {
 	}
 }
 
+// The router serves BookingService too: without a customer, ConfirmHold itself answers 401 (an unknown address: 404).
+func TestBookingOverHTTP(t *testing.T) {
+	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded), 15*time.Minute, discard))
+	defer server.Close()
+
+	status, got := post(t, server.URL+"/boldly.booking.v1.BookingService/ConfirmHold", `{}`)
+	if status != http.StatusUnauthorized || got.Code != "unauthenticated" {
+		t.Errorf("got HTTP status %d, code %q; want 401 unauthenticated", status, got.Code)
+	}
+}
+
 // /readyz runs the real check, pool.Ping, against the test database: Postgres answers, so the engine is ready. It
 // writes no log line (ADR 0015 rule 5).
 func TestReadyWhenPostgresAnswersGivesReadyAndNoLogLine(t *testing.T) {

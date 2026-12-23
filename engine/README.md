@@ -11,7 +11,8 @@ Today:
 - [catalog](../proto/boldly/catalog/v1/catalog.proto): `ListVoyages` (one page of voyages) and `GetVoyage` (one
   voyage by its ID), each with its starship's cabin classes;
 - [inventory](../proto/boldly/inventory/v1/inventory.proto): `GetVoyageAvailability` (cabins left per cabin
-  class) and `PlaceHold` (claims cabins for a customer for a while).
+  class) and `PlaceHold` (claims cabins for a customer for a while);
+- [booking](../proto/boldly/booking/v1/booking.proto): `ConfirmHold` (turns a hold into a booking).
 
 In the background, it releases expired holds every 30 seconds
 ([ADR 0012](../docs/adr/0012-booking-core.md)).
@@ -25,7 +26,7 @@ compose and, later, Kubernetes ([ADR 0015](../docs/adr/0015-health-checks.md)).
 | `cmd/engine/` | The program: start-up, settings, stopping cleanly |
 | `internal/catalog/` | The catalog: voyages, starships, cabin classes, destinations ([glossary](../docs/glossary.md)) |
 | `internal/inventory/` | Inventory: cabins left per voyage and cabin class; placing holds and releasing expired ones |
-| `internal/booking/` | Bookings, their cabins and travellers (personal data); so far only their tables |
+| `internal/booking/` | Bookings, their cabins and travellers (personal data) |
 | `internal/customer/` | Customers: the accounts that make and pay for bookings (personal data) |
 | `internal/rpcerr/` | Error answers to engine calls, the same in every module |
 | `internal/gsd/` | Galactic Standard Date, the story's date format |

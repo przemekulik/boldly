@@ -10,9 +10,11 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/przemekulik/boldly/engine/internal/booking"
 	"github.com/przemekulik/boldly/engine/internal/catalog"
 	"github.com/przemekulik/boldly/engine/internal/db"
 	"github.com/przemekulik/boldly/engine/internal/inventory"
+	"github.com/przemekulik/boldly/gen/go/boldly/booking/v1/bookingv1connect"
 	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
 	"github.com/przemekulik/boldly/gen/go/boldly/inventory/v1/inventoryv1connect"
 	"github.com/przemekulik/boldly/internal/health"
@@ -32,6 +34,7 @@ func newHandler(pool *pgxpool.Pool, holdTTL time.Duration, logger *slog.Logger) 
 	// The same for inventory: its address prefix is /boldly.inventory.v1.InventoryService/. It gets the pool
 	// itself, not only the queries, because placing a hold needs a transaction.
 	mux.Handle(inventoryv1connect.NewInventoryServiceHandler(inventory.NewService(pool, holdTTL, logger)))
+	mux.Handle(bookingv1connect.NewBookingServiceHandler(booking.NewService(pool, logger)))
 
 	// root comes first: health calls go straight to their handler, every other request through the access log to
 	// mux. Health calls stay out of the access log because compose asks every few seconds (ADR 0015 rule 5).

@@ -7,3 +7,32 @@ INSERT INTO booking (reference, customer_id, voyage_id, hold_id, idempotency_key
 VALUES (sqlc.arg(reference), sqlc.arg(customer_id), sqlc.arg(voyage_id), sqlc.arg(hold_id), sqlc.arg(idempotency_key))
 ON CONFLICT (reference) DO NOTHING
 RETURNING id, reference, confirmed_at;
+
+-- name: InsertBookingCabin :exec
+INSERT INTO booking_cabin (booking_id, cabin_class_id, cabins)
+VALUES (sqlc.arg(booking_id), sqlc.arg(cabin_class_id), sqlc.arg(cabins));
+
+-- name: InsertTraveller :exec
+-- An empty family name means none, which the table stores as NULL.
+INSERT INTO traveller (booking_id, seq, given_name, family_name)
+VALUES (sqlc.arg(booking_id), sqlc.arg(seq), sqlc.arg(given_name), nullif(sqlc.arg(family_name)::text, ''));
+
+-- name: CountBookingGuestRoom :one
+-- How many guests the booking's cabins have room for, over all its cabin classes.
+SELECT coalesce(sum(b.cabins * c.guests_per_cabin), 0)::bigint
+FROM booking_cabin b
+JOIN cabin_class c ON c.id = b.cabin_class_id
+WHERE b.booking_id = sqlc.arg(booking_id);
+
+-- name: GetBookingByHold :one
+-- The booking a hold became, to compare it with a retry.
+SELECT id, reference, voyage_id, idempotency_key, confirmed_at FROM booking WHERE hold_id = sqlc.arg(hold_id);
+
+-- name: ListBookingCabins :many
+-- One row per cabin class, in class ID order.
+SELECT cabin_class_id, cabins FROM booking_cabin WHERE booking_id = sqlc.arg(booking_id) ORDER BY cabin_class_id;
+
+-- name: ListTravellers :many
+-- In the order the customer gave them. No family name comes back as ''.
+SELECT given_name, coalesce(family_name, '')::text AS family_name FROM traveller
+WHERE booking_id = sqlc.arg(booking_id) ORDER BY seq;
