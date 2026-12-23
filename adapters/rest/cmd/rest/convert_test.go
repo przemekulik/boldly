@@ -66,7 +66,7 @@ func TestToVoyage(t *testing.T) {
 		DepartsAtGsd: "3026.967",
 		ReturnsAt:    returns,
 		ReturnsAtGsd: "3027.006",
-		Status:       api.Delayed,
+		Status:       api.VoyageStatusDelayed,
 		Itinerary: []api.PortCall{{
 			Destination: api.Destination{Id: uuid.MustParse(destinationID), Name: "Starbase Polaris", Kind: api.Station},
 			ArrivesAt:   departs.Add(48 * time.Hour), ArrivesAtGsd: "3026.972",

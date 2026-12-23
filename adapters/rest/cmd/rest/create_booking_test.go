@@ -49,13 +49,15 @@ func TestCreateBookingGives201WithBookingAndPassesRequestOn(t *testing.T) {
 		Travellers:     travellers,
 		ConfirmedAt:    timestamppb.New(time.Date(2026, 12, 23, 11, 45, 0, 0, time.UTC)),
 		ConfirmedAtGsd: "3026.976",
+		Status:         bookingv1.BookingStatus_BOOKING_STATUS_CONFIRMED,
 	}}
 
 	w := postBooking(engine, "key-1", bookingBody)
 
-	// The whole answer, so a field that goes missing shows up; Oru has no familyName, not an empty one.
+	// The whole answer, so a field that goes missing shows up. Oru has no familyName, not an empty one, and a
+	// confirmed booking no cancelledAt.
 	want := `{"cabins":[{"cabinClassId":"` + cabinClassID + `","cabins":1}],` +
-		`"confirmedAt":"2026-12-23T11:45:00Z","confirmedAtGsd":"3026.976","reference":"BLD-7Q4K2",` +
+		`"confirmedAt":"2026-12-23T11:45:00Z","confirmedAtGsd":"3026.976","reference":"BLD-7Q4K2","status":"confirmed",` +
 		`"travellers":[{"familyName":"Marsh","givenName":"Elena"},{"givenName":"Oru"}],"voyageId":"` + voyageID + `"}`
 	if got := strings.TrimSpace(w.Body.String()); w.Code != http.StatusCreated || got != want {
 		t.Errorf("got %d %s, want 201 %s", w.Code, got, want)

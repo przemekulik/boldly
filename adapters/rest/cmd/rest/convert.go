@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -129,12 +130,21 @@ func toHold(h *inventoryv1.Hold) (api.Hold, error) {
 	}, nil
 }
 
-// toBooking turns a booking from the engine into the REST shape. Like toVoyage, it fails only if the engine sent an
-// ID that isn't a UUID: our fault, not the client's.
+// toBooking turns a booking from the engine into the REST shape. Like toVoyage, it fails only if the engine sent
+// something the REST API can't show (an ID that isn't a UUID, an unknown status): our fault, not the client's.
 func toBooking(b *bookingv1.Booking) (api.Booking, error) {
 	voyageID, err := uuid.Parse(b.GetVoyageId())
 	if err != nil {
 		return api.Booking{}, fmt.Errorf("voyage id %q: %w", b.GetVoyageId(), err)
+	}
+	status := api.BookingStatus(enumWord(b.GetStatus().String(), "BOOKING_STATUS_"))
+	if !status.Valid() {
+		return api.Booking{}, fmt.Errorf("booking %s has status %s, which the REST API doesn't know",
+			b.GetReference(), b.GetStatus())
+	}
+	var cancelledAt *time.Time // nil, so left out of the JSON, unless the booking is cancelled
+	if b.GetCancelledAt() != nil {
+		cancelledAt = new(b.GetCancelledAt().AsTime())
 	}
 	cabins := make([]api.CabinClaim, len(b.GetCabins()))
 	for i, c := range b.GetCabins() {
@@ -151,10 +161,13 @@ func toBooking(b *bookingv1.Booking) (api.Booking, error) {
 	}
 	return api.Booking{
 		Reference:      b.GetReference(),
+		Status:         status,
 		VoyageId:       voyageID,
 		Cabins:         cabins,
 		Travellers:     travellers,
 		ConfirmedAt:    b.GetConfirmedAt().AsTime(),
 		ConfirmedAtGsd: b.GetConfirmedAtGsd(),
+		CancelledAt:    cancelledAt,
+		CancelledAtGsd: b.CancelledAtGsd, // a pointer on both sides: nil, left out, stays nil
 	}, nil
 }

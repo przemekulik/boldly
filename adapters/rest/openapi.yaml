@@ -2,10 +2,11 @@
 openapi: 3.0.3
 info:
   title: Boldly REST API
-  version: 1.3.0
+  version: 1.4.0
   description: |
     Boldly runs expedition cruises to the frontier of space. This API lists its voyages and the cabins still free
-    on each, holds cabins for a customer while they fill in the details, and turns the hold into a booking.
+    on each, holds cabins for a customer while they fill in the details, turns the hold into a booking, and
+    cancels bookings.
   contact:
     name: Boldly API team
     email: api@boldly.example
@@ -22,7 +23,7 @@ tags:
   - name: holds
     description: Cabins kept for a customer for a short time, while they finish booking.
   - name: bookings
-    description: Confirmed purchases, each made from a hold.
+    description: Purchases, each made by confirming a hold.
 
 paths:
   /v1/voyages:
@@ -234,6 +235,50 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/KeyReused"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /v1/bookings/{reference}/cancellation:
+    put:
+      operationId: cancelBooking
+      tags: [bookings]
+      summary: Cancel a booking
+      description: |
+        Cancels one of the customer's bookings and puts its cabins back on sale. This is possible until the voyage
+        departs, and can't be undone. The booking is kept, with the status cancelled.
+
+        Retries are safe and need no Idempotency-Key: cancelling a cancelled booking changes nothing and gives the
+        same answer, also after departure.
+      security:
+        - customer: []
+      parameters:
+        - name: reference
+          in: path
+          required: true
+          description: The booking's reference, exactly as the API gave it (capital letters).
+          schema:
+            type: string
+            pattern: "^BLD-[0-9A-HJKMNP-TV-Z]{5}$"
+          example: BLD-7Q4K2
+      responses:
+        "200":
+          description: The cancelled booking, whether this request or an earlier one cancelled it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/InternalError"
         "503":
@@ -491,9 +536,9 @@ components:
           example: Marsh
 
     Booking:
-      description: A confirmed purchase of cabins on one voyage.
+      description: A purchase of cabins on one voyage. A cancelled one is kept, with its cabins and travellers.
       type: object
-      required: [reference, voyageId, cabins, travellers, confirmedAt, confirmedAtGsd]
+      required: [reference, status, voyageId, cabins, travellers, confirmedAt, confirmedAtGsd]
       properties:
         reference:
           type: string
@@ -501,6 +546,9 @@ components:
             The booking's ID, short enough to read out. It never has the letters I, L, O or U, which are easily
             misread. It is not a secret: knowing it gives no access to the booking.
           example: BLD-7Q4K2
+        status:
+          type: string
+          enum: [confirmed, cancelled]
         voyageId:
           type: string
           format: uuid
@@ -521,6 +569,14 @@ components:
         confirmedAtGsd:
           type: string
           description: confirmedAt as a Galactic Standard Date.
+          example: "3026.976"
+        cancelledAt:
+          type: string
+          format: date-time
+          description: Only on a cancelled booking.
+        cancelledAtGsd:
+          type: string
+          description: cancelledAt as a Galactic Standard Date; only on a cancelled booking.
           example: "3026.976"
 
     PortCall:
@@ -604,7 +660,7 @@ components:
     Conflict:
       description: |
         The request is valid, but the current state doesn't allow it: e.g. too few cabins are left, the hold has
-        expired or is already confirmed, or the voyage can no longer be booked. Nothing was changed.
+        expired or is already confirmed, or the voyage can no longer be booked or has departed. Nothing was changed.
       content:
         application/problem+json:
           schema:
