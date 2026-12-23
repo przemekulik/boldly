@@ -21,6 +21,22 @@ type AuditRecord struct {
 	TraceID      string
 }
 
+type Booking struct {
+	ID             string
+	Reference      string
+	CustomerID     string
+	VoyageID       string
+	HoldID         string
+	IdempotencyKey string
+	ConfirmedAt    time.Time
+}
+
+type BookingCabin struct {
+	BookingID    string
+	CabinClassID string
+	Cabins       int32
+}
+
 type CabinClass struct {
 	ID             string
 	StarshipID     string
@@ -87,6 +103,14 @@ type Starship struct {
 	ID       string
 	Name     string
 	Registry string
+}
+
+type Traveller struct {
+	ID         string
+	BookingID  string
+	Seq        int32
+	GivenName  string
+	FamilyName pgtype.Text
 }
 
 type Voyage struct {
