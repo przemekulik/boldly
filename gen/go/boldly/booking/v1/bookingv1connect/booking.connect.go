@@ -41,6 +41,9 @@ const (
 	// BookingServiceCancelBookingProcedure is the fully-qualified name of the BookingService's
 	// CancelBooking RPC.
 	BookingServiceCancelBookingProcedure = "/boldly.booking.v1.BookingService/CancelBooking"
+	// BookingServiceGetBookingProcedure is the fully-qualified name of the BookingService's GetBooking
+	// RPC.
+	BookingServiceGetBookingProcedure = "/boldly.booking.v1.BookingService/GetBooking"
 )
 
 // BookingServiceClient is a client for the boldly.booking.v1.BookingService service.
@@ -56,6 +59,10 @@ type BookingServiceClient interface {
 	// FAILED_PRECONDITION (the voyage has departed). Safe to repeat: a booking that is already cancelled is returned as
 	// it is, also after departure.
 	CancelBooking(context.Context, *connect.Request[v1.CancelBookingRequest]) (*connect.Response[v1.CancelBookingResponse], error)
+	// Gives the customer's booking, also a cancelled one. Fails with INVALID_ARGUMENT (not a booking reference),
+	// UNAUTHENTICATED (no customer) and NOT_FOUND (unknown booking, or another customer's). Not marked
+	// NO_SIDE_EFFECTS, because every read of personal data is audited and never cached (ADR 0005).
+	GetBooking(context.Context, *connect.Request[v1.GetBookingRequest]) (*connect.Response[v1.GetBookingResponse], error)
 }
 
 // NewBookingServiceClient constructs a client for the boldly.booking.v1.BookingService service. By
@@ -81,6 +88,12 @@ func NewBookingServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(bookingServiceMethods.ByName("CancelBooking")),
 			connect.WithClientOptions(opts...),
 		),
+		getBooking: connect.NewClient[v1.GetBookingRequest, v1.GetBookingResponse](
+			httpClient,
+			baseURL+BookingServiceGetBookingProcedure,
+			connect.WithSchema(bookingServiceMethods.ByName("GetBooking")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -88,6 +101,7 @@ func NewBookingServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 type bookingServiceClient struct {
 	confirmHold   *connect.Client[v1.ConfirmHoldRequest, v1.ConfirmHoldResponse]
 	cancelBooking *connect.Client[v1.CancelBookingRequest, v1.CancelBookingResponse]
+	getBooking    *connect.Client[v1.GetBookingRequest, v1.GetBookingResponse]
 }
 
 // ConfirmHold calls boldly.booking.v1.BookingService.ConfirmHold.
@@ -98,6 +112,11 @@ func (c *bookingServiceClient) ConfirmHold(ctx context.Context, req *connect.Req
 // CancelBooking calls boldly.booking.v1.BookingService.CancelBooking.
 func (c *bookingServiceClient) CancelBooking(ctx context.Context, req *connect.Request[v1.CancelBookingRequest]) (*connect.Response[v1.CancelBookingResponse], error) {
 	return c.cancelBooking.CallUnary(ctx, req)
+}
+
+// GetBooking calls boldly.booking.v1.BookingService.GetBooking.
+func (c *bookingServiceClient) GetBooking(ctx context.Context, req *connect.Request[v1.GetBookingRequest]) (*connect.Response[v1.GetBookingResponse], error) {
+	return c.getBooking.CallUnary(ctx, req)
 }
 
 // BookingServiceHandler is an implementation of the boldly.booking.v1.BookingService service.
@@ -113,6 +132,10 @@ type BookingServiceHandler interface {
 	// FAILED_PRECONDITION (the voyage has departed). Safe to repeat: a booking that is already cancelled is returned as
 	// it is, also after departure.
 	CancelBooking(context.Context, *connect.Request[v1.CancelBookingRequest]) (*connect.Response[v1.CancelBookingResponse], error)
+	// Gives the customer's booking, also a cancelled one. Fails with INVALID_ARGUMENT (not a booking reference),
+	// UNAUTHENTICATED (no customer) and NOT_FOUND (unknown booking, or another customer's). Not marked
+	// NO_SIDE_EFFECTS, because every read of personal data is audited and never cached (ADR 0005).
+	GetBooking(context.Context, *connect.Request[v1.GetBookingRequest]) (*connect.Response[v1.GetBookingResponse], error)
 }
 
 // NewBookingServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -134,12 +157,20 @@ func NewBookingServiceHandler(svc BookingServiceHandler, opts ...connect.Handler
 		connect.WithSchema(bookingServiceMethods.ByName("CancelBooking")),
 		connect.WithHandlerOptions(opts...),
 	)
+	bookingServiceGetBookingHandler := connect.NewUnaryHandler(
+		BookingServiceGetBookingProcedure,
+		svc.GetBooking,
+		connect.WithSchema(bookingServiceMethods.ByName("GetBooking")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/boldly.booking.v1.BookingService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case BookingServiceConfirmHoldProcedure:
 			bookingServiceConfirmHoldHandler.ServeHTTP(w, r)
 		case BookingServiceCancelBookingProcedure:
 			bookingServiceCancelBookingHandler.ServeHTTP(w, r)
+		case BookingServiceGetBookingProcedure:
+			bookingServiceGetBookingHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -155,4 +186,8 @@ func (UnimplementedBookingServiceHandler) ConfirmHold(context.Context, *connect.
 
 func (UnimplementedBookingServiceHandler) CancelBooking(context.Context, *connect.Request[v1.CancelBookingRequest]) (*connect.Response[v1.CancelBookingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("boldly.booking.v1.BookingService.CancelBooking is not implemented"))
+}
+
+func (UnimplementedBookingServiceHandler) GetBooking(context.Context, *connect.Request[v1.GetBookingRequest]) (*connect.Response[v1.GetBookingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("boldly.booking.v1.BookingService.GetBooking is not implemented"))
 }

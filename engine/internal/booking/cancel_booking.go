@@ -28,8 +28,7 @@ func (s *Service) CancelBooking(
 		return nil, s.errs.RejectCaller(ctx, "no valid caller", err)
 	}
 	reference := req.Msg.GetReference()
-	if !referenceFormat.MatchString(reference) {
-		err := errors.New("reference is not a booking reference")
+	if err := checkReference(reference); err != nil {
 		return nil, s.errs.Reject(ctx, err.Error(), err)
 	}
 

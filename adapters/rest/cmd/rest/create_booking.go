@@ -37,8 +37,10 @@ func (s server) CreateBooking(ctx context.Context, req api.CreateBookingRequestO
 		return nil, err // our fault, as in GetVoyage
 	}
 	// For a retry the engine gives the first booking again, and the client gets the same 201 as the first time.
-	// shortcut: no Location header until GET /v1/bookings/{reference} exists (#21).
-	return api.CreateBooking201JSONResponse(booking), nil
+	return api.CreateBooking201JSONResponse{
+		Body:    booking,
+		Headers: api.CreateBooking201ResponseHeaders{Location: "/v1/bookings/" + booking.Reference},
+	}, nil
 }
 
 // createBookingProblem turns an error from the engine into one of the answers openapi.yaml lists for

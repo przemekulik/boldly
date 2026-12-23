@@ -28,9 +28,13 @@ WHERE b.booking_id = sqlc.arg(booking_id);
 -- The booking a hold became, to compare it with a retry.
 SELECT * FROM booking WHERE hold_id = sqlc.arg(hold_id);
 
+-- name: GetBooking :one
+-- The customer's booking. No row if it doesn't exist or belongs to another customer.
+SELECT * FROM booking WHERE reference = sqlc.arg(reference) AND customer_id = sqlc.arg(customer_id);
+
 -- name: LockBooking :one
--- The customer's booking, locked until the transaction ends: of two requests to cancel it, the second waits here and
--- then reads what the first one saved. No row if it doesn't exist or belongs to another customer.
+-- Like GetBooking, but locked until the transaction ends: of two requests to cancel it, the second waits here and
+-- then reads what the first one saved.
 SELECT * FROM booking
 WHERE reference = sqlc.arg(reference) AND customer_id = sqlc.arg(customer_id)
 FOR UPDATE;

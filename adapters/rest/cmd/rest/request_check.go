@@ -44,6 +44,8 @@ func isUUID(s string) error {
 //   - an address the API doesn't have: 404;
 //   - an address it has, with a method it doesn't (e.g. POST /v1/voyages): 405, with the allowed ones in Allow;
 //   - inputs that break a rule: 400, saying which input and which rule.
+//
+// Around the check, noStoreForCustomers (no_store.go) uses the same contract to keep personal data out of caches.
 func checkRequests(next http.Handler) http.Handler {
 	doc := loadOpenAPI()
 	router, err := gorillamux.NewRouter(doc) // finds which operation of the contract a request is for
@@ -68,7 +70,7 @@ func checkRequests(next http.Handler) http.Handler {
 			}
 		},
 	})
-	return check(next)
+	return noStoreForCustomers(router, check(next))
 }
 
 // loadOpenAPI reads openapi.yaml, which is built into the program (rest.OpenAPI).

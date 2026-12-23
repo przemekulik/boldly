@@ -62,6 +62,9 @@ func TestCreateBookingGives201WithBookingAndPassesRequestOn(t *testing.T) {
 	if got := strings.TrimSpace(w.Body.String()); w.Code != http.StatusCreated || got != want {
 		t.Errorf("got %d %s, want 201 %s", w.Code, got, want)
 	}
+	if got := w.Header().Get("Location"); got != "/v1/bookings/BLD-7Q4K2" {
+		t.Errorf("got Location %q, want the booking's address", got)
+	}
 	wantReq := &bookingv1.ConfirmHoldRequest{HoldId: bookedHold, Travellers: travellers, IdempotencyKey: "key-1"}
 	if diff := cmp.Diff(wantReq, engine.gotConfirm, protocmp.Transform()); diff != "" {
 		t.Errorf("request to the engine (-want +got):\n%s", diff)

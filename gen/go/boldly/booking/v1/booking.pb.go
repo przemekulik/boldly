@@ -271,6 +271,95 @@ func (x *CancelBookingResponse) GetBooking() *Booking {
 	return nil
 }
 
+type GetBookingRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A Booking reference, written exactly as the engine gave it.
+	Reference     string `protobuf:"bytes,1,opt,name=reference,proto3" json:"reference,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBookingRequest) Reset() {
+	*x = GetBookingRequest{}
+	mi := &file_boldly_booking_v1_booking_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBookingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBookingRequest) ProtoMessage() {}
+
+func (x *GetBookingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_boldly_booking_v1_booking_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBookingRequest.ProtoReflect.Descriptor instead.
+func (*GetBookingRequest) Descriptor() ([]byte, []int) {
+	return file_boldly_booking_v1_booking_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *GetBookingRequest) GetReference() string {
+	if x != nil {
+		return x.Reference
+	}
+	return ""
+}
+
+type GetBookingResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Booking       *Booking               `protobuf:"bytes,1,opt,name=booking,proto3" json:"booking,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBookingResponse) Reset() {
+	*x = GetBookingResponse{}
+	mi := &file_boldly_booking_v1_booking_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBookingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBookingResponse) ProtoMessage() {}
+
+func (x *GetBookingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_boldly_booking_v1_booking_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBookingResponse.ProtoReflect.Descriptor instead.
+func (*GetBookingResponse) Descriptor() ([]byte, []int) {
+	return file_boldly_booking_v1_booking_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *GetBookingResponse) GetBooking() *Booking {
+	if x != nil {
+		return x.Booking
+	}
+	return nil
+}
+
 // A purchase (glossary: booking). A cancelled one is kept, with its cabins and travellers.
 type Booking struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -295,7 +384,7 @@ type Booking struct {
 
 func (x *Booking) Reset() {
 	*x = Booking{}
-	mi := &file_boldly_booking_v1_booking_proto_msgTypes[4]
+	mi := &file_boldly_booking_v1_booking_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -307,7 +396,7 @@ func (x *Booking) String() string {
 func (*Booking) ProtoMessage() {}
 
 func (x *Booking) ProtoReflect() protoreflect.Message {
-	mi := &file_boldly_booking_v1_booking_proto_msgTypes[4]
+	mi := &file_boldly_booking_v1_booking_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -320,7 +409,7 @@ func (x *Booking) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Booking.ProtoReflect.Descriptor instead.
 func (*Booking) Descriptor() ([]byte, []int) {
-	return file_boldly_booking_v1_booking_proto_rawDescGZIP(), []int{4}
+	return file_boldly_booking_v1_booking_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Booking) GetReference() string {
@@ -398,7 +487,7 @@ type BookedCabins struct {
 
 func (x *BookedCabins) Reset() {
 	*x = BookedCabins{}
-	mi := &file_boldly_booking_v1_booking_proto_msgTypes[5]
+	mi := &file_boldly_booking_v1_booking_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -410,7 +499,7 @@ func (x *BookedCabins) String() string {
 func (*BookedCabins) ProtoMessage() {}
 
 func (x *BookedCabins) ProtoReflect() protoreflect.Message {
-	mi := &file_boldly_booking_v1_booking_proto_msgTypes[5]
+	mi := &file_boldly_booking_v1_booking_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -423,7 +512,7 @@ func (x *BookedCabins) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BookedCabins.ProtoReflect.Descriptor instead.
 func (*BookedCabins) Descriptor() ([]byte, []int) {
-	return file_boldly_booking_v1_booking_proto_rawDescGZIP(), []int{5}
+	return file_boldly_booking_v1_booking_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *BookedCabins) GetCabinClassId() string {
@@ -452,7 +541,7 @@ type Traveller struct {
 
 func (x *Traveller) Reset() {
 	*x = Traveller{}
-	mi := &file_boldly_booking_v1_booking_proto_msgTypes[6]
+	mi := &file_boldly_booking_v1_booking_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -464,7 +553,7 @@ func (x *Traveller) String() string {
 func (*Traveller) ProtoMessage() {}
 
 func (x *Traveller) ProtoReflect() protoreflect.Message {
-	mi := &file_boldly_booking_v1_booking_proto_msgTypes[6]
+	mi := &file_boldly_booking_v1_booking_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -477,7 +566,7 @@ func (x *Traveller) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Traveller.ProtoReflect.Descriptor instead.
 func (*Traveller) Descriptor() ([]byte, []int) {
-	return file_boldly_booking_v1_booking_proto_rawDescGZIP(), []int{6}
+	return file_boldly_booking_v1_booking_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Traveller) GetGivenName() string {
@@ -510,6 +599,10 @@ const file_boldly_booking_v1_booking_proto_rawDesc = "" +
 	"\x14CancelBookingRequest\x12\x1c\n" +
 	"\treference\x18\x01 \x01(\tR\treference\"M\n" +
 	"\x15CancelBookingResponse\x124\n" +
+	"\abooking\x18\x01 \x01(\v2\x1a.boldly.booking.v1.BookingR\abooking\"1\n" +
+	"\x11GetBookingRequest\x12\x1c\n" +
+	"\treference\x18\x01 \x01(\tR\treference\"J\n" +
+	"\x12GetBookingResponse\x124\n" +
 	"\abooking\x18\x01 \x01(\v2\x1a.boldly.booking.v1.BookingR\abooking\"\xe1\x03\n" +
 	"\aBooking\x12\x1c\n" +
 	"\treference\x18\x01 \x01(\tR\treference\x12\x1b\n" +
@@ -536,10 +629,12 @@ const file_boldly_booking_v1_booking_proto_rawDesc = "" +
 	"\rBookingStatus\x12\x1e\n" +
 	"\x1aBOOKING_STATUS_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18BOOKING_STATUS_CONFIRMED\x10\x01\x12\x1c\n" +
-	"\x18BOOKING_STATUS_CANCELLED\x10\x022\xd2\x01\n" +
+	"\x18BOOKING_STATUS_CANCELLED\x10\x022\xad\x02\n" +
 	"\x0eBookingService\x12\\\n" +
 	"\vConfirmHold\x12%.boldly.booking.v1.ConfirmHoldRequest\x1a&.boldly.booking.v1.ConfirmHoldResponse\x12b\n" +
-	"\rCancelBooking\x12'.boldly.booking.v1.CancelBookingRequest\x1a(.boldly.booking.v1.CancelBookingResponseB\xcd\x01\n" +
+	"\rCancelBooking\x12'.boldly.booking.v1.CancelBookingRequest\x1a(.boldly.booking.v1.CancelBookingResponse\x12Y\n" +
+	"\n" +
+	"GetBooking\x12$.boldly.booking.v1.GetBookingRequest\x1a%.boldly.booking.v1.GetBookingResponseB\xcd\x01\n" +
 	"\x15com.boldly.booking.v1B\fBookingProtoP\x01Z@github.com/przemekulik/boldly/gen/go/boldly/booking/v1;bookingv1\xa2\x02\x03BBX\xaa\x02\x11Boldly.Booking.V1\xca\x02\x11Boldly\\Booking\\V1\xe2\x02\x1dBoldly\\Booking\\V1\\GPBMetadata\xea\x02\x13Boldly::Booking::V1b\x06proto3"
 
 var (
@@ -555,36 +650,41 @@ func file_boldly_booking_v1_booking_proto_rawDescGZIP() []byte {
 }
 
 var file_boldly_booking_v1_booking_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_boldly_booking_v1_booking_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_boldly_booking_v1_booking_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_boldly_booking_v1_booking_proto_goTypes = []any{
 	(BookingStatus)(0),            // 0: boldly.booking.v1.BookingStatus
 	(*ConfirmHoldRequest)(nil),    // 1: boldly.booking.v1.ConfirmHoldRequest
 	(*ConfirmHoldResponse)(nil),   // 2: boldly.booking.v1.ConfirmHoldResponse
 	(*CancelBookingRequest)(nil),  // 3: boldly.booking.v1.CancelBookingRequest
 	(*CancelBookingResponse)(nil), // 4: boldly.booking.v1.CancelBookingResponse
-	(*Booking)(nil),               // 5: boldly.booking.v1.Booking
-	(*BookedCabins)(nil),          // 6: boldly.booking.v1.BookedCabins
-	(*Traveller)(nil),             // 7: boldly.booking.v1.Traveller
-	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
+	(*GetBookingRequest)(nil),     // 5: boldly.booking.v1.GetBookingRequest
+	(*GetBookingResponse)(nil),    // 6: boldly.booking.v1.GetBookingResponse
+	(*Booking)(nil),               // 7: boldly.booking.v1.Booking
+	(*BookedCabins)(nil),          // 8: boldly.booking.v1.BookedCabins
+	(*Traveller)(nil),             // 9: boldly.booking.v1.Traveller
+	(*timestamppb.Timestamp)(nil), // 10: google.protobuf.Timestamp
 }
 var file_boldly_booking_v1_booking_proto_depIdxs = []int32{
-	7,  // 0: boldly.booking.v1.ConfirmHoldRequest.travellers:type_name -> boldly.booking.v1.Traveller
-	5,  // 1: boldly.booking.v1.ConfirmHoldResponse.booking:type_name -> boldly.booking.v1.Booking
-	5,  // 2: boldly.booking.v1.CancelBookingResponse.booking:type_name -> boldly.booking.v1.Booking
-	6,  // 3: boldly.booking.v1.Booking.cabins:type_name -> boldly.booking.v1.BookedCabins
-	7,  // 4: boldly.booking.v1.Booking.travellers:type_name -> boldly.booking.v1.Traveller
-	8,  // 5: boldly.booking.v1.Booking.confirmed_at:type_name -> google.protobuf.Timestamp
-	0,  // 6: boldly.booking.v1.Booking.status:type_name -> boldly.booking.v1.BookingStatus
-	8,  // 7: boldly.booking.v1.Booking.cancelled_at:type_name -> google.protobuf.Timestamp
-	1,  // 8: boldly.booking.v1.BookingService.ConfirmHold:input_type -> boldly.booking.v1.ConfirmHoldRequest
-	3,  // 9: boldly.booking.v1.BookingService.CancelBooking:input_type -> boldly.booking.v1.CancelBookingRequest
-	2,  // 10: boldly.booking.v1.BookingService.ConfirmHold:output_type -> boldly.booking.v1.ConfirmHoldResponse
-	4,  // 11: boldly.booking.v1.BookingService.CancelBooking:output_type -> boldly.booking.v1.CancelBookingResponse
-	10, // [10:12] is the sub-list for method output_type
-	8,  // [8:10] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	9,  // 0: boldly.booking.v1.ConfirmHoldRequest.travellers:type_name -> boldly.booking.v1.Traveller
+	7,  // 1: boldly.booking.v1.ConfirmHoldResponse.booking:type_name -> boldly.booking.v1.Booking
+	7,  // 2: boldly.booking.v1.CancelBookingResponse.booking:type_name -> boldly.booking.v1.Booking
+	7,  // 3: boldly.booking.v1.GetBookingResponse.booking:type_name -> boldly.booking.v1.Booking
+	8,  // 4: boldly.booking.v1.Booking.cabins:type_name -> boldly.booking.v1.BookedCabins
+	9,  // 5: boldly.booking.v1.Booking.travellers:type_name -> boldly.booking.v1.Traveller
+	10, // 6: boldly.booking.v1.Booking.confirmed_at:type_name -> google.protobuf.Timestamp
+	0,  // 7: boldly.booking.v1.Booking.status:type_name -> boldly.booking.v1.BookingStatus
+	10, // 8: boldly.booking.v1.Booking.cancelled_at:type_name -> google.protobuf.Timestamp
+	1,  // 9: boldly.booking.v1.BookingService.ConfirmHold:input_type -> boldly.booking.v1.ConfirmHoldRequest
+	3,  // 10: boldly.booking.v1.BookingService.CancelBooking:input_type -> boldly.booking.v1.CancelBookingRequest
+	5,  // 11: boldly.booking.v1.BookingService.GetBooking:input_type -> boldly.booking.v1.GetBookingRequest
+	2,  // 12: boldly.booking.v1.BookingService.ConfirmHold:output_type -> boldly.booking.v1.ConfirmHoldResponse
+	4,  // 13: boldly.booking.v1.BookingService.CancelBooking:output_type -> boldly.booking.v1.CancelBookingResponse
+	6,  // 14: boldly.booking.v1.BookingService.GetBooking:output_type -> boldly.booking.v1.GetBookingResponse
+	12, // [12:15] is the sub-list for method output_type
+	9,  // [9:12] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_boldly_booking_v1_booking_proto_init() }
@@ -592,15 +692,15 @@ func file_boldly_booking_v1_booking_proto_init() {
 	if File_boldly_booking_v1_booking_proto != nil {
 		return
 	}
-	file_boldly_booking_v1_booking_proto_msgTypes[4].OneofWrappers = []any{}
 	file_boldly_booking_v1_booking_proto_msgTypes[6].OneofWrappers = []any{}
+	file_boldly_booking_v1_booking_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_boldly_booking_v1_booking_proto_rawDesc), len(file_boldly_booking_v1_booking_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   7,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

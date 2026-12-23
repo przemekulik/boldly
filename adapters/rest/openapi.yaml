@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: Boldly REST API
-  version: 1.4.0
+  version: 1.5.0
   description: |
     Boldly runs expedition cruises to the frontier of space. This API lists its voyages and the cabins still free
     on each, holds cabins for a customer while they fill in the details, turns the hold into a booking, and
@@ -221,6 +221,13 @@ paths:
       responses:
         "201":
           description: The booking, made now or, for a retry, by the first request with this key.
+          headers:
+            Location:
+              description: The booking's address.
+              required: true
+              schema:
+                type: string
+              example: /v1/bookings/BLD-7Q4K2
           content:
             application/json:
               schema:
@@ -242,6 +249,38 @@ paths:
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
+  /v1/bookings/{reference}:
+    get:
+      operationId: getBooking
+      tags: [bookings]
+      summary: Get a booking
+      description: |
+        Returns one of the customer's bookings, also a cancelled one. It is personal data, so the answer says
+        Cache-Control: no-store, and no cache may keep it.
+      security:
+        - customer: []
+      parameters:
+        - $ref: "#/components/parameters/BookingReference"
+      responses:
+        "200":
+          description: The booking.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
   /v1/bookings/{reference}/cancellation:
     put:
       operationId: cancelBooking
@@ -256,14 +295,7 @@ paths:
       security:
         - customer: []
       parameters:
-        - name: reference
-          in: path
-          required: true
-          description: The booking's reference, exactly as the API gave it (capital letters).
-          schema:
-            type: string
-            pattern: "^BLD-[0-9A-HJKMNP-TV-Z]{5}$"
-          example: BLD-7Q4K2
+        - $ref: "#/components/parameters/BookingReference"
       responses:
         "200":
           description: The cancelled booking, whether this request or an earlier one cancelled it.
@@ -296,6 +328,17 @@ components:
       description: |
         The customer's ID, e.g. 00000005-0000-7000-8000-000000000001 (the seed's Elena Marsh). Temporary: until
         sign-in exists, the API trusts this header as it is, so anyone can act as any customer.
+
+  parameters:
+    BookingReference:
+      name: reference
+      in: path
+      required: true
+      description: The booking's reference, exactly as the API gave it (capital letters).
+      schema:
+        type: string
+        pattern: "^BLD-[0-9A-HJKMNP-TV-Z]{5}$"
+      example: BLD-7Q4K2
 
   schemas:
     VoyagePage:

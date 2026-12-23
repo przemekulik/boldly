@@ -23,6 +23,11 @@ service BookingService {
   // FAILED_PRECONDITION (the voyage has departed). Safe to repeat: a booking that is already cancelled is returned as
   // it is, also after departure.
   rpc CancelBooking(CancelBookingRequest) returns (CancelBookingResponse);
+
+  // Gives the customer's booking, also a cancelled one. Fails with INVALID_ARGUMENT (not a booking reference),
+  // UNAUTHENTICATED (no customer) and NOT_FOUND (unknown booking, or another customer's). Not marked
+  // NO_SIDE_EFFECTS, because every read of personal data is audited and never cached (ADR 0005).
+  rpc GetBooking(GetBookingRequest) returns (GetBookingResponse);
 }
 
 message ConfirmHoldRequest {
@@ -45,6 +50,15 @@ message CancelBookingRequest {
 }
 
 message CancelBookingResponse {
+  Booking booking = 1;
+}
+
+message GetBookingRequest {
+  // A Booking reference, written exactly as the engine gave it.
+  string reference = 1;
+}
+
+message GetBookingResponse {
   Booking booking = 1;
 }
 

@@ -21,6 +21,15 @@ const referenceAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 // referenceFormat matches a complete reference. MustCompile stops the program at start-up if the pattern is wrong.
 var referenceFormat = regexp.MustCompile("^BLD-[" + referenceAlphabet + "]{5}$")
 
+// checkReference checks the form of a reference a client sent. Its error message is a fixed reason without the client's
+// value, fit for both the client and the security log.
+func checkReference(reference string) error {
+	if !referenceFormat.MatchString(reference) {
+		return errors.New("reference is not a booking reference")
+	}
+	return nil
+}
+
 // maxReferenceDraws is how often insertBooking tries. Even with a million bookings about 1 draw in 33 is taken, so 10
 // taken ones in a row mean that something is broken.
 const maxReferenceDraws = 10

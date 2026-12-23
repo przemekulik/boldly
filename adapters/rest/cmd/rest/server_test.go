@@ -26,13 +26,14 @@ type fakeEngine struct {
 	nextPageToken string                           // ListVoyages' next_page_token; "" on the last page
 	availability  []*inventoryv1.CabinAvailability // the cabins left GetVoyageAvailability answers with
 	hold          *inventoryv1.Hold                // the hold PlaceHold answers with
-	booking       *bookingv1.Booking               // the booking ConfirmHold and CancelBooking answer with
+	booking       *bookingv1.Booking               // the booking every booking call answers with
 	err           error                            // if set, every call fails with it
 
 	gotList    *catalogv1.ListVoyagesRequest   // what ListVoyages was asked, for the test to check
 	gotHold    *inventoryv1.PlaceHoldRequest   // what PlaceHold was asked, for the test to check
 	gotConfirm *bookingv1.ConfirmHoldRequest   // what ConfirmHold was asked, for the test to check
 	gotCancel  *bookingv1.CancelBookingRequest // what CancelBooking was asked, for the test to check
+	gotGet     *bookingv1.GetBookingRequest    // what GetBooking was asked, for the test to check
 }
 
 func (f *fakeEngine) GetVoyage(context.Context, *connect.Request[catalogv1.GetVoyageRequest]) (*connect.Response[catalogv1.GetVoyageResponse], error) {
@@ -79,6 +80,14 @@ func (f *fakeEngine) CancelBooking(_ context.Context, req *connect.Request[booki
 		return nil, f.err
 	}
 	return connect.NewResponse(&bookingv1.CancelBookingResponse{Booking: f.booking}), nil
+}
+
+func (f *fakeEngine) GetBooking(_ context.Context, req *connect.Request[bookingv1.GetBookingRequest]) (*connect.Response[bookingv1.GetBookingResponse], error) {
+	f.gotGet = req.Msg
+	if f.err != nil {
+		return nil, f.err
+	}
+	return connect.NewResponse(&bookingv1.GetBookingResponse{Booking: f.booking}), nil
 }
 
 // One voyage: the engine's answer becomes the REST answer, with the status openapi.yaml promises.

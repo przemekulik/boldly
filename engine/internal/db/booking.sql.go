@@ -24,6 +24,33 @@ func (q *Queries) CountBookingGuestRoom(ctx context.Context, bookingID string) (
 	return column_1, err
 }
 
+const getBooking = `-- name: GetBooking :one
+SELECT id, reference, customer_id, voyage_id, hold_id, idempotency_key, confirmed_at, status, cancelled_at FROM booking WHERE reference = $1 AND customer_id = $2
+`
+
+type GetBookingParams struct {
+	Reference  string
+	CustomerID string
+}
+
+// The customer's booking. No row if it doesn't exist or belongs to another customer.
+func (q *Queries) GetBooking(ctx context.Context, arg GetBookingParams) (Booking, error) {
+	row := q.db.QueryRow(ctx, getBooking, arg.Reference, arg.CustomerID)
+	var i Booking
+	err := row.Scan(
+		&i.ID,
+		&i.Reference,
+		&i.CustomerID,
+		&i.VoyageID,
+		&i.HoldID,
+		&i.IdempotencyKey,
+		&i.ConfirmedAt,
+		&i.Status,
+		&i.CancelledAt,
+	)
+	return i, err
+}
+
 const getBookingByHold = `-- name: GetBookingByHold :one
 SELECT id, reference, customer_id, voyage_id, hold_id, idempotency_key, confirmed_at, status, cancelled_at FROM booking WHERE hold_id = $1
 `
@@ -199,8 +226,8 @@ type LockBookingParams struct {
 	CustomerID string
 }
 
-// The customer's booking, locked until the transaction ends: of two requests to cancel it, the second waits here and
-// then reads what the first one saved. No row if it doesn't exist or belongs to another customer.
+// Like GetBooking, but locked until the transaction ends: of two requests to cancel it, the second waits here and
+// then reads what the first one saved.
 func (q *Queries) LockBooking(ctx context.Context, arg LockBookingParams) (Booking, error) {
 	row := q.db.QueryRow(ctx, lockBooking, arg.Reference, arg.CustomerID)
 	var i Booking
