@@ -86,7 +86,11 @@ func run(ctx context.Context, cfg config, logger *slog.Logger) error {
 	srv := &http.Server{
 		Addr:              net.JoinHostPort(cfg.host, cfg.port),
 		Handler:           newHandler(logger, engine),
-		ReadHeaderTimeout: 5 * time.Second, // drop clients that never finish sending headers
+		ReadHeaderTimeout: 5 * time.Second,  // drop clients that never finish sending headers
+		ReadTimeout:       15 * time.Second, // or the whole request, body included
+		// How long a connection may wait for its next request. Without it, ReadTimeout would count here too and close
+		// connections that clients want to use again; Go's HTTP client keeps them for 90 seconds.
+		IdleTimeout: 2 * time.Minute,
 	}
 
 	// Open the port first, so "rest adapter listening" is only logged once it is true; a taken port fails here.

@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -67,6 +68,8 @@ func TestErrorsAreProblemDetails(t *testing.T) {
 			wantStatus: 400, wantDetail: "Idempotency-Key is not valid UTF-8"},
 		{name: "page token that is not UTF-8 gives 400 naming it", path: "/v1/voyages?pageToken=%ff",
 			wantStatus: 400, wantDetail: "\"pageToken\" is not valid UTF-8"},
+		{name: "body over 1 MB gives 413", method: "POST", path: "/v1/holds", key: "k",
+			body: strings.Repeat(" ", maxBodyBytes) + holdBody, wantStatus: 413, wantDetail: "larger than 1 MB"},
 		{name: "unknown address gives 404", path: "/v1/starships", wantStatus: 404, wantDetail: "/v1/starships"},
 		{name: "wrong method on an address that exists gives 405", method: "POST", path: "/v1/voyages",
 			wantStatus: 405, wantDetail: "POST is not allowed at /v1/voyages"},
@@ -111,6 +114,34 @@ func TestErrorsAreProblemDetails(t *testing.T) {
 			}
 			if !strings.Contains(problem.Detail, tt.wantDetail) {
 				t.Errorf("got detail %q, want it to contain %q", problem.Detail, tt.wantDetail)
+			}
+		})
+	}
+}
+
+// failingBody is a request body whose reading fails with err, as it does when a client is too slow or hangs up.
+type failingBody struct{ err error }
+
+func (b failingBody) Read([]byte) (int, error) { return 0, b.err }
+
+func TestBodyThatCannotBeRead(t *testing.T) {
+	tests := []struct {
+		name       string
+		err        error
+		wantStatus int
+	}{
+		{name: "too slow gives 408", err: os.ErrDeadlineExceeded, wantStatus: 408},
+		{name: "ending too early gives 400", err: io.ErrUnexpectedEOF, wantStatus: 400},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := httptest.NewRequest("POST", "/v1/holds", failingBody{tt.err})
+			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set("Idempotency-Key", "k")
+			w := httptest.NewRecorder()
+			newHandler(slog.New(slog.DiscardHandler), nil).ServeHTTP(w, r)
+			if w.Code != tt.wantStatus {
+				t.Errorf("got %d %s, want %d", w.Code, w.Body, tt.wantStatus)
 			}
 		})
 	}

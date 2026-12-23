@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: Boldly REST API
-  version: 1.11.1
+  version: 1.12.0
   description: |
     Boldly runs expedition cruises to the frontier of space. This API lists its voyages with their treks (shore
     excursions), what is still free on each and what it costs, holds cabins and trek places for a customer while they
@@ -231,6 +231,10 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "408":
+          $ref: "#/components/responses/RequestTimeout"
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
         "422":
           $ref: "#/components/responses/KeyReused"
         "500":
@@ -337,6 +341,10 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "408":
+          $ref: "#/components/responses/RequestTimeout"
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
         "422":
           $ref: "#/components/responses/KeyReused"
         "500":
@@ -1067,6 +1075,18 @@ components:
       description: |
         The request is valid, but the current state doesn't allow it: e.g. too few cabins are left, the hold has
         expired or is already confirmed, or the voyage can no longer be booked or has departed. Nothing was changed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    RequestTimeout:
+      description: The request took too long to arrive. Nothing was changed; send it again.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    BodyTooLarge:
+      description: The request body is larger than 1 MB. Nothing was changed.
       content:
         application/problem+json:
           schema:

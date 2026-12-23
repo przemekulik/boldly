@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -46,7 +47,8 @@ func isUUID(s string) error {
 // A request that fails gets a Problem Details answer:
 //   - an address the API doesn't have: 404;
 //   - an address it has, with a method it doesn't (e.g. POST /v1/voyages): 405, with the allowed ones in Allow;
-//   - inputs that break a rule: 400, saying which input and which rule.
+//   - inputs that break a rule: 400, saying which input and which rule;
+//   - a body over 1 MB: 413; one that takes too long to arrive: 408.
 //
 // Around the check, noStoreForCustomers (no_store.go) uses the same contract to keep personal data out of caches.
 func checkRequests(next http.Handler) http.Handler {
@@ -68,12 +70,44 @@ func checkRequests(next http.Handler) http.Handler {
 				writeProblem(w, http.StatusMethodNotAllowed, r.Method+" is not allowed at "+r.URL.Path)
 			case opts.MatchedRoute == nil: // no operation in the contract has this address
 				writeProblem(w, http.StatusNotFound, "nothing exists at "+r.URL.Path)
+			case bodyTooLarge(err):
+				writeProblem(w, http.StatusRequestEntityTooLarge, "the request body is larger than 1 MB")
+			case errors.Is(err, os.ErrDeadlineExceeded): // the server's ReadTimeout (main.go) passed
+				writeProblem(w, http.StatusRequestTimeout, "the request took too long to arrive")
+			case brokenRequest(err):
+				writeProblem(w, http.StatusBadRequest, inputProblem(err))
 			default:
 				writeProblem(w, opts.StatusCode, inputProblem(err))
 			}
 		},
 	})
-	return noStoreForCustomers(router, refuseBrokenText(check(next)))
+	return noStoreForCustomers(router, limitBody(refuseBrokenText(check(next))))
+}
+
+// maxBodyBytes is the largest request body the adapter reads: 1 MB, far more than any real request needs. The check
+// against openapi.yaml keeps the whole body in memory, so without a limit one huge request could use it all up.
+const maxBodyBytes = 1 << 20 // 1 shifted left by 20 bits: 1,048,576
+
+// limitBody stops reading a request's body after maxBodyBytes. Reading then fails with *http.MaxBytesError, which
+// checkRequests answers with 413.
+func limitBody(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+		next.ServeHTTP(w, r)
+	})
+}
+
+// bodyTooLarge reports whether err means that limitBody stopped the reading.
+func bodyTooLarge(err error) bool {
+	_, ok := errors.AsType[*http.MaxBytesError](err)
+	return ok
+}
+
+// brokenRequest reports whether err is about the request itself. The status the checker suggests can't be used for
+// that: it reads the body as part of its sign-in check, so when reading fails, it suggests 401.
+func brokenRequest(err error) bool {
+	_, ok := errors.AsType[*openapi3filter.RequestError](err)
+	return ok
 }
 
 // refuseBrokenText answers 400 to a request whose Idempotency-Key or query isn't valid UTF-8, the encoding of all text

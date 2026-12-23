@@ -74,6 +74,13 @@ func TestCatalogOverHTTP(t *testing.T) {
 			want:       answer{Code: "not_found"},
 		},
 		{
+			name:       "request over 1 MB gives 429 resource_exhausted", // the status Connect has for it
+			method:     "GetVoyage",
+			body:       strings.Repeat(" ", maxRequestBytes) + `{}`,
+			wantStatus: http.StatusTooManyRequests,
+			want:       answer{Code: "resource_exhausted"},
+		},
+		{
 			name:       "malformed voyage id gives 400 invalid_argument",
 			method:     "GetVoyage",
 			body:       `{"id": "abc"}`,

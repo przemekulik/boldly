@@ -43,7 +43,9 @@ Every request is checked against `openapi.yaml` before it reaches the engine, so
 | 401 | No customer, or one that doesn't exist |
 | 404 | No such address, no such voyage, or no such hold or booking of this customer |
 | 405 | The address exists, but not with this method; `Allow` lists the methods it has |
+| 408 | The request took longer than 15 seconds to arrive |
 | 409 | Valid, but the current state doesn't allow it: too few cabins or trek places left, the hold has expired or is already confirmed, or the voyage can no longer be booked or has departed |
+| 413 | The request body is larger than 1 MB |
 | 422 | The `Idempotency-Key` was already used for a different request |
 | 500 | Something broke on our side; no details |
 | 503 / 504 | The engine can't be reached / answered too late; try again later with the same request, because the first one may have gone through |
