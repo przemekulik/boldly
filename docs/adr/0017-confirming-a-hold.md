@@ -18,7 +18,8 @@ A booking also has at least one traveller, and guests need a short booking refer
    then writes the booking, its audit record and its event, and commits. Neither module changes the other's
    tables. Booking may import inventory, never the reverse.
 2. **An expired hold is refused even if it hasn't been released yet.** The release can come up to 30 seconds
-   late; the hold's expiry time decides, not its status alone.
+   late; the hold's expiry time decides, not its status alone. A hold on a voyage that has since been cancelled or
+   has departed is refused too: we don't sell a voyage that isn't going.
 3. **The travellers' names are part of confirming,** so no booking exists without travellers. Each has a given name
    and an optional family name, as customers do. There is at least one, and no more than the booked cabins have
    room for. Who sleeps in which cabin is not recorded.
