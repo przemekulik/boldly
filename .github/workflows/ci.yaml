@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0 # the whole history, not only the last commit: the secret scan reads every commit
 
       # Installs every tool at the version in mise.toml, and keeps them between runs to save time.
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - run: task lint # the same checks as on a developer's machine, including the secret scan
       - run: task test # every test; the runner has Docker, so the database tests run too
