@@ -124,6 +124,7 @@ func (s *Service) placeHold(ctx context.Context, c caller.Caller, in holdInput) 
 			return nil, s.errs.Hide(ctx, fmt.Errorf("claim cabins: %w", err))
 		}
 		if changed == 0 { // not enough left; returning rolls back the classes already claimed too
+			// shortcut: the class is named only in the message, not in a field a program can read (#26); same for treks.
 			return nil, connect.NewError(connect.CodeFailedPrecondition,
 				fmt.Errorf("not enough cabins left of cabin class %q", cl.cabinClassID))
 		}

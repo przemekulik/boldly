@@ -101,7 +101,7 @@ func (e VoyageStatus) Valid() bool {
 	}
 }
 
-// Booking A purchase of cabins on one voyage. A cancelled one is kept, with its cabins and travellers.
+// Booking A purchase on one voyage. A cancelled one is kept, with its cabins, treks and travellers.
 type Booking struct {
 	// Cabins The cabins booked, ordered by cabin class ID.
 	Cabins []CabinClaim `json:"cabins"`
@@ -130,6 +130,10 @@ type Booking struct {
 
 	// Travellers In the order they were given.
 	Travellers []Traveller `json:"travellers"`
+
+	// Treks The trek places booked, ordered by trek ID; empty if there are none. Which travellers use them is not
+	// recorded.
+	Treks []TrekClaim `json:"treks"`
 
 	// VoyageId Example: 00000003-0000-7000-8000-000000000002
 	VoyageId openapi_types.UUID `json:"voyageId"`
@@ -186,7 +190,8 @@ type CreateBookingRequest struct {
 	// Example: 0193f6a1-0000-7000-8000-000000000001
 	HoldId openapi_types.UUID `json:"holdId"`
 
-	// Travellers Everyone on board. The customer is one of them only if they travel too.
+	// Travellers Everyone on board, at least as many as the places held on one trek. The customer is one of them only if
+	// they travel too.
 	Travellers []Traveller `json:"travellers"`
 }
 
@@ -205,7 +210,7 @@ type Destination struct {
 // DestinationKind Example: station
 type DestinationKind string
 
-// Hold Cabins kept for a customer until expiresAt.
+// Hold Cabins and trek places kept for a customer until expiresAt.
 type Hold struct {
 	// Cabins The cabins held, ordered by cabin class ID.
 	Cabins    []CabinClaim `json:"cabins"`
@@ -215,24 +220,30 @@ type Hold struct {
 	ExpiresAtGsd string             `json:"expiresAtGsd"`
 	Id           openapi_types.UUID `json:"id"`
 
-	// Status active: the cabins are kept until expiresAt. expired: the time is up, so the hold can't be confirmed any
-	// more; its cabins are back on sale within a minute. confirmed: it became a booking.
+	// Status active: the cabins and trek places are kept until expiresAt. expired: the time is up, so the hold can't
+	// be confirmed any more; what it held is back on sale within a minute. confirmed: it became a booking.
 	Status HoldStatus `json:"status"`
+
+	// Treks The trek places held, ordered by trek ID; empty if there are none.
+	Treks []TrekClaim `json:"treks"`
 
 	// VoyageId Example: 00000003-0000-7000-8000-000000000002
 	VoyageId openapi_types.UUID `json:"voyageId"`
 }
 
-// HoldStatus active: the cabins are kept until expiresAt. expired: the time is up, so the hold can't be confirmed any
-// more; its cabins are back on sale within a minute. confirmed: it became a booking.
+// HoldStatus active: the cabins and trek places are kept until expiresAt. expired: the time is up, so the hold can't
+// be confirmed any more; what it held is back on sale within a minute. confirmed: it became a booking.
 type HoldStatus string
 
 // PlaceHoldRequest What to hold.
 //
-// Example: {"cabins":[{"cabinClassId":"00000004-0000-7000-8000-000000000001","cabins":2},{"cabinClassId":"00000004-0000-7000-8000-000000000003","cabins":1}],"voyageId":"00000003-0000-7000-8000-000000000002"}
+// Example: {"cabins":[{"cabinClassId":"00000004-0000-7000-8000-000000000001","cabins":2},{"cabinClassId":"00000004-0000-7000-8000-000000000003","cabins":1}],"treks":[{"places":2,"trekId":"00000006-0000-7000-8000-000000000002"}],"voyageId":"00000003-0000-7000-8000-000000000002"}
 type PlaceHoldRequest struct {
 	// Cabins How many cabins of each cabin class; each class at most once.
 	Cabins []CabinClaim `json:"cabins"`
+
+	// Treks How many places on each trek of this voyage; each trek at most once. Leave it out for none.
+	Treks *[]TrekClaim `json:"treks,omitempty"`
 
 	// VoyageId Example: 00000003-0000-7000-8000-000000000002
 	VoyageId openapi_types.UUID `json:"voyageId"`
@@ -327,6 +338,17 @@ type Trek struct {
 type TrekAvailability struct {
 	// PlacesLeft Example: 4
 	PlacesLeft int32 `json:"placesLeft"`
+
+	// TrekId A treks id from the voyage's itinerary.
+	//
+	// Example: 00000006-0000-7000-8000-000000000002
+	TrekId openapi_types.UUID `json:"trekId"`
+}
+
+// TrekClaim A number of places on one trek.
+type TrekClaim struct {
+	// Places Example: 2
+	Places int32 `json:"places"`
 
 	// TrekId A treks id from the voyage's itinerary.
 	//

@@ -15,11 +15,11 @@ request it asks the engine and translates the answer ([How Boldly works](../../d
 | `GET /v1/voyages` | One page of voyages; `pageSize` and `pageToken` choose the page |
 | `GET /v1/voyages/{id}` | One voyage, with its starship's cabin classes and the treks at each port call |
 | `GET /v1/voyages/{id}/availability` | Cabins left per cabin class and places left per trek, by ID (names are in the voyage) |
-| `POST /v1/holds` | Holds cabins for the customer for a while (201); needs `Boldly-Customer-Id` and `Idempotency-Key` |
+| `POST /v1/holds` | Holds cabins, and places on treks, for the customer for a while (201); needs `Boldly-Customer-Id` and `Idempotency-Key` |
 | `GET /v1/holds/{id}` | One hold of the customer, with its status (active, expired, confirmed); needs `Boldly-Customer-Id` |
 | `POST /v1/bookings` | Confirms a hold: makes a booking for the named travellers (201); needs the same two headers |
 | `GET /v1/bookings/{reference}` | One booking of the customer, also a cancelled one; needs `Boldly-Customer-Id` |
-| `PUT /v1/bookings/{reference}/cancellation` | Cancels a booking and puts its cabins back on sale (200); needs `Boldly-Customer-Id` |
+| `PUT /v1/bookings/{reference}/cancellation` | Cancels a booking and puts its cabins and trek places back on sale (200); needs `Boldly-Customer-Id` |
 
 Until sign-in exists, the customer is whatever `Boldly-Customer-Id` says, unchecked
 ([#20](https://github.com/przemekulik/boldly/issues/20)). The adapter passes it to the engine with
@@ -42,7 +42,7 @@ Every request is checked against `openapi.yaml` before it reaches the engine, so
 | 401 | No customer, or one that doesn't exist |
 | 404 | No such address, no such voyage, or no such hold or booking of this customer |
 | 405 | The address exists, but not with this method; `Allow` lists the methods it has |
-| 409 | Valid, but the current state doesn't allow it: too few cabins left, the hold has expired or is already confirmed, or the voyage can no longer be booked or has departed |
+| 409 | Valid, but the current state doesn't allow it: too few cabins or trek places left, the hold has expired or is already confirmed, or the voyage can no longer be booked or has departed |
 | 422 | The `Idempotency-Key` was already used for a different request |
 | 500 | Something broke on our side; no details |
 | 503 / 504 | The engine can't be reached / answered too late; try again later |

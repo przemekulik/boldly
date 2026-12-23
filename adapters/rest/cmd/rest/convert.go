@@ -151,11 +151,20 @@ func toHold(h *inventoryv1.Hold) (api.Hold, error) {
 		}
 		cabins[i] = api.CabinClaim{CabinClassId: classID, Cabins: c.GetCabins()}
 	}
+	treks := make([]api.TrekClaim, len(h.GetTreks())) // never nil, so none gives [] in the JSON, not null
+	for i, t := range h.GetTreks() {
+		trekID, err := uuid.Parse(t.GetTrekId())
+		if err != nil {
+			return api.Hold{}, fmt.Errorf("trek id %q: %w", t.GetTrekId(), err)
+		}
+		treks[i] = api.TrekClaim{TrekId: trekID, Places: t.GetPlaces()}
+	}
 	return api.Hold{
 		Id:           id,
 		Status:       status,
 		VoyageId:     voyageID,
 		Cabins:       cabins,
+		Treks:        treks,
 		ExpiresAt:    h.GetExpiresAt().AsTime(),
 		ExpiresAtGsd: h.GetExpiresAtGsd(),
 	}, nil
@@ -185,6 +194,14 @@ func toBooking(b *bookingv1.Booking) (api.Booking, error) {
 		}
 		cabins[i] = api.CabinClaim{CabinClassId: classID, Cabins: c.GetCabins()}
 	}
+	treks := make([]api.TrekClaim, len(b.GetTreks())) // never nil, so none gives [] in the JSON, not null
+	for i, t := range b.GetTreks() {
+		trekID, err := uuid.Parse(t.GetTrekId())
+		if err != nil {
+			return api.Booking{}, fmt.Errorf("trek id %q: %w", t.GetTrekId(), err)
+		}
+		treks[i] = api.TrekClaim{TrekId: trekID, Places: t.GetPlaces()}
+	}
 	travellers := make([]api.Traveller, len(b.GetTravellers()))
 	for i, t := range b.GetTravellers() {
 		// The field itself, not GetFamilyName, which would turn "left out" (nil) into "".
@@ -195,6 +212,7 @@ func toBooking(b *bookingv1.Booking) (api.Booking, error) {
 		Status:         status,
 		VoyageId:       voyageID,
 		Cabins:         cabins,
+		Treks:          treks,
 		Travellers:     travellers,
 		ConfirmedAt:    b.GetConfirmedAt().AsTime(),
 		ConfirmedAtGsd: b.GetConfirmedAtGsd(),

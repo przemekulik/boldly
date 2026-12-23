@@ -21,12 +21,13 @@ import (
 
 const holdID = "0193f6a1-0000-7000-8000-000000000001"
 
-// engineHold is an active hold on 1 cabin as the engine sends it.
+// engineHold is an active hold on 1 cabin and 2 places on a trek as the engine sends it.
 func engineHold() *inventoryv1.Hold {
 	return &inventoryv1.Hold{
 		Id:           holdID,
 		VoyageId:     voyageID,
 		Cabins:       []*inventoryv1.CabinClaim{{CabinClassId: cabinClassID, Cabins: 1}},
+		Treks:        []*inventoryv1.TrekClaim{{TrekId: trekID, Places: 2}},
 		ExpiresAt:    timestamppb.New(time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)),
 		ExpiresAtGsd: "3026.976",
 		Status:       inventoryv1.HoldStatus_HOLD_STATUS_ACTIVE,
@@ -49,12 +50,21 @@ func TestGetHoldGives200WithHoldAndPassesIDOn(t *testing.T) {
 
 	// The whole answer, so a field that goes missing shows up.
 	want := `{"cabins":[{"cabinClassId":"` + cabinClassID + `","cabins":1}],"expiresAt":"2026-12-23T12:00:00Z",` +
-		`"expiresAtGsd":"3026.976","id":"` + holdID + `","status":"active","voyageId":"` + voyageID + `"}`
+		`"expiresAtGsd":"3026.976","id":"` + holdID + `","status":"active",` +
+		`"treks":[{"places":2,"trekId":"` + trekID + `"}],"voyageId":"` + voyageID + `"}`
 	if got := strings.TrimSpace(w.Body.String()); w.Code != http.StatusOK || got != want {
 		t.Errorf("got %d %s, want 200 %s", w.Code, got, want)
 	}
 	if got := engine.gotGetHold.GetId(); got != holdID {
 		t.Errorf("the engine was asked for %q, want %s", got, holdID)
+	}
+}
+
+func TestGetHoldWithBrokenTrekIDGives500(t *testing.T) {
+	hold := engineHold()
+	hold.Treks[0].TrekId = "spacewalk"
+	if w := getHold(&fakeEngine{hold: hold}, holdID); w.Code != http.StatusInternalServerError {
+		t.Errorf("got %d %s, want 500", w.Code, w.Body)
 	}
 }
 

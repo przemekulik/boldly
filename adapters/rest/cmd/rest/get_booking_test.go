@@ -25,6 +25,7 @@ func engineBooking() *bookingv1.Booking {
 		Reference:      "BLD-7Q4K2",
 		VoyageId:       voyageID,
 		Cabins:         []*bookingv1.BookedCabins{{CabinClassId: cabinClassID, Cabins: 1}},
+		Treks:          []*bookingv1.BookedTrek{{TrekId: trekID, Places: 1}},
 		Travellers:     []*bookingv1.Traveller{{GivenName: "Oru"}},
 		ConfirmedAt:    timestamppb.New(time.Date(2026, 12, 23, 11, 45, 0, 0, time.UTC)),
 		ConfirmedAtGsd: "3026.976",
@@ -49,12 +50,21 @@ func TestGetBookingGives200WithBookingAndPassesReferenceOn(t *testing.T) {
 	// The whole answer, so a field that goes missing shows up.
 	want := `{"cabins":[{"cabinClassId":"` + cabinClassID + `","cabins":1}],` +
 		`"confirmedAt":"2026-12-23T11:45:00Z","confirmedAtGsd":"3026.976","reference":"BLD-7Q4K2",` +
-		`"status":"confirmed","travellers":[{"givenName":"Oru"}],"voyageId":"` + voyageID + `"}`
+		`"status":"confirmed","travellers":[{"givenName":"Oru"}],` +
+		`"treks":[{"places":1,"trekId":"` + trekID + `"}],"voyageId":"` + voyageID + `"}`
 	if got := strings.TrimSpace(w.Body.String()); w.Code != http.StatusOK || got != want {
 		t.Errorf("got %d %s, want 200 %s", w.Code, got, want)
 	}
 	if got := engine.gotGet.GetReference(); got != "BLD-7Q4K2" {
 		t.Errorf("the engine was asked for %q, want BLD-7Q4K2", got)
+	}
+}
+
+func TestGetBookingWithBrokenTrekIDGives500(t *testing.T) {
+	booking := engineBooking()
+	booking.Treks[0].TrekId = "spacewalk"
+	if w := getBooking(&fakeEngine{booking: booking}, "BLD-7Q4K2"); w.Code != http.StatusInternalServerError {
+		t.Errorf("got %d %s, want 500", w.Code, w.Body)
 	}
 }
 

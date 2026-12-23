@@ -46,6 +46,7 @@ func TestCreateBookingGives201WithBookingAndPassesRequestOn(t *testing.T) {
 		Reference:      "BLD-7Q4K2",
 		VoyageId:       voyageID,
 		Cabins:         []*bookingv1.BookedCabins{{CabinClassId: cabinClassID, Cabins: 1}},
+		Treks:          []*bookingv1.BookedTrek{{TrekId: trekID, Places: 2}},
 		Travellers:     travellers,
 		ConfirmedAt:    timestamppb.New(time.Date(2026, 12, 23, 11, 45, 0, 0, time.UTC)),
 		ConfirmedAtGsd: "3026.976",
@@ -58,7 +59,8 @@ func TestCreateBookingGives201WithBookingAndPassesRequestOn(t *testing.T) {
 	// confirmed booking no cancelledAt.
 	want := `{"cabins":[{"cabinClassId":"` + cabinClassID + `","cabins":1}],` +
 		`"confirmedAt":"2026-12-23T11:45:00Z","confirmedAtGsd":"3026.976","reference":"BLD-7Q4K2","status":"confirmed",` +
-		`"travellers":[{"familyName":"Marsh","givenName":"Elena"},{"givenName":"Oru"}],"voyageId":"` + voyageID + `"}`
+		`"travellers":[{"familyName":"Marsh","givenName":"Elena"},{"givenName":"Oru"}],` +
+		`"treks":[{"places":2,"trekId":"` + trekID + `"}],"voyageId":"` + voyageID + `"}`
 	if got := strings.TrimSpace(w.Body.String()); w.Code != http.StatusCreated || got != want {
 		t.Errorf("got %d %s, want 201 %s", w.Code, got, want)
 	}

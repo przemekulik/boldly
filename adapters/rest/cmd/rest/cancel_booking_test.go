@@ -44,11 +44,11 @@ func TestCancelBookingGives200WithBookingAndPassesReferenceOn(t *testing.T) {
 
 	w := putCancellation(engine, "BLD-7Q4K2")
 
-	// The whole answer, so a field that goes missing shows up.
+	// The whole answer, so a field that goes missing shows up. No treks gives an empty list, not null.
 	want := `{"cabins":[{"cabinClassId":"` + cabinClassID + `","cabins":1}],` +
 		`"cancelledAt":"2026-12-23T18:30:00Z","cancelledAtGsd":"3026.977",` +
 		`"confirmedAt":"2026-12-23T11:45:00Z","confirmedAtGsd":"3026.976","reference":"BLD-7Q4K2",` +
-		`"status":"cancelled","travellers":[{"givenName":"Oru"}],"voyageId":"` + voyageID + `"}`
+		`"status":"cancelled","travellers":[{"givenName":"Oru"}],"treks":[],"voyageId":"` + voyageID + `"}`
 	if got := strings.TrimSpace(w.Body.String()); w.Code != http.StatusOK || got != want {
 		t.Errorf("got %d %s, want 200 %s", w.Code, got, want)
 	}

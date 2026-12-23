@@ -2,11 +2,11 @@
 openapi: 3.0.3
 info:
   title: Boldly REST API
-  version: 1.7.0
+  version: 1.8.0
   description: |
     Boldly runs expedition cruises to the frontier of space. This API lists its voyages with their treks (shore
-    excursions) and what is still free on each, holds cabins for a customer while they fill in the details, turns
-    the hold into a booking, and cancels bookings.
+    excursions) and what is still free on each, holds cabins and trek places for a customer while they fill in the
+    details, turns the hold into a booking, and cancels bookings.
   contact:
     name: Boldly API team
     email: api@boldly.example
@@ -21,7 +21,7 @@ tags:
   - name: voyages
     description: Scheduled departures of Boldly's starships.
   - name: holds
-    description: Cabins kept for a customer for a short time, while they finish booking.
+    description: Cabins and trek places kept for a customer for a short time, while they finish booking.
   - name: bookings
     description: Purchases, each made by confirming a hold.
 
@@ -138,9 +138,13 @@ paths:
       tags: [holds]
       summary: Place a hold
       description: |
-        Holds cabins of one or more cabin classes on a voyage for the customer, all or nothing: if any class has too
-        few cabins left, nothing is held. The hold expires at expiresAt, and its cabins are free again soon after,
-        unless a booking is made from it before (POST /v1/bookings).
+        Holds cabins of one or more cabin classes on a voyage for the customer, and places on its treks if asked,
+        all or nothing: if any class has too few cabins left, or any trek too few places, nothing is held. The hold
+        expires at expiresAt, and what it held is free again soon after, unless a booking is made from it before
+        (POST /v1/bookings).
+
+        Each trek can have at most as many places as the held cabins have room for guests: guestsPerCabin of each
+        cabin class, times its cabins.
 
         Retries are safe: send the same Idempotency-Key with the same body and you get the first answer's hold
         again, never a second hold. Make a new key (e.g. a random UUID) for each new hold, not for each retry. This
@@ -239,9 +243,12 @@ paths:
       tags: [bookings]
       summary: Confirm a hold
       description: |
-        Confirms one of the customer's holds: its cabins become a booking for the travellers named here. The hold
-        must not have expired, and each hold makes one booking. There must be room for every traveller: each cabin
-        takes guestsPerCabin of its cabin class. Names can't be changed afterwards.
+        Confirms one of the customer's holds: its cabins and trek places become a booking for the travellers named
+        here. The hold must not have expired, and each hold makes one booking. There must be room for every
+        traveller: each cabin takes guestsPerCabin of its cabin class. And there must be a traveller for every place
+        on a trek: with 2 places held on one trek, name at least 2. Names can't be changed afterwards.
+
+        A refused request leaves the hold as it was, so it can be sent again with the input corrected.
 
         Retries are safe: send the same Idempotency-Key with the same body and you get the first booking again, never
         a second one. This also covers a 504: the booking may have been made, so retry with the same key to find out.
@@ -334,8 +341,8 @@ paths:
       tags: [bookings]
       summary: Cancel a booking
       description: |
-        Cancels one of the customer's bookings and puts its cabins back on sale. This is possible until the voyage
-        departs, and can't be undone. The booking is kept, with the status cancelled.
+        Cancels one of the customer's bookings and puts its cabins and trek places back on sale. This is possible until
+        the voyage departs, and can't be undone. The booking is kept, with the status cancelled.
 
         Retries are safe and need no Idempotency-Key: cancelling a cancelled booking changes nothing and gives the
         same answer, also after departure.
@@ -563,6 +570,11 @@ components:
           minItems: 1
           items:
             $ref: "#/components/schemas/CabinClaim"
+        treks:
+          type: array
+          description: How many places on each trek of this voyage; each trek at most once. Leave it out for none.
+          items:
+            $ref: "#/components/schemas/TrekClaim"
       example:
         voyageId: "00000003-0000-7000-8000-000000000002" # Tau Ceti Frontier Expedition
         cabins:
@@ -570,6 +582,9 @@ components:
             cabins: 2
           - cabinClassId: "00000004-0000-7000-8000-000000000003" # Flag Suite
             cabins: 1
+        treks:
+          - trekId: "00000006-0000-7000-8000-000000000002" # Frontier spacewalk
+            places: 2
 
     CabinClaim:
       description: A number of cabins of one cabin class.
@@ -587,10 +602,26 @@ components:
           minimum: 1
           example: 1
 
-    Hold:
-      description: Cabins kept for a customer until expiresAt.
+    TrekClaim:
+      description: A number of places on one trek.
       type: object
-      required: [id, status, voyageId, cabins, expiresAt, expiresAtGsd]
+      required: [trekId, places]
+      properties:
+        trekId:
+          type: string
+          format: uuid
+          description: A treks id from the voyage's itinerary.
+          example: "00000006-0000-7000-8000-000000000002"
+        places:
+          type: integer
+          format: int32
+          minimum: 1
+          example: 2
+
+    Hold:
+      description: Cabins and trek places kept for a customer until expiresAt.
+      type: object
+      required: [id, status, voyageId, cabins, treks, expiresAt, expiresAtGsd]
       properties:
         id:
           type: string
@@ -599,8 +630,8 @@ components:
           type: string
           enum: [active, expired, confirmed]
           description: |
-            active: the cabins are kept until expiresAt. expired: the time is up, so the hold can't be confirmed any
-            more; its cabins are back on sale within a minute. confirmed: it became a booking.
+            active: the cabins and trek places are kept until expiresAt. expired: the time is up, so the hold can't
+            be confirmed any more; what it held is back on sale within a minute. confirmed: it became a booking.
         voyageId:
           type: string
           format: uuid
@@ -610,6 +641,11 @@ components:
           description: The cabins held, ordered by cabin class ID.
           items:
             $ref: "#/components/schemas/CabinClaim"
+        treks:
+          type: array
+          description: The trek places held, ordered by trek ID; empty if there are none.
+          items:
+            $ref: "#/components/schemas/TrekClaim"
         expiresAt:
           type: string
           format: date-time
@@ -629,7 +665,9 @@ components:
           example: "0193f6a1-0000-7000-8000-000000000001"
         travellers:
           type: array
-          description: Everyone on board. The customer is one of them only if they travel too.
+          description: |
+            Everyone on board, at least as many as the places held on one trek. The customer is one of them only if
+            they travel too.
           minItems: 1
           items:
             $ref: "#/components/schemas/Traveller"
@@ -660,9 +698,9 @@ components:
           example: Marsh
 
     Booking:
-      description: A purchase of cabins on one voyage. A cancelled one is kept, with its cabins and travellers.
+      description: A purchase on one voyage. A cancelled one is kept, with its cabins, treks and travellers.
       type: object
-      required: [reference, status, voyageId, cabins, travellers, confirmedAt, confirmedAtGsd]
+      required: [reference, status, voyageId, cabins, treks, travellers, confirmedAt, confirmedAtGsd]
       properties:
         reference:
           type: string
@@ -682,6 +720,13 @@ components:
           description: The cabins booked, ordered by cabin class ID.
           items:
             $ref: "#/components/schemas/CabinClaim"
+        treks:
+          type: array
+          description: |
+            The trek places booked, ordered by trek ID; empty if there are none. Which travellers use them is not
+            recorded.
+          items:
+            $ref: "#/components/schemas/TrekClaim"
         travellers:
           type: array
           description: In the order they were given.

@@ -11,18 +11,23 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/google/go-cmp/cmp"
+	"google.golang.org/protobuf/testing/protocmp"
 
+	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 	"github.com/przemekulik/boldly/internal/caller"
 )
 
-// The seed's Tau Ceti voyage with 2 Berths and 1 Flag Suite, as in openapi.yaml's example.
+// The seed's Tau Ceti voyage with 2 Berths, 1 Flag Suite and 2 places on the Frontier spacewalk, as in openapi.yaml's
+// example.
 const holdBody = `{"voyageId":"00000003-0000-7000-8000-000000000002","cabins":[` +
 	`{"cabinClassId":"00000004-0000-7000-8000-000000000001","cabins":2},` +
-	`{"cabinClassId":"00000004-0000-7000-8000-000000000003","cabins":1}]}`
+	`{"cabinClassId":"00000004-0000-7000-8000-000000000003","cabins":1}],` +
+	`"treks":[{"trekId":"00000006-0000-7000-8000-000000000002","places":2}]}`
 
-// postHold sends POST /v1/holds with holdBody, Elena as the customer and the given key ("" for none).
-func postHold(engine *fakeEngine, key string) *httptest.ResponseRecorder {
-	r := httptest.NewRequest(http.MethodPost, "/v1/holds", strings.NewReader(holdBody))
+// postHold sends POST /v1/holds with body, Elena as the customer and the given key ("" for none).
+func postHold(engine *fakeEngine, key, body string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(http.MethodPost, "/v1/holds", strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set(caller.CustomerHeader, "00000005-0000-7000-8000-000000000001")
 	if key != "" {
@@ -35,7 +40,7 @@ func postHold(engine *fakeEngine, key string) *httptest.ResponseRecorder {
 
 func TestPlaceHoldGives201WithHoldAndPassesRequestOn(t *testing.T) {
 	engine := &fakeEngine{hold: engineHold()}
-	w := postHold(engine, "key-1")
+	w := postHold(engine, "key-1", holdBody)
 
 	if w.Code != http.StatusCreated || !strings.Contains(w.Body.String(), `"id":"0193f6a1-0000-7000-8000-000000000001"`) {
 		t.Errorf("got %d %s, want 201 with the hold", w.Code, w.Body)
@@ -43,9 +48,53 @@ func TestPlaceHoldGives201WithHoldAndPassesRequestOn(t *testing.T) {
 	if got := w.Header().Get("Location"); got != "/v1/holds/0193f6a1-0000-7000-8000-000000000001" {
 		t.Errorf("got Location %q, want the hold's address", got)
 	}
-	got := engine.gotHold
-	if got.GetVoyageId() != "00000003-0000-7000-8000-000000000002" || len(got.GetCabins()) != 2 || got.GetIdempotencyKey() != "key-1" {
-		t.Errorf("engine got %v, want the body's voyage and 2 cabin lines with key-1", got)
+	want := &inventoryv1.PlaceHoldRequest{
+		VoyageId: "00000003-0000-7000-8000-000000000002",
+		Cabins: []*inventoryv1.CabinClaim{
+			{CabinClassId: "00000004-0000-7000-8000-000000000001", Cabins: 2},
+			{CabinClassId: "00000004-0000-7000-8000-000000000003", Cabins: 1},
+		},
+		Treks:          []*inventoryv1.TrekClaim{{TrekId: "00000006-0000-7000-8000-000000000002", Places: 2}},
+		IdempotencyKey: "key-1",
+	}
+	if diff := cmp.Diff(want, engine.gotHold, protocmp.Transform()); diff != "" {
+		t.Errorf("request to the engine (-want +got):\n%s", diff)
+	}
+}
+
+// Clients made before treks existed send no treks field.
+func TestPlaceHoldWithoutTreksGives201AndEmptyList(t *testing.T) {
+	hold := engineHold()
+	hold.Treks = nil
+	engine := &fakeEngine{hold: hold}
+	w := postHold(engine, "key-1", `{"voyageId":"`+voyageID+`","cabins":[{"cabinClassId":"`+cabinClassID+`","cabins":1}]}`)
+
+	if w.Code != http.StatusCreated || !strings.Contains(w.Body.String(), `"treks":[]`) {
+		t.Errorf("got %d %s, want 201 with treks as an empty list", w.Code, w.Body)
+	}
+	if n := len(engine.gotHold.GetTreks()); n != 0 {
+		t.Errorf("the engine was asked for %d treks, want none", n)
+	}
+}
+
+func TestPlaceHoldWithBadTrekGives400AndNoEngineCall(t *testing.T) {
+	tests := []struct{ name, treks string }{
+		{"id that is no UUID", `[{"trekId":"spacewalk","places":1}]`},
+		{"0 places", `[{"trekId":"` + trekID + `","places":0}]`},
+		{"no number of places", `[{"trekId":"` + trekID + `"}]`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			engine := &fakeEngine{}
+			w := postHold(engine, "key-1", `{"voyageId":"`+voyageID+`","cabins":[{"cabinClassId":"`+cabinClassID+
+				`","cabins":1}],"treks":`+tt.treks+`}`)
+			if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "treks") {
+				t.Errorf("got %d %s, want 400 naming treks", w.Code, w.Body)
+			}
+			if engine.gotHold != nil {
+				t.Error("the engine was called, want no call")
+			}
+		})
 	}
 }
 
@@ -61,13 +110,13 @@ func TestPlaceHoldEngineErrors(t *testing.T) {
 		{"bad input gives 400", connect.CodeInvalidArgument, 400, "engine says"},
 		{"no valid customer gives 401", connect.CodeUnauthenticated, 401, "engine says"},
 		{"unknown voyage gives 404", connect.CodeNotFound, 404, "engine says"},
-		{"too few cabins left gives 409", connect.CodeFailedPrecondition, 409, "engine says"},
+		{"too few cabins or places left gives 409", connect.CodeFailedPrecondition, 409, "engine says"},
 		{"key reused for a different request gives 422", connect.CodeAlreadyExists, 422, "engine says"},
 		{"the engine's own failure gives 500 without details", connect.CodeInternal, 500, `"detail":"internal error"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			w := postHold(&fakeEngine{err: connect.NewError(tt.code, errors.New("engine says"))}, "key-1")
+			w := postHold(&fakeEngine{err: connect.NewError(tt.code, errors.New("engine says"))}, "key-1", holdBody)
 			if w.Code != tt.wantStatus || !strings.Contains(w.Body.String(), tt.wantBody) {
 				t.Errorf("got %d %s, want %d containing %s", w.Code, w.Body, tt.wantStatus, tt.wantBody)
 			}
@@ -77,7 +126,7 @@ func TestPlaceHoldEngineErrors(t *testing.T) {
 
 func TestPlaceHoldWithoutKeyGives400AndNoEngineCall(t *testing.T) {
 	engine := &fakeEngine{}
-	w := postHold(engine, "")
+	w := postHold(engine, "", holdBody)
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "Idempotency-Key") {
 		t.Errorf("got %d %s, want 400 naming Idempotency-Key", w.Code, w.Body)
 	}

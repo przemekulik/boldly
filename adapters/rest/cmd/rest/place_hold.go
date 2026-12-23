@@ -1,4 +1,4 @@
-// PlaceHold: POST /v1/holds, which asks the engine to hold cabins for the customer.
+// PlaceHold: POST /v1/holds, which asks the engine to hold cabins and trek places for the customer.
 
 package main
 
@@ -21,9 +21,16 @@ func (s server) PlaceHold(ctx context.Context, req api.PlaceHoldRequestObject) (
 	for i, c := range req.Body.Cabins {
 		cabins[i] = &inventoryv1.CabinClaim{CabinClassId: c.CabinClassId.String(), Cabins: c.Cabins}
 	}
+	var treks []*inventoryv1.TrekClaim
+	if req.Body.Treks != nil { // a pointer, because the field is optional: nil when the client left it out
+		for _, t := range *req.Body.Treks {
+			treks = append(treks, &inventoryv1.TrekClaim{TrekId: t.TrekId.String(), Places: t.Places})
+		}
+	}
 	resp, err := s.engine.PlaceHold(ctx, connect.NewRequest(&inventoryv1.PlaceHoldRequest{
 		VoyageId:       req.Body.VoyageId.String(),
 		Cabins:         cabins,
+		Treks:          treks,
 		IdempotencyKey: req.Params.IdempotencyKey,
 	}))
 	if err != nil {
