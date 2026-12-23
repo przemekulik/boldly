@@ -1,6 +1,6 @@
 # 0018: Cancelling a booking
 
-- Status: accepted
+- Status: accepted (amended 2026-12-23: fees and refunds wait for payments, not prices; ADR 0020)
 - Date: 2026-12-23
 
 ## Context
@@ -30,6 +30,6 @@ There are no prices or payments yet, so there is nothing to charge or refund.
 - A booking has a status, which every answer that shows a booking includes.
 - The engine's database user may update bookings, but only the columns that cancelling changes.
 - A client can't see whether its request was the one that cancelled the booking.
-- Cancelling is free of charge until prices exist. A deadline, a fee or a refund would be decided then.
+- Cancelling is free of charge until payments exist. A deadline, a fee or a refund would be decided then.
 - Bookings on a voyage that Boldly cancels stay as they are until their customers cancel. Phase 8 (disruptions)
   decides whether that happens by itself.
