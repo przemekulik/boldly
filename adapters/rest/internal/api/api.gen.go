@@ -251,6 +251,9 @@ type PortCall struct {
 
 	// Destination A place a starship can stop.
 	Destination Destination `json:"destination"`
+
+	// Treks The treks offered at this stop, soonest first; empty if there are none.
+	Treks []Trek `json:"treks"`
 }
 
 // Problem An error, as Problem Details (RFC 9457).
@@ -302,6 +305,35 @@ type Traveller struct {
 	GivenName string `json:"givenName"`
 }
 
+// Trek A shore excursion during one port call.
+type Trek struct {
+	EndsAt time.Time `json:"endsAt"`
+
+	// EndsAtGsd endsAt as a Galactic Standard Date.
+	EndsAtGsd string `json:"endsAtGsd"`
+
+	// Id Example: 00000006-0000-7000-8000-000000000002
+	Id openapi_types.UUID `json:"id"`
+
+	// Name Example: Frontier spacewalk
+	Name     string    `json:"name"`
+	StartsAt time.Time `json:"startsAt"`
+
+	// StartsAtGsd startsAt as a Galactic Standard Date.
+	StartsAtGsd string `json:"startsAtGsd"`
+}
+
+// TrekAvailability How many places are still free on a trek.
+type TrekAvailability struct {
+	// PlacesLeft Example: 4
+	PlacesLeft int32 `json:"placesLeft"`
+
+	// TrekId A treks id from the voyage's itinerary.
+	//
+	// Example: 00000006-0000-7000-8000-000000000002
+	TrekId openapi_types.UUID `json:"trekId"`
+}
+
 // Voyage One scheduled departure of a starship. The thing a guest books.
 type Voyage struct {
 	DepartsAt time.Time `json:"departsAt"`
@@ -336,12 +368,15 @@ type Voyage struct {
 // VoyageStatus defines model for Voyage.Status.
 type VoyageStatus string
 
-// VoyageAvailability The cabins still free on one voyage.
+// VoyageAvailability The cabins and trek places still free on one voyage.
 //
-// Example: {"cabinClasses":[{"cabinClassId":"00000004-0000-7000-8000-000000000001","cabinsLeft":30},{"cabinClassId":"00000004-0000-7000-8000-000000000002","cabinsLeft":16},{"cabinClassId":"00000004-0000-7000-8000-000000000003","cabinsLeft":2}]}
+// Example: {"cabinClasses":[{"cabinClassId":"00000004-0000-7000-8000-000000000001","cabinsLeft":30},{"cabinClassId":"00000004-0000-7000-8000-000000000002","cabinsLeft":16},{"cabinClassId":"00000004-0000-7000-8000-000000000003","cabinsLeft":2}],"treks":[{"placesLeft":12,"trekId":"00000006-0000-7000-8000-000000000003"},{"placesLeft":4,"trekId":"00000006-0000-7000-8000-000000000002"},{"placesLeft":20,"trekId":"00000006-0000-7000-8000-000000000004"}]}
 type VoyageAvailability struct {
 	// CabinClasses One entry per cabin class of the voyage's starship, in the ship's order.
 	CabinClasses []CabinAvailability `json:"cabinClasses"`
+
+	// Treks One entry per trek of the voyage, soonest first; empty if it has none.
+	Treks []TrekAvailability `json:"treks"`
 }
 
 // VoyagePage defines model for VoyagePage.
@@ -429,7 +464,7 @@ type ServerInterface interface {
 	// GetVoyage Get a voyage
 	// (GET /v1/voyages/{id})
 	GetVoyage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
-	// GetVoyageAvailability Get the cabins left on a voyage
+	// GetVoyageAvailability Get the cabins and trek places left on a voyage
 	// (GET /v1/voyages/{id}/availability)
 	GetVoyageAvailability(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 }
@@ -1870,7 +1905,7 @@ type StrictServerInterface interface {
 	// GetVoyage Get a voyage
 	// (GET /v1/voyages/{id})
 	GetVoyage(ctx context.Context, request GetVoyageRequestObject) (GetVoyageResponseObject, error)
-	// GetVoyageAvailability Get the cabins left on a voyage
+	// GetVoyageAvailability Get the cabins and trek places left on a voyage
 	// (GET /v1/voyages/{id}/availability)
 	GetVoyageAvailability(ctx context.Context, request GetVoyageAvailabilityRequestObject) (GetVoyageAvailabilityResponseObject, error)
 }

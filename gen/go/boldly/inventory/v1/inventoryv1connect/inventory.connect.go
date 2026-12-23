@@ -3,7 +3,7 @@
 // Source: boldly/inventory/v1/inventory.proto
 
 // Inventory: what is still available. Terms follow docs/glossary.md. Things of other contexts (voyages, cabin
-// classes) are referred to by ID only; their names come from the catalog.
+// classes, treks) are referred to by ID only; their names come from the catalog.
 package inventoryv1connect
 
 import (
@@ -48,7 +48,8 @@ const (
 
 // InventoryServiceClient is a client for the boldly.inventory.v1.InventoryService service.
 type InventoryServiceClient interface {
-	// Cabins left per cabin class of one voyage. Fails with NOT_FOUND if the voyage doesn't exist.
+	// Cabins left per cabin class, and places left per trek, of one voyage. Fails with NOT_FOUND if the
+	// voyage doesn't exist.
 	GetVoyageAvailability(context.Context, *connect.Request[v1.GetVoyageAvailabilityRequest]) (*connect.Response[v1.GetVoyageAvailabilityResponse], error)
 	// Claims cabins on one voyage until expires_at, all or nothing (ADR 0012). The customer comes from the metadata.
 	// Fails with INVALID_ARGUMENT (bad input), UNAUTHENTICATED (no or unknown customer), NOT_FOUND (unknown voyage),
@@ -119,7 +120,8 @@ func (c *inventoryServiceClient) GetHold(ctx context.Context, req *connect.Reque
 
 // InventoryServiceHandler is an implementation of the boldly.inventory.v1.InventoryService service.
 type InventoryServiceHandler interface {
-	// Cabins left per cabin class of one voyage. Fails with NOT_FOUND if the voyage doesn't exist.
+	// Cabins left per cabin class, and places left per trek, of one voyage. Fails with NOT_FOUND if the
+	// voyage doesn't exist.
 	GetVoyageAvailability(context.Context, *connect.Request[v1.GetVoyageAvailabilityRequest]) (*connect.Response[v1.GetVoyageAvailabilityResponse], error)
 	// Claims cabins on one voyage until expires_at, all or nothing (ADR 0012). The customer comes from the metadata.
 	// Fails with INVALID_ARGUMENT (bad input), UNAUTHENTICATED (no or unknown customer), NOT_FOUND (unknown voyage),

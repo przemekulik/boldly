@@ -54,12 +54,28 @@ func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
 			return api.Voyage{}, fmt.Errorf("destination %s has kind %s, which the REST API doesn't know",
 				destinationID, p.GetDestination().GetKind())
 		}
+		treks := make([]api.Trek, len(p.GetTreks())) // [] rather than null when there are none
+		for j, t := range p.GetTreks() {
+			trekID, err := uuid.Parse(t.GetId())
+			if err != nil {
+				return api.Voyage{}, fmt.Errorf("trek id %q: %w", t.GetId(), err)
+			}
+			treks[j] = api.Trek{
+				Id:          trekID,
+				Name:        t.GetName(),
+				StartsAt:    t.GetStartsAt().AsTime(),
+				StartsAtGsd: t.GetStartsAtGsd(),
+				EndsAt:      t.GetEndsAt().AsTime(),
+				EndsAtGsd:   t.GetEndsAtGsd(),
+			}
+		}
 		itinerary[i] = api.PortCall{
 			Destination:  api.Destination{Id: destinationID, Name: p.GetDestination().GetName(), Kind: kind},
 			ArrivesAt:    p.GetArrivesAt().AsTime(),
 			ArrivesAtGsd: p.GetArrivesAtGsd(),
 			DepartsAt:    p.GetDepartsAt().AsTime(),
 			DepartsAtGsd: p.GetDepartsAtGsd(),
+			Treks:        treks,
 		}
 	}
 
@@ -79,16 +95,26 @@ func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
 	}, nil
 }
 
-// toAvailability turns the engine's cabins left into the REST shape. Like toVoyage, it fails only on an ID that
-// isn't a UUID: our fault.
+// toAvailability turns the engine's cabins and trek places left into the REST shape. Like toVoyage, it fails only on
+// an ID that isn't a UUID: our fault.
 func toAvailability(a *inventoryv1.GetVoyageAvailabilityResponse) (api.VoyageAvailability, error) {
-	out := api.VoyageAvailability{CabinClasses: make([]api.CabinAvailability, len(a.GetCabinClasses()))}
+	out := api.VoyageAvailability{
+		CabinClasses: make([]api.CabinAvailability, len(a.GetCabinClasses())),
+		Treks:        make([]api.TrekAvailability, len(a.GetTreks())),
+	}
 	for i, c := range a.GetCabinClasses() {
 		id, err := uuid.Parse(c.GetCabinClassId())
 		if err != nil {
 			return api.VoyageAvailability{}, fmt.Errorf("cabin class id %q: %w", c.GetCabinClassId(), err)
 		}
 		out.CabinClasses[i] = api.CabinAvailability{CabinClassId: id, CabinsLeft: c.GetCabinsLeft()}
+	}
+	for i, t := range a.GetTreks() {
+		id, err := uuid.Parse(t.GetTrekId())
+		if err != nil {
+			return api.VoyageAvailability{}, fmt.Errorf("trek id %q: %w", t.GetTrekId(), err)
+		}
+		out.Treks[i] = api.TrekAvailability{TrekId: id, PlacesLeft: t.GetPlacesLeft()}
 	}
 	return out, nil
 }

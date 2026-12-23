@@ -75,7 +75,7 @@ func (q *Queries) ListCabinClasses(ctx context.Context, starshipIds []string) ([
 }
 
 const listPortCalls = `-- name: ListPortCalls :many
-SELECT pc.voyage_id, pc.arrives_at, pc.departs_at, d.id, d.name, d.kind
+SELECT pc.voyage_id, pc.seq, pc.arrives_at, pc.departs_at, d.id, d.name, d.kind
 FROM port_call pc
 JOIN destination d ON d.id = pc.destination_id
 WHERE pc.voyage_id = ANY($1::uuid[])
@@ -84,6 +84,7 @@ ORDER BY pc.voyage_id, pc.seq
 
 type ListPortCallsRow struct {
 	VoyageID    string
+	Seq         int32
 	ArrivesAt   time.Time
 	DepartsAt   time.Time
 	Destination Destination
@@ -101,11 +102,46 @@ func (q *Queries) ListPortCalls(ctx context.Context, voyageIds []string) ([]List
 		var i ListPortCallsRow
 		if err := rows.Scan(
 			&i.VoyageID,
+			&i.Seq,
 			&i.ArrivesAt,
 			&i.DepartsAt,
 			&i.Destination.ID,
 			&i.Destination.Name,
 			&i.Destination.Kind,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTreks = `-- name: ListTreks :many
+SELECT id, voyage_id, port_call_seq, name, starts_at, ends_at FROM trek
+WHERE voyage_id = ANY($1::uuid[])
+ORDER BY voyage_id, port_call_seq, starts_at, id
+`
+
+// Treks for many voyages in one round trip, soonest first within each port call.
+func (q *Queries) ListTreks(ctx context.Context, voyageIds []string) ([]Trek, error) {
+	rows, err := q.db.Query(ctx, listTreks, voyageIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Trek
+	for rows.Next() {
+		var i Trek
+		if err := rows.Scan(
+			&i.ID,
+			&i.VoyageID,
+			&i.PortCallSeq,
+			&i.Name,
+			&i.StartsAt,
+			&i.EndsAt,
 		); err != nil {
 			return nil, err
 		}

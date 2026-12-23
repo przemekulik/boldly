@@ -22,6 +22,7 @@ const (
 	starshipID    = "00000001-0000-7000-8000-000000000001"
 	destinationID = "00000002-0000-7000-8000-000000000001"
 	cabinClassID  = "00000004-0000-7000-8000-000000000001"
+	trekID        = "00000006-0000-7000-8000-000000000001"
 )
 
 var (
@@ -29,7 +30,7 @@ var (
 	returns = time.Date(2027, 1, 3, 18, 0, 0, 0, time.UTC)
 )
 
-// engineVoyage is one voyage as the engine sends it, with one port call.
+// engineVoyage is one voyage as the engine sends it, with one port call and one trek there.
 func engineVoyage() *catalogv1.Voyage {
 	return &catalogv1.Voyage{
 		Id:   voyageID,
@@ -49,6 +50,11 @@ func engineVoyage() *catalogv1.Voyage {
 			},
 			ArrivesAt: timestamppb.New(departs.Add(48 * time.Hour)), ArrivesAtGsd: "3026.972",
 			DepartsAt: timestamppb.New(departs.Add(60 * time.Hour)), DepartsAtGsd: "3026.974",
+			Treks: []*catalogv1.Trek{{
+				Id: trekID, Name: "Hull walk trek",
+				StartsAt: timestamppb.New(departs.Add(50 * time.Hour)), StartsAtGsd: "3026.973",
+				EndsAt: timestamppb.New(departs.Add(52 * time.Hour)), EndsAtGsd: "3026.973",
+			}},
 		}},
 	}
 }
@@ -71,6 +77,11 @@ func TestToVoyage(t *testing.T) {
 			Destination: api.Destination{Id: uuid.MustParse(destinationID), Name: "Starbase Polaris", Kind: api.Station},
 			ArrivesAt:   departs.Add(48 * time.Hour), ArrivesAtGsd: "3026.972",
 			DepartsAt: departs.Add(60 * time.Hour), DepartsAtGsd: "3026.974",
+			Treks: []api.Trek{{
+				Id: uuid.MustParse(trekID), Name: "Hull walk trek",
+				StartsAt: departs.Add(50 * time.Hour), StartsAtGsd: "3026.973",
+				EndsAt: departs.Add(52 * time.Hour), EndsAtGsd: "3026.973",
+			}},
 		}},
 	}
 
@@ -95,6 +106,8 @@ func TestToVoyageRefusesWhatRESTCantShow(t *testing.T) {
 			change: func(v *catalogv1.Voyage) { v.Id = "abc" }},
 		{name: "cabin class id that isn't a UUID", wantErr: `cabin class id "abc"`,
 			change: func(v *catalogv1.Voyage) { v.Starship.CabinClasses[0].Id = "abc" }},
+		{name: "trek id that isn't a UUID", wantErr: `trek id "abc"`,
+			change: func(v *catalogv1.Voyage) { v.Itinerary[0].Treks[0].Id = "abc" }},
 		{name: "unspecified status", wantErr: "VOYAGE_STATUS_UNSPECIFIED",
 			change: func(v *catalogv1.Voyage) { v.Status = catalogv1.VoyageStatus_VOYAGE_STATUS_UNSPECIFIED }},
 		{name: "unspecified destination kind", wantErr: "DESTINATION_KIND_UNSPECIFIED",
@@ -116,15 +129,19 @@ func TestToVoyageRefusesWhatRESTCantShow(t *testing.T) {
 	}
 }
 
-// Cabins left are carried over by cabin class ID, in the engine's order.
+// Cabins and trek places left are carried over by ID, in the engine's order.
 func TestToAvailability(t *testing.T) {
 	got, err := toAvailability(&inventoryv1.GetVoyageAvailabilityResponse{
 		CabinClasses: []*inventoryv1.CabinAvailability{{CabinClassId: cabinClassID, CabinsLeft: 22}},
+		Treks:        []*inventoryv1.TrekAvailability{{TrekId: trekID, PlacesLeft: 4}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := api.VoyageAvailability{CabinClasses: []api.CabinAvailability{{CabinClassId: uuid.MustParse(cabinClassID), CabinsLeft: 22}}}
+	want := api.VoyageAvailability{
+		CabinClasses: []api.CabinAvailability{{CabinClassId: uuid.MustParse(cabinClassID), CabinsLeft: 22}},
+		Treks:        []api.TrekAvailability{{TrekId: uuid.MustParse(trekID), PlacesLeft: 4}},
+	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("availability (-want +got):\n%s", diff)
 	}

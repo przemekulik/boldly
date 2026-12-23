@@ -1,4 +1,4 @@
-// GetVoyageAvailability: cabins left per cabin class of one voyage.
+// GetVoyageAvailability: cabins left per cabin class, and places left per trek, of one voyage.
 
 package inventory
 
@@ -12,7 +12,8 @@ import (
 	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 )
 
-// GetVoyageAvailability returns the cabins left per cabin class of one voyage, in the ship's order.
+// GetVoyageAvailability returns the cabins left per cabin class of one voyage, in the ship's order, and the places
+// left per trek, soonest first.
 func (s *Service) GetVoyageAvailability(
 	ctx context.Context,
 	req *connect.Request[inventoryv1.GetVoyageAvailabilityRequest],
@@ -41,5 +42,14 @@ func (s *Service) GetVoyageAvailability(
 	for i, r := range rows {
 		out[i] = &inventoryv1.CabinAvailability{CabinClassId: r.CabinClassID, CabinsLeft: r.CabinsLeft}
 	}
-	return connect.NewResponse(&inventoryv1.GetVoyageAvailabilityResponse{CabinClasses: out}), nil
+
+	trekRows, err := s.q.ListTrekAvailability(ctx, id)
+	if err != nil {
+		return nil, s.errs.Hide(ctx, fmt.Errorf("list trek availability: %w", err))
+	}
+	treks := make([]*inventoryv1.TrekAvailability, len(trekRows))
+	for i, r := range trekRows {
+		treks[i] = &inventoryv1.TrekAvailability{TrekId: r.TrekID, PlacesLeft: r.PlacesLeft}
+	}
+	return connect.NewResponse(&inventoryv1.GetVoyageAvailabilityResponse{CabinClasses: out, Treks: treks}), nil
 }

@@ -2,11 +2,11 @@
 openapi: 3.0.3
 info:
   title: Boldly REST API
-  version: 1.6.0
+  version: 1.7.0
   description: |
-    Boldly runs expedition cruises to the frontier of space. This API lists its voyages and the cabins still free
-    on each, holds cabins for a customer while they fill in the details, turns the hold into a booking, and
-    cancels bookings.
+    Boldly runs expedition cruises to the frontier of space. This API lists its voyages with their treks (shore
+    excursions) and what is still free on each, holds cabins for a customer while they fill in the details, turns
+    the hold into a booking, and cancels bookings.
   contact:
     name: Boldly API team
     email: api@boldly.example
@@ -31,7 +31,7 @@ paths:
       operationId: listVoyages
       tags: [voyages]
       summary: List voyages
-      description: Lists voyages, soonest departure first, one page at a time. Each voyage comes with its starship and itinerary.
+      description: Lists voyages, soonest departure first, one page at a time. Each voyage comes with its starship, itinerary and treks.
       parameters:
         - name: pageSize
           in: query
@@ -67,7 +67,7 @@ paths:
       operationId: getVoyage
       tags: [voyages]
       summary: Get a voyage
-      description: Returns one voyage by its ID, with its starship and itinerary.
+      description: Returns one voyage by its ID, with its starship, itinerary and treks.
       parameters:
         - name: id
           in: path
@@ -99,11 +99,12 @@ paths:
     get:
       operationId: getVoyageAvailability
       tags: [voyages]
-      summary: Get the cabins left on a voyage
+      summary: Get the cabins and trek places left on a voyage
       description: |
-        Returns the cabins still free per cabin class of one voyage, in the ship's order. Cabin classes are named by
-        ID only: their names are in the voyage (GET /v1/voyages/{id}, starship.cabinClasses). Availability changes
-        with every booking, so fetch it again rather than keeping it.
+        Returns what is still free on one voyage: cabins per cabin class, in the ship's order, and places per trek,
+        soonest first. Both are named by ID only: their names are in the voyage (GET /v1/voyages/{id},
+        starship.cabinClasses and itinerary.treks). Availability changes with every booking, so fetch it again rather
+        than keeping it.
       parameters:
         - name: id
           in: path
@@ -115,7 +116,7 @@ paths:
           example: "00000003-0000-7000-8000-000000000002"
       responses:
         "200":
-          description: The cabins left per cabin class.
+          description: The cabins left per cabin class and the places left per trek.
           content:
             application/json:
               schema:
@@ -485,15 +486,20 @@ components:
           description: How many cabins of this class the ship has.
 
     VoyageAvailability:
-      description: The cabins still free on one voyage.
+      description: The cabins and trek places still free on one voyage.
       type: object
-      required: [cabinClasses]
+      required: [cabinClasses, treks]
       properties:
         cabinClasses:
           type: array
           description: One entry per cabin class of the voyage's starship, in the ship's order.
           items:
             $ref: "#/components/schemas/CabinAvailability"
+        treks:
+          type: array
+          description: One entry per trek of the voyage, soonest first; empty if it has none.
+          items:
+            $ref: "#/components/schemas/TrekAvailability"
       example:
         cabinClasses:
           - cabinClassId: "00000004-0000-7000-8000-000000000001" # Berth
@@ -502,6 +508,29 @@ components:
             cabinsLeft: 16
           - cabinClassId: "00000004-0000-7000-8000-000000000003" # Flag Suite
             cabinsLeft: 2
+        treks:
+          - trekId: "00000006-0000-7000-8000-000000000003" # Outpost observatory trek
+            placesLeft: 12
+          - trekId: "00000006-0000-7000-8000-000000000002" # Frontier spacewalk
+            placesLeft: 4
+          - trekId: "00000006-0000-7000-8000-000000000004" # Ostrani bazaar trek
+            placesLeft: 20
+
+    TrekAvailability:
+      description: How many places are still free on a trek.
+      type: object
+      required: [trekId, placesLeft]
+      properties:
+        trekId:
+          type: string
+          format: uuid
+          description: A treks id from the voyage's itinerary.
+          example: "00000006-0000-7000-8000-000000000002"
+        placesLeft:
+          type: integer
+          format: int32
+          minimum: 0
+          example: 4
 
     CabinAvailability:
       description: How many cabins of one class are still free on a voyage.
@@ -677,7 +706,7 @@ components:
     PortCall:
       description: One stop of a voyage at a destination.
       type: object
-      required: [destination, arrivesAt, arrivesAtGsd, departsAt, departsAtGsd]
+      required: [destination, arrivesAt, arrivesAtGsd, departsAt, departsAtGsd, treks]
       properties:
         destination:
           $ref: "#/components/schemas/Destination"
@@ -693,6 +722,36 @@ components:
         departsAtGsd:
           type: string
           description: departsAt as a Galactic Standard Date.
+        treks:
+          type: array
+          description: The treks offered at this stop, soonest first; empty if there are none.
+          items:
+            $ref: "#/components/schemas/Trek"
+
+    Trek:
+      description: A shore excursion during one port call.
+      type: object
+      required: [id, name, startsAt, startsAtGsd, endsAt, endsAtGsd]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "00000006-0000-7000-8000-000000000002"
+        name:
+          type: string
+          example: Frontier spacewalk
+        startsAt:
+          type: string
+          format: date-time
+        startsAtGsd:
+          type: string
+          description: startsAt as a Galactic Standard Date.
+        endsAt:
+          type: string
+          format: date-time
+        endsAtGsd:
+          type: string
+          description: endsAt as a Galactic Standard Date.
 
     Destination:
       description: A place a starship can stop.

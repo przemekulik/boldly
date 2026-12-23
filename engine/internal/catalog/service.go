@@ -36,8 +36,14 @@ var _ catalogv1connect.CatalogServiceHandler = (*Service)(nil)
 
 // --- Helpers ---
 
-// toVoyages turns database rows into API messages, loading all itineraries in one query and all cabin classes in
-// another.
+// stop names one port call: a voyage and the stop's number on it. As a struct of plain values it can be a map's key.
+type stop struct {
+	voyageID string
+	seq      int32
+}
+
+// toVoyages turns database rows into API messages. It loads all port calls, all treks and all cabin classes with one
+// query each, however many voyages there are.
 func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow) ([]*catalogv1.Voyage, error) {
 	// 1. One query for the port calls of all these voyages.
 	ids := make([]string, len(rows))
@@ -48,7 +54,24 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow) ([]*c
 	if err != nil {
 		return nil, fmt.Errorf("list port calls: %w", err) // say which query failed; %w keeps the original error inside
 	}
-	// 2. Sort them by voyage: a map from voyage ID to that voyage's port calls, in visiting order.
+	// 2. One query for all their treks, sorted by port call: a map from a stop to its treks, soonest first.
+	trekRows, err := s.q.ListTreks(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("list treks: %w", err)
+	}
+	treks := map[stop][]*catalogv1.Trek{}
+	for _, t := range trekRows {
+		at := stop{voyageID: t.VoyageID, seq: t.PortCallSeq}
+		treks[at] = append(treks[at], &catalogv1.Trek{
+			Id:          t.ID,
+			Name:        t.Name,
+			StartsAt:    timestamppb.New(t.StartsAt),
+			StartsAtGsd: gsd.Format(t.StartsAt),
+			EndsAt:      timestamppb.New(t.EndsAt),
+			EndsAtGsd:   gsd.Format(t.EndsAt),
+		})
+	}
+	// 3. Sort the port calls by voyage: a map from voyage ID to that voyage's port calls, in visiting order.
 	itineraries := map[string][]*catalogv1.PortCall{}
 	for _, p := range portCalls {
 		itineraries[p.VoyageID] = append(itineraries[p.VoyageID], &catalogv1.PortCall{
@@ -62,10 +85,11 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow) ([]*c
 			ArrivesAtGsd: gsd.Format(p.ArrivesAt),
 			DepartsAt:    timestamppb.New(p.DepartsAt),
 			DepartsAtGsd: gsd.Format(p.DepartsAt),
+			Treks:        treks[stop{voyageID: p.VoyageID, seq: p.Seq}], // no entry gives an empty list
 		})
 	}
 
-	// 3. One query for the cabin classes of all their starships, sorted by starship the same way. Two voyages on
+	// 4. One query for the cabin classes of all their starships, sorted by starship the same way. Two voyages on
 	//    the same ship share its cabin classes.
 	starshipIDs := make([]string, len(rows))
 	for i, r := range rows {
@@ -85,7 +109,7 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow) ([]*c
 		})
 	}
 
-	// 4. Build each voyage, with its starship, cabin classes and itinerary from steps 2 and 3.
+	// 5. Build each voyage, with its starship, cabin classes and itinerary from steps 3 and 4.
 	out := make([]*catalogv1.Voyage, len(rows))
 	for i, r := range rows {
 		v := r.Voyage

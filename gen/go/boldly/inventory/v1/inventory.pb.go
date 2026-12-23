@@ -5,7 +5,7 @@
 // source: boldly/inventory/v1/inventory.proto
 
 // Inventory: what is still available. Terms follow docs/glossary.md. Things of other contexts (voyages, cabin
-// classes) are referred to by ID only; their names come from the catalog.
+// classes, treks) are referred to by ID only; their names come from the catalog.
 
 package inventoryv1
 
@@ -127,7 +127,9 @@ func (x *GetVoyageAvailabilityRequest) GetVoyageId() string {
 type GetVoyageAvailabilityResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// One entry per cabin class of the voyage's starship, in the ship's order (as in the catalog).
-	CabinClasses  []*CabinAvailability `protobuf:"bytes,1,rep,name=cabin_classes,json=cabinClasses,proto3" json:"cabin_classes,omitempty"`
+	CabinClasses []*CabinAvailability `protobuf:"bytes,1,rep,name=cabin_classes,json=cabinClasses,proto3" json:"cabin_classes,omitempty"`
+	// One entry per trek of the voyage, soonest first (as in the catalog's itinerary).
+	Treks         []*TrekAvailability `protobuf:"bytes,2,rep,name=treks,proto3" json:"treks,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -165,6 +167,13 @@ func (*GetVoyageAvailabilityResponse) Descriptor() ([]byte, []int) {
 func (x *GetVoyageAvailabilityResponse) GetCabinClasses() []*CabinAvailability {
 	if x != nil {
 		return x.CabinClasses
+	}
+	return nil
+}
+
+func (x *GetVoyageAvailabilityResponse) GetTreks() []*TrekAvailability {
+	if x != nil {
+		return x.Treks
 	}
 	return nil
 }
@@ -223,6 +232,60 @@ func (x *CabinAvailability) GetCabinsLeft() int32 {
 	return 0
 }
 
+// How many places are still free on a trek.
+type TrekAvailability struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A Trek id from the catalog.
+	TrekId        string `protobuf:"bytes,1,opt,name=trek_id,json=trekId,proto3" json:"trek_id,omitempty"`
+	PlacesLeft    int32  `protobuf:"varint,2,opt,name=places_left,json=placesLeft,proto3" json:"places_left,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrekAvailability) Reset() {
+	*x = TrekAvailability{}
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrekAvailability) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrekAvailability) ProtoMessage() {}
+
+func (x *TrekAvailability) ProtoReflect() protoreflect.Message {
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrekAvailability.ProtoReflect.Descriptor instead.
+func (*TrekAvailability) Descriptor() ([]byte, []int) {
+	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *TrekAvailability) GetTrekId() string {
+	if x != nil {
+		return x.TrekId
+	}
+	return ""
+}
+
+func (x *TrekAvailability) GetPlacesLeft() int32 {
+	if x != nil {
+		return x.PlacesLeft
+	}
+	return 0
+}
+
 type PlaceHoldRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	VoyageId string                 `protobuf:"bytes,1,opt,name=voyage_id,json=voyageId,proto3" json:"voyage_id,omitempty"`
@@ -236,7 +299,7 @@ type PlaceHoldRequest struct {
 
 func (x *PlaceHoldRequest) Reset() {
 	*x = PlaceHoldRequest{}
-	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[3]
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -248,7 +311,7 @@ func (x *PlaceHoldRequest) String() string {
 func (*PlaceHoldRequest) ProtoMessage() {}
 
 func (x *PlaceHoldRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[3]
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -261,7 +324,7 @@ func (x *PlaceHoldRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlaceHoldRequest.ProtoReflect.Descriptor instead.
 func (*PlaceHoldRequest) Descriptor() ([]byte, []int) {
-	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{3}
+	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PlaceHoldRequest) GetVoyageId() string {
@@ -294,7 +357,7 @@ type PlaceHoldResponse struct {
 
 func (x *PlaceHoldResponse) Reset() {
 	*x = PlaceHoldResponse{}
-	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[4]
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -306,7 +369,7 @@ func (x *PlaceHoldResponse) String() string {
 func (*PlaceHoldResponse) ProtoMessage() {}
 
 func (x *PlaceHoldResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[4]
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -319,7 +382,7 @@ func (x *PlaceHoldResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlaceHoldResponse.ProtoReflect.Descriptor instead.
 func (*PlaceHoldResponse) Descriptor() ([]byte, []int) {
-	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{4}
+	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *PlaceHoldResponse) GetHold() *Hold {
@@ -338,7 +401,7 @@ type GetHoldRequest struct {
 
 func (x *GetHoldRequest) Reset() {
 	*x = GetHoldRequest{}
-	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[5]
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -350,7 +413,7 @@ func (x *GetHoldRequest) String() string {
 func (*GetHoldRequest) ProtoMessage() {}
 
 func (x *GetHoldRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[5]
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -363,7 +426,7 @@ func (x *GetHoldRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHoldRequest.ProtoReflect.Descriptor instead.
 func (*GetHoldRequest) Descriptor() ([]byte, []int) {
-	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{5}
+	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetHoldRequest) GetId() string {
@@ -382,7 +445,7 @@ type GetHoldResponse struct {
 
 func (x *GetHoldResponse) Reset() {
 	*x = GetHoldResponse{}
-	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[6]
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -394,7 +457,7 @@ func (x *GetHoldResponse) String() string {
 func (*GetHoldResponse) ProtoMessage() {}
 
 func (x *GetHoldResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[6]
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -407,7 +470,7 @@ func (x *GetHoldResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHoldResponse.ProtoReflect.Descriptor instead.
 func (*GetHoldResponse) Descriptor() ([]byte, []int) {
-	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{6}
+	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetHoldResponse) GetHold() *Hold {
@@ -433,7 +496,7 @@ type Hold struct {
 
 func (x *Hold) Reset() {
 	*x = Hold{}
-	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[7]
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -445,7 +508,7 @@ func (x *Hold) String() string {
 func (*Hold) ProtoMessage() {}
 
 func (x *Hold) ProtoReflect() protoreflect.Message {
-	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[7]
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -458,7 +521,7 @@ func (x *Hold) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Hold.ProtoReflect.Descriptor instead.
 func (*Hold) Descriptor() ([]byte, []int) {
-	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{7}
+	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Hold) GetId() string {
@@ -516,7 +579,7 @@ type CabinClaim struct {
 
 func (x *CabinClaim) Reset() {
 	*x = CabinClaim{}
-	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[8]
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -528,7 +591,7 @@ func (x *CabinClaim) String() string {
 func (*CabinClaim) ProtoMessage() {}
 
 func (x *CabinClaim) ProtoReflect() protoreflect.Message {
-	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[8]
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -541,7 +604,7 @@ func (x *CabinClaim) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CabinClaim.ProtoReflect.Descriptor instead.
 func (*CabinClaim) Descriptor() ([]byte, []int) {
-	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{8}
+	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CabinClaim) GetCabinClassId() string {
@@ -564,13 +627,18 @@ const file_boldly_inventory_v1_inventory_proto_rawDesc = "" +
 	"\n" +
 	"#boldly/inventory/v1/inventory.proto\x12\x13boldly.inventory.v1\x1a\x1fgoogle/protobuf/timestamp.proto\";\n" +
 	"\x1cGetVoyageAvailabilityRequest\x12\x1b\n" +
-	"\tvoyage_id\x18\x01 \x01(\tR\bvoyageId\"l\n" +
+	"\tvoyage_id\x18\x01 \x01(\tR\bvoyageId\"\xa9\x01\n" +
 	"\x1dGetVoyageAvailabilityResponse\x12K\n" +
-	"\rcabin_classes\x18\x01 \x03(\v2&.boldly.inventory.v1.CabinAvailabilityR\fcabinClasses\"Z\n" +
+	"\rcabin_classes\x18\x01 \x03(\v2&.boldly.inventory.v1.CabinAvailabilityR\fcabinClasses\x12;\n" +
+	"\x05treks\x18\x02 \x03(\v2%.boldly.inventory.v1.TrekAvailabilityR\x05treks\"Z\n" +
 	"\x11CabinAvailability\x12$\n" +
 	"\x0ecabin_class_id\x18\x01 \x01(\tR\fcabinClassId\x12\x1f\n" +
 	"\vcabins_left\x18\x02 \x01(\x05R\n" +
-	"cabinsLeft\"\x91\x01\n" +
+	"cabinsLeft\"L\n" +
+	"\x10TrekAvailability\x12\x17\n" +
+	"\atrek_id\x18\x01 \x01(\tR\x06trekId\x12\x1f\n" +
+	"\vplaces_left\x18\x02 \x01(\x05R\n" +
+	"placesLeft\"\x91\x01\n" +
 	"\x10PlaceHoldRequest\x12\x1b\n" +
 	"\tvoyage_id\x18\x01 \x01(\tR\bvoyageId\x127\n" +
 	"\x06cabins\x18\x02 \x03(\v2\x1f.boldly.inventory.v1.CabinClaimR\x06cabins\x12'\n" +
@@ -618,39 +686,41 @@ func file_boldly_inventory_v1_inventory_proto_rawDescGZIP() []byte {
 }
 
 var file_boldly_inventory_v1_inventory_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_boldly_inventory_v1_inventory_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_boldly_inventory_v1_inventory_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_boldly_inventory_v1_inventory_proto_goTypes = []any{
 	(HoldStatus)(0),                       // 0: boldly.inventory.v1.HoldStatus
 	(*GetVoyageAvailabilityRequest)(nil),  // 1: boldly.inventory.v1.GetVoyageAvailabilityRequest
 	(*GetVoyageAvailabilityResponse)(nil), // 2: boldly.inventory.v1.GetVoyageAvailabilityResponse
 	(*CabinAvailability)(nil),             // 3: boldly.inventory.v1.CabinAvailability
-	(*PlaceHoldRequest)(nil),              // 4: boldly.inventory.v1.PlaceHoldRequest
-	(*PlaceHoldResponse)(nil),             // 5: boldly.inventory.v1.PlaceHoldResponse
-	(*GetHoldRequest)(nil),                // 6: boldly.inventory.v1.GetHoldRequest
-	(*GetHoldResponse)(nil),               // 7: boldly.inventory.v1.GetHoldResponse
-	(*Hold)(nil),                          // 8: boldly.inventory.v1.Hold
-	(*CabinClaim)(nil),                    // 9: boldly.inventory.v1.CabinClaim
-	(*timestamppb.Timestamp)(nil),         // 10: google.protobuf.Timestamp
+	(*TrekAvailability)(nil),              // 4: boldly.inventory.v1.TrekAvailability
+	(*PlaceHoldRequest)(nil),              // 5: boldly.inventory.v1.PlaceHoldRequest
+	(*PlaceHoldResponse)(nil),             // 6: boldly.inventory.v1.PlaceHoldResponse
+	(*GetHoldRequest)(nil),                // 7: boldly.inventory.v1.GetHoldRequest
+	(*GetHoldResponse)(nil),               // 8: boldly.inventory.v1.GetHoldResponse
+	(*Hold)(nil),                          // 9: boldly.inventory.v1.Hold
+	(*CabinClaim)(nil),                    // 10: boldly.inventory.v1.CabinClaim
+	(*timestamppb.Timestamp)(nil),         // 11: google.protobuf.Timestamp
 }
 var file_boldly_inventory_v1_inventory_proto_depIdxs = []int32{
 	3,  // 0: boldly.inventory.v1.GetVoyageAvailabilityResponse.cabin_classes:type_name -> boldly.inventory.v1.CabinAvailability
-	9,  // 1: boldly.inventory.v1.PlaceHoldRequest.cabins:type_name -> boldly.inventory.v1.CabinClaim
-	8,  // 2: boldly.inventory.v1.PlaceHoldResponse.hold:type_name -> boldly.inventory.v1.Hold
-	8,  // 3: boldly.inventory.v1.GetHoldResponse.hold:type_name -> boldly.inventory.v1.Hold
-	9,  // 4: boldly.inventory.v1.Hold.cabins:type_name -> boldly.inventory.v1.CabinClaim
-	10, // 5: boldly.inventory.v1.Hold.expires_at:type_name -> google.protobuf.Timestamp
-	0,  // 6: boldly.inventory.v1.Hold.status:type_name -> boldly.inventory.v1.HoldStatus
-	1,  // 7: boldly.inventory.v1.InventoryService.GetVoyageAvailability:input_type -> boldly.inventory.v1.GetVoyageAvailabilityRequest
-	4,  // 8: boldly.inventory.v1.InventoryService.PlaceHold:input_type -> boldly.inventory.v1.PlaceHoldRequest
-	6,  // 9: boldly.inventory.v1.InventoryService.GetHold:input_type -> boldly.inventory.v1.GetHoldRequest
-	2,  // 10: boldly.inventory.v1.InventoryService.GetVoyageAvailability:output_type -> boldly.inventory.v1.GetVoyageAvailabilityResponse
-	5,  // 11: boldly.inventory.v1.InventoryService.PlaceHold:output_type -> boldly.inventory.v1.PlaceHoldResponse
-	7,  // 12: boldly.inventory.v1.InventoryService.GetHold:output_type -> boldly.inventory.v1.GetHoldResponse
-	10, // [10:13] is the sub-list for method output_type
-	7,  // [7:10] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	4,  // 1: boldly.inventory.v1.GetVoyageAvailabilityResponse.treks:type_name -> boldly.inventory.v1.TrekAvailability
+	10, // 2: boldly.inventory.v1.PlaceHoldRequest.cabins:type_name -> boldly.inventory.v1.CabinClaim
+	9,  // 3: boldly.inventory.v1.PlaceHoldResponse.hold:type_name -> boldly.inventory.v1.Hold
+	9,  // 4: boldly.inventory.v1.GetHoldResponse.hold:type_name -> boldly.inventory.v1.Hold
+	10, // 5: boldly.inventory.v1.Hold.cabins:type_name -> boldly.inventory.v1.CabinClaim
+	11, // 6: boldly.inventory.v1.Hold.expires_at:type_name -> google.protobuf.Timestamp
+	0,  // 7: boldly.inventory.v1.Hold.status:type_name -> boldly.inventory.v1.HoldStatus
+	1,  // 8: boldly.inventory.v1.InventoryService.GetVoyageAvailability:input_type -> boldly.inventory.v1.GetVoyageAvailabilityRequest
+	5,  // 9: boldly.inventory.v1.InventoryService.PlaceHold:input_type -> boldly.inventory.v1.PlaceHoldRequest
+	7,  // 10: boldly.inventory.v1.InventoryService.GetHold:input_type -> boldly.inventory.v1.GetHoldRequest
+	2,  // 11: boldly.inventory.v1.InventoryService.GetVoyageAvailability:output_type -> boldly.inventory.v1.GetVoyageAvailabilityResponse
+	6,  // 12: boldly.inventory.v1.InventoryService.PlaceHold:output_type -> boldly.inventory.v1.PlaceHoldResponse
+	8,  // 13: boldly.inventory.v1.InventoryService.GetHold:output_type -> boldly.inventory.v1.GetHoldResponse
+	11, // [11:14] is the sub-list for method output_type
+	8,  // [8:11] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_boldly_inventory_v1_inventory_proto_init() }
@@ -664,7 +734,7 @@ func file_boldly_inventory_v1_inventory_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_boldly_inventory_v1_inventory_proto_rawDesc), len(file_boldly_inventory_v1_inventory_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

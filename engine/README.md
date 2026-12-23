@@ -9,9 +9,10 @@ The engine holds all of Boldly's business logic and is the only program that use
 The `.proto` files in [proto/boldly/](../proto/boldly/) describe everything the engine offers, one folder per area.
 Today:
 - [catalog](../proto/boldly/catalog/v1/catalog.proto): `ListVoyages` (one page of voyages) and `GetVoyage` (one
-  voyage by its ID), each with its starship's cabin classes;
-- [inventory](../proto/boldly/inventory/v1/inventory.proto): `GetVoyageAvailability` (cabins left per cabin
-  class), `PlaceHold` (claims cabins for a customer for a while) and `GetHold` (shows a hold to its customer);
+  voyage by its ID), each with its starship's cabin classes and its treks;
+- [inventory](../proto/boldly/inventory/v1/inventory.proto): `GetVoyageAvailability` (cabins left per
+  cabin class and places left per trek), `PlaceHold` (claims cabins for a customer for a while) and `GetHold`
+  (shows a hold to its customer);
 - [booking](../proto/boldly/booking/v1/booking.proto): `ConfirmHold` (turns a hold into a booking),
   `CancelBooking` (ends one and puts its cabins back on sale) and `GetBooking` (shows one to its customer).
 

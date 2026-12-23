@@ -88,8 +88,8 @@ func (s server) GetVoyage(ctx context.Context, req api.GetVoyageRequestObject) (
 	return api.GetVoyage200JSONResponse(voyage), nil
 }
 
-// GetVoyageAvailability answers GET /v1/voyages/{id}/availability: it asks the engine for the cabins left and
-// translates the answer.
+// GetVoyageAvailability answers GET /v1/voyages/{id}/availability: it asks the engine for the cabins and
+// trek places left and translates the answer.
 func (s server) GetVoyageAvailability(ctx context.Context, req api.GetVoyageAvailabilityRequestObject) (api.GetVoyageAvailabilityResponseObject, error) {
 	resp, err := s.engine.GetVoyageAvailability(ctx,
 		connect.NewRequest(&inventoryv1.GetVoyageAvailabilityRequest{VoyageId: req.Id.String()}))

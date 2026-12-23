@@ -1,7 +1,7 @@
 syntax = "proto3";
 
 // Inventory: what is still available. Terms follow docs/glossary.md. Things of other contexts (voyages, cabin
-// classes) are referred to by ID only; their names come from the catalog.
+// classes, treks) are referred to by ID only; their names come from the catalog.
 package boldly.inventory.v1;
 
 import "google/protobuf/timestamp.proto";
@@ -14,7 +14,8 @@ import "google/protobuf/timestamp.proto";
 //                       it comes from a verified login token.
 //   Boldly-Via:         the adapter the request came through, e.g. "rest".
 service InventoryService {
-  // Cabins left per cabin class of one voyage. Fails with NOT_FOUND if the voyage doesn't exist.
+  // Cabins left per cabin class, and places left per trek, of one voyage. Fails with NOT_FOUND if the
+  // voyage doesn't exist.
   rpc GetVoyageAvailability(GetVoyageAvailabilityRequest) returns (GetVoyageAvailabilityResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -39,6 +40,8 @@ message GetVoyageAvailabilityRequest {
 message GetVoyageAvailabilityResponse {
   // One entry per cabin class of the voyage's starship, in the ship's order (as in the catalog).
   repeated CabinAvailability cabin_classes = 1;
+  // One entry per trek of the voyage, soonest first (as in the catalog's itinerary).
+  repeated TrekAvailability treks = 2;
 }
 
 // How many cabins of one class are still free on a voyage.
@@ -46,6 +49,13 @@ message CabinAvailability {
   // A CabinClass id from the catalog.
   string cabin_class_id = 1;
   int32 cabins_left = 2;
+}
+
+// How many places are still free on a trek.
+message TrekAvailability {
+  // A Trek id from the catalog.
+  string trek_id = 1;
+  int32 places_left = 2;
 }
 
 message PlaceHoldRequest {

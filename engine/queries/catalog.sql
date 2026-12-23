@@ -18,11 +18,17 @@ WHERE v.id = sqlc.arg(id);
 
 -- name: ListPortCalls :many
 -- Port calls for many voyages in one round trip (avoids one query per voyage).
-SELECT pc.voyage_id, pc.arrives_at, pc.departs_at, sqlc.embed(d)
+SELECT pc.voyage_id, pc.seq, pc.arrives_at, pc.departs_at, sqlc.embed(d)
 FROM port_call pc
 JOIN destination d ON d.id = pc.destination_id
 WHERE pc.voyage_id = ANY(sqlc.arg(voyage_ids)::uuid[])
 ORDER BY pc.voyage_id, pc.seq;
+
+-- name: ListTreks :many
+-- Treks for many voyages in one round trip, soonest first within each port call.
+SELECT * FROM trek
+WHERE voyage_id = ANY(sqlc.arg(voyage_ids)::uuid[])
+ORDER BY voyage_id, port_call_seq, starts_at, id;
 
 -- name: ListCabinClasses :many
 -- Cabin classes for many starships in one round trip, each ship's simplest first.

@@ -13,8 +13,8 @@ request it asks the engine and translates the answer ([How Boldly works](../../d
 | Request | Answer |
 |---|---|
 | `GET /v1/voyages` | One page of voyages; `pageSize` and `pageToken` choose the page |
-| `GET /v1/voyages/{id}` | One voyage, with its starship's cabin classes |
-| `GET /v1/voyages/{id}/availability` | Cabins left per cabin class, by cabin class ID (names are in the voyage) |
+| `GET /v1/voyages/{id}` | One voyage, with its starship's cabin classes and the treks at each port call |
+| `GET /v1/voyages/{id}/availability` | Cabins left per cabin class and places left per trek, by ID (names are in the voyage) |
 | `POST /v1/holds` | Holds cabins for the customer for a while (201); needs `Boldly-Customer-Id` and `Idempotency-Key` |
 | `GET /v1/holds/{id}` | One hold of the customer, with its status (active, expired, confirmed); needs `Boldly-Customer-Id` |
 | `POST /v1/bookings` | Confirms a hold: makes a booking for the named travellers (201); needs the same two headers |

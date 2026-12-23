@@ -9,6 +9,14 @@ JOIN cabin_class c ON c.id = i.cabin_class_id
 WHERE i.voyage_id = sqlc.arg(voyage_id)
 ORDER BY c.seq;
 
+-- name: ListTrekAvailability :many
+-- Places left per trek of one voyage, in the order the catalog lists them (ListTreks).
+SELECT i.trek_id, (i.capacity - i.held - i.booked)::int AS places_left
+FROM trek_inventory i
+JOIN trek t ON t.id = i.trek_id
+WHERE t.voyage_id = sqlc.arg(voyage_id)
+ORDER BY t.port_call_seq, t.starts_at, t.id;
+
 -- name: VoyageExists :one
 -- Tells "no such voyage" apart from "a voyage without cabin classes" when ListVoyageAvailability finds no rows.
 SELECT EXISTS (SELECT 1 FROM voyage WHERE id = sqlc.arg(id));

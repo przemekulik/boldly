@@ -23,6 +23,10 @@ func TestGetVoyage(t *testing.T) {
 	dep1, dep1GSD := ts(day(t, 46, "18:00"))
 	arr2, arr2GSD := ts(day(t, 48, "08:00"))
 	dep2, dep2GSD := ts(day(t, 48, "20:00"))
+	clanlandsStart, clanlandsStartGSD := ts(day(t, 46, "09:00"))
+	clanlandsEnd, clanlandsEndGSD := ts(day(t, 46, "17:00"))
+	monasteryStart, monasteryStartGSD := ts(day(t, 48, "09:00"))
+	monasteryEnd, monasteryEndGSD := ts(day(t, 48, "13:00"))
 	seravi := &catalogv1.Voyage{
 		Id:   "00000003-0000-7000-8000-000000000004",
 		Name: "Seravi Moonrise Pilgrimage",
@@ -43,12 +47,20 @@ func TestGetVoyage(t *testing.T) {
 					Id: "00000002-0000-7000-8000-000000000003", Name: "Antares IV", Kind: catalogv1.DestinationKind_DESTINATION_KIND_PLANET,
 				},
 				ArrivesAt: arr1, ArrivesAtGsd: arr1GSD, DepartsAt: dep1, DepartsAtGsd: dep1GSD,
+				Treks: []*catalogv1.Trek{{
+					Id: "00000006-0000-7000-8000-000000000008", Name: "Kharrak clanlands trek",
+					StartsAt: clanlandsStart, StartsAtGsd: clanlandsStartGSD, EndsAt: clanlandsEnd, EndsAtGsd: clanlandsEndGSD,
+				}},
 			},
 			{
 				Destination: &catalogv1.Destination{
 					Id: "00000002-0000-7000-8000-000000000004", Name: "Ishara", Kind: catalogv1.DestinationKind_DESTINATION_KIND_MOON,
 				},
 				ArrivesAt: arr2, ArrivesAtGsd: arr2GSD, DepartsAt: dep2, DepartsAtGsd: dep2GSD,
+				Treks: []*catalogv1.Trek{{
+					Id: "00000006-0000-7000-8000-000000000009", Name: "Seravi monastery trek",
+					StartsAt: monasteryStart, StartsAtGsd: monasteryStartGSD, EndsAt: monasteryEnd, EndsAtGsd: monasteryEndGSD,
+				}},
 			},
 		},
 	}
@@ -81,6 +93,32 @@ func TestGetVoyage(t *testing.T) {
 				t.Errorf("voyage (-want +got):\n%s", diff)
 			}
 		})
+	}
+}
+
+// Each stop shows its own treks: none at Starbase Polaris, two at Tau Ceti Outpost with the sooner one first.
+func TestGetVoyageListsTreksPerPortCall(t *testing.T) {
+	svc, _ := newService(t, testdb.Seeded)
+	res, err := svc.GetVoyage(t.Context(),
+		connect.NewRequest(&catalogv1.GetVoyageRequest{Id: "00000003-0000-7000-8000-000000000002"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]string{} // destination → its treks' names
+	for _, p := range res.Msg.GetVoyage().GetItinerary() {
+		names := []string{}
+		for _, trek := range p.GetTreks() {
+			names = append(names, trek.GetName())
+		}
+		got[p.GetDestination().GetName()] = names
+	}
+	want := map[string][]string{
+		"Starbase Polaris": {},
+		"Tau Ceti Outpost": {"Outpost observatory trek", "Frontier spacewalk"},
+		"Vega Prime":       {"Ostrani bazaar trek"},
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("treks (-want +got):\n%s", diff)
 	}
 }
 

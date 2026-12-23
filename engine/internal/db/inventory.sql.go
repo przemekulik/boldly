@@ -237,6 +237,40 @@ func (q *Queries) ListHoldCabins(ctx context.Context, holdID string) ([]ListHold
 	return items, nil
 }
 
+const listTrekAvailability = `-- name: ListTrekAvailability :many
+SELECT i.trek_id, (i.capacity - i.held - i.booked)::int AS places_left
+FROM trek_inventory i
+JOIN trek t ON t.id = i.trek_id
+WHERE t.voyage_id = $1
+ORDER BY t.port_call_seq, t.starts_at, t.id
+`
+
+type ListTrekAvailabilityRow struct {
+	TrekID     string
+	PlacesLeft int32
+}
+
+// Places left per trek of one voyage, in the order the catalog lists them (ListTreks).
+func (q *Queries) ListTrekAvailability(ctx context.Context, voyageID string) ([]ListTrekAvailabilityRow, error) {
+	rows, err := q.db.Query(ctx, listTrekAvailability, voyageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTrekAvailabilityRow
+	for rows.Next() {
+		var i ListTrekAvailabilityRow
+		if err := rows.Scan(&i.TrekID, &i.PlacesLeft); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVoyageAvailability = `-- name: ListVoyageAvailability :many
 
 SELECT i.cabin_class_id, (i.capacity - i.held - i.booked)::int AS cabins_left

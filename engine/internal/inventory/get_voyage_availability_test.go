@@ -70,6 +70,57 @@ func TestGetVoyageAvailability(t *testing.T) {
 	}
 }
 
+func TestGetVoyageAvailabilityOfTreks(t *testing.T) {
+	const (
+		observatory = "00000006-0000-7000-8000-000000000003"
+		bazaar      = "00000006-0000-7000-8000-000000000004"
+	)
+	tests := []struct {
+		name  string
+		setup string // SQL run before the call; "" for the seed as it is
+		want  []*inventoryv1.TrekAvailability
+	}{
+		{
+			name: "seed gives every place free, soonest trek first",
+			want: []*inventoryv1.TrekAvailability{
+				{TrekId: observatory, PlacesLeft: 12}, {TrekId: spacewalk, PlacesLeft: 4}, {TrekId: bazaar, PlacesLeft: 20},
+			},
+		},
+		{
+			name:  "held and booked places are not left",
+			setup: "UPDATE trek_inventory SET held = 1, booked = 3 WHERE trek_id = '" + spacewalk + "'",
+			want: []*inventoryv1.TrekAvailability{
+				{TrekId: observatory, PlacesLeft: 12}, {TrekId: spacewalk, PlacesLeft: 0}, {TrekId: bazaar, PlacesLeft: 20},
+			},
+		},
+		{
+			name:  "voyage without treks gives an empty list",
+			setup: "DELETE FROM trek",
+			want:  []*inventoryv1.TrekAvailability{},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pool := testdb.New(t, testdb.Seeded)
+			if tt.setup != "" { // as the owner: the engine may not delete treks
+				if _, err := testdb.Owner(t, pool).Exec(t.Context(), tt.setup); err != nil {
+					t.Fatal(err)
+				}
+			}
+			svc := NewService(pool, 15*time.Minute, slog.New(slog.DiscardHandler))
+
+			res, err := svc.GetVoyageAvailability(t.Context(),
+				connect.NewRequest(&inventoryv1.GetVoyageAvailabilityRequest{VoyageId: tauCeti}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if diff := cmp.Diff(tt.want, res.Msg.GetTreks(), protocmp.Transform()); diff != "" {
+				t.Errorf("treks (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 func TestGetVoyageAvailabilityErrors(t *testing.T) {
 	tests := []struct {
 		name     string

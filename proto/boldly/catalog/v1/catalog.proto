@@ -94,6 +94,21 @@ message PortCall {
   google.protobuf.Timestamp departs_at = 3;
   // departs_at as a Galactic Standard Date.
   string departs_at_gsd = 5;
+  // Treks offered at this stop, soonest first; can be empty. The places left on each are in the inventory
+  // (GetVoyageAvailability).
+  repeated Trek treks = 6;
+}
+
+// A shore excursion during one port call, e.g. "Frontier spacewalk" (ADR 0019).
+message Trek {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp starts_at = 3;
+  // starts_at as a Galactic Standard Date.
+  string starts_at_gsd = 4;
+  google.protobuf.Timestamp ends_at = 5;
+  // ends_at as a Galactic Standard Date.
+  string ends_at_gsd = 6;
 }
 
 // A place a starship can stop.

@@ -25,6 +25,7 @@ type fakeEngine struct {
 	voyages       []*catalogv1.Voyage              // the page ListVoyages answers with
 	nextPageToken string                           // ListVoyages' next_page_token; "" on the last page
 	availability  []*inventoryv1.CabinAvailability // the cabins left GetVoyageAvailability answers with
+	treks         []*inventoryv1.TrekAvailability  // the trek places left GetVoyageAvailability answers with
 	hold          *inventoryv1.Hold                // the hold PlaceHold and GetHold answer with
 	booking       *bookingv1.Booking               // the booking every booking call answers with
 	err           error                            // if set, every call fails with it
@@ -56,7 +57,7 @@ func (f *fakeEngine) GetVoyageAvailability(context.Context, *connect.Request[inv
 	if f.err != nil {
 		return nil, f.err
 	}
-	return connect.NewResponse(&inventoryv1.GetVoyageAvailabilityResponse{CabinClasses: f.availability}), nil
+	return connect.NewResponse(&inventoryv1.GetVoyageAvailabilityResponse{CabinClasses: f.availability, Treks: f.treks}), nil
 }
 
 func (f *fakeEngine) PlaceHold(_ context.Context, req *connect.Request[inventoryv1.PlaceHoldRequest]) (*connect.Response[inventoryv1.PlaceHoldResponse], error) {
@@ -101,6 +102,8 @@ func (f *fakeEngine) GetBooking(_ context.Context, req *connect.Request[bookingv
 
 // One voyage: the engine's answer becomes the REST answer, with the status openapi.yaml promises.
 func TestGetVoyage(t *testing.T) {
+	withoutTreks := engineVoyage()
+	withoutTreks.Itinerary[0].Treks = nil
 	spoiled := engineVoyage()
 	spoiled.Status = catalogv1.VoyageStatus_VOYAGE_STATUS_UNSPECIFIED
 
@@ -112,6 +115,8 @@ func TestGetVoyage(t *testing.T) {
 	}{
 		{name: "voyage the engine has gives 200 with the voyage",
 			engine: fakeEngine{voyage: engineVoyage()}, wantStatus: 200, wantBody: `"name":"Nebula Rim Expedition"`},
+		{name: "port call without treks gives an empty list, not null",
+			engine: fakeEngine{voyage: withoutTreks}, wantStatus: 200, wantBody: `"treks":[]`},
 		{name: "voyage the engine doesn't have gives 404 with the engine's message",
 			engine:     fakeEngine{err: connect.NewError(connect.CodeNotFound, errors.New(`voyage "x" not found`))},
 			wantStatus: 404, wantBody: `voyage \"x\" not found`},
@@ -157,11 +162,15 @@ func TestGetVoyageAvailability(t *testing.T) {
 		wantStatus int
 		wantBody   string // text the answer must contain
 	}{
-		{name: "voyage the engine has gives 200 with cabins left",
-			engine:     fakeEngine{availability: []*inventoryv1.CabinAvailability{{CabinClassId: cabinClassID, CabinsLeft: 2}}},
-			wantStatus: 200, wantBody: `{"cabinClasses":[{"cabinClassId":"` + cabinClassID + `","cabinsLeft":2}]}`},
-		{name: "ship without cabin classes gives 200 with an empty list, not null",
-			engine: fakeEngine{}, wantStatus: 200, wantBody: `{"cabinClasses":[]}`},
+		{name: "voyage the engine has gives 200 with cabins and trek places left",
+			engine: fakeEngine{
+				availability: []*inventoryv1.CabinAvailability{{CabinClassId: cabinClassID, CabinsLeft: 2}},
+				treks:        []*inventoryv1.TrekAvailability{{TrekId: trekID, PlacesLeft: 4}},
+			},
+			wantStatus: 200, wantBody: `{"cabinClasses":[{"cabinClassId":"` + cabinClassID + `","cabinsLeft":2}],` +
+				`"treks":[{"placesLeft":4,"trekId":"` + trekID + `"}]}`},
+		{name: "nothing to list gives 200 with empty lists, not null",
+			engine: fakeEngine{}, wantStatus: 200, wantBody: `{"cabinClasses":[],"treks":[]}`},
 		{name: "voyage the engine doesn't have gives 404 with the engine's message",
 			engine:     fakeEngine{err: connect.NewError(connect.CodeNotFound, errors.New(`voyage "x" not found`))},
 			wantStatus: 404, wantBody: `voyage \"x\" not found`},
