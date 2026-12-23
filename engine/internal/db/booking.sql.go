@@ -7,7 +7,6 @@ package db
 
 import (
 	"context"
-	"time"
 )
 
 const countBookingGuestRoom = `-- name: CountBookingGuestRoom :one
@@ -26,27 +25,23 @@ func (q *Queries) CountBookingGuestRoom(ctx context.Context, bookingID string) (
 }
 
 const getBookingByHold = `-- name: GetBookingByHold :one
-SELECT id, reference, voyage_id, idempotency_key, confirmed_at FROM booking WHERE hold_id = $1
+SELECT id, reference, customer_id, voyage_id, hold_id, idempotency_key, confirmed_at, status, cancelled_at FROM booking WHERE hold_id = $1
 `
 
-type GetBookingByHoldRow struct {
-	ID             string
-	Reference      string
-	VoyageID       string
-	IdempotencyKey string
-	ConfirmedAt    time.Time
-}
-
 // The booking a hold became, to compare it with a retry.
-func (q *Queries) GetBookingByHold(ctx context.Context, holdID string) (GetBookingByHoldRow, error) {
+func (q *Queries) GetBookingByHold(ctx context.Context, holdID string) (Booking, error) {
 	row := q.db.QueryRow(ctx, getBookingByHold, holdID)
-	var i GetBookingByHoldRow
+	var i Booking
 	err := row.Scan(
 		&i.ID,
 		&i.Reference,
+		&i.CustomerID,
 		&i.VoyageID,
+		&i.HoldID,
 		&i.IdempotencyKey,
 		&i.ConfirmedAt,
+		&i.Status,
+		&i.CancelledAt,
 	)
 	return i, err
 }
@@ -56,7 +51,7 @@ const insertBooking = `-- name: InsertBooking :one
 INSERT INTO booking (reference, customer_id, voyage_id, hold_id, idempotency_key)
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (reference) DO NOTHING
-RETURNING id, reference, confirmed_at
+RETURNING id, reference, customer_id, voyage_id, hold_id, idempotency_key, confirmed_at, status, cancelled_at
 `
 
 type InsertBookingParams struct {
@@ -67,16 +62,10 @@ type InsertBookingParams struct {
 	IdempotencyKey string
 }
 
-type InsertBookingRow struct {
-	ID          string
-	Reference   string
-	ConfirmedAt time.Time
-}
-
 // Booking queries. sqlc turns each "-- name:" block into a Go function in engine/internal/db.
 // Adds a booking. If the reference is already taken, adds nothing and returns no row, so the caller can try another
 // one: an error instead would make Postgres refuse everything else in the transaction.
-func (q *Queries) InsertBooking(ctx context.Context, arg InsertBookingParams) (InsertBookingRow, error) {
+func (q *Queries) InsertBooking(ctx context.Context, arg InsertBookingParams) (Booking, error) {
 	row := q.db.QueryRow(ctx, insertBooking,
 		arg.Reference,
 		arg.CustomerID,
@@ -84,8 +73,18 @@ func (q *Queries) InsertBooking(ctx context.Context, arg InsertBookingParams) (I
 		arg.HoldID,
 		arg.IdempotencyKey,
 	)
-	var i InsertBookingRow
-	err := row.Scan(&i.ID, &i.Reference, &i.ConfirmedAt)
+	var i Booking
+	err := row.Scan(
+		&i.ID,
+		&i.Reference,
+		&i.CustomerID,
+		&i.VoyageID,
+		&i.HoldID,
+		&i.IdempotencyKey,
+		&i.ConfirmedAt,
+		&i.Status,
+		&i.CancelledAt,
+	)
 	return i, err
 }
 
@@ -187,4 +186,58 @@ func (q *Queries) ListTravellers(ctx context.Context, bookingID string) ([]ListT
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockBooking = `-- name: LockBooking :one
+SELECT id, reference, customer_id, voyage_id, hold_id, idempotency_key, confirmed_at, status, cancelled_at FROM booking
+WHERE reference = $1 AND customer_id = $2
+FOR UPDATE
+`
+
+type LockBookingParams struct {
+	Reference  string
+	CustomerID string
+}
+
+// The customer's booking, locked until the transaction ends: of two requests to cancel it, the second waits here and
+// then reads what the first one saved. No row if it doesn't exist or belongs to another customer.
+func (q *Queries) LockBooking(ctx context.Context, arg LockBookingParams) (Booking, error) {
+	row := q.db.QueryRow(ctx, lockBooking, arg.Reference, arg.CustomerID)
+	var i Booking
+	err := row.Scan(
+		&i.ID,
+		&i.Reference,
+		&i.CustomerID,
+		&i.VoyageID,
+		&i.HoldID,
+		&i.IdempotencyKey,
+		&i.ConfirmedAt,
+		&i.Status,
+		&i.CancelledAt,
+	)
+	return i, err
+}
+
+const markBookingCancelled = `-- name: MarkBookingCancelled :one
+UPDATE booking SET status = 'cancelled', cancelled_at = now()
+WHERE id = $1 AND status = 'confirmed'
+RETURNING id, reference, customer_id, voyage_id, hold_id, idempotency_key, confirmed_at, status, cancelled_at
+`
+
+// Returns the booking as it is now, or no row if it was already cancelled.
+func (q *Queries) MarkBookingCancelled(ctx context.Context, id string) (Booking, error) {
+	row := q.db.QueryRow(ctx, markBookingCancelled, id)
+	var i Booking
+	err := row.Scan(
+		&i.ID,
+		&i.Reference,
+		&i.CustomerID,
+		&i.VoyageID,
+		&i.HoldID,
+		&i.IdempotencyKey,
+		&i.ConfirmedAt,
+		&i.Status,
+		&i.CancelledAt,
+	)
+	return i, err
 }

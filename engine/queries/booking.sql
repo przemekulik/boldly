@@ -6,7 +6,7 @@
 INSERT INTO booking (reference, customer_id, voyage_id, hold_id, idempotency_key)
 VALUES (sqlc.arg(reference), sqlc.arg(customer_id), sqlc.arg(voyage_id), sqlc.arg(hold_id), sqlc.arg(idempotency_key))
 ON CONFLICT (reference) DO NOTHING
-RETURNING id, reference, confirmed_at;
+RETURNING *;
 
 -- name: InsertBookingCabin :exec
 INSERT INTO booking_cabin (booking_id, cabin_class_id, cabins)
@@ -26,7 +26,20 @@ WHERE b.booking_id = sqlc.arg(booking_id);
 
 -- name: GetBookingByHold :one
 -- The booking a hold became, to compare it with a retry.
-SELECT id, reference, voyage_id, idempotency_key, confirmed_at FROM booking WHERE hold_id = sqlc.arg(hold_id);
+SELECT * FROM booking WHERE hold_id = sqlc.arg(hold_id);
+
+-- name: LockBooking :one
+-- The customer's booking, locked until the transaction ends: of two requests to cancel it, the second waits here and
+-- then reads what the first one saved. No row if it doesn't exist or belongs to another customer.
+SELECT * FROM booking
+WHERE reference = sqlc.arg(reference) AND customer_id = sqlc.arg(customer_id)
+FOR UPDATE;
+
+-- name: MarkBookingCancelled :one
+-- Returns the booking as it is now, or no row if it was already cancelled.
+UPDATE booking SET status = 'cancelled', cancelled_at = now()
+WHERE id = sqlc.arg(id) AND status = 'confirmed'
+RETURNING *;
 
 -- name: ListBookingCabins :many
 -- One row per cabin class, in class ID order.

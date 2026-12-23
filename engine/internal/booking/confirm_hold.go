@@ -7,15 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgconn"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/przemekulik/boldly/engine/internal/audit"
 	"github.com/przemekulik/boldly/engine/internal/db"
-	"github.com/przemekulik/boldly/engine/internal/gsd"
 	"github.com/przemekulik/boldly/engine/internal/inventory"
 	"github.com/przemekulik/boldly/engine/internal/outbox"
 	bookingv1 "github.com/przemekulik/boldly/gen/go/boldly/booking/v1"
@@ -114,7 +111,10 @@ func (s *Service) confirmHold(ctx context.Context, c caller.Caller, in confirmIn
 	if err := audit.Write(ctx, q, c, "booking.confirm", subject); err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
-	event := newBookingConfirmed(row.Reference, c.CustomerID, in.holdID, hold)
+	event := bookingConfirmed{
+		Reference: row.Reference, CustomerID: c.CustomerID, VoyageID: hold.VoyageID, HoldID: in.holdID,
+		Cabins: toEventCabins(hold.Cabins),
+	}
 	if err := outbox.Add(ctx, q, "booking.confirmed", subject, event); err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
@@ -122,12 +122,12 @@ func (s *Service) confirmHold(ctx context.Context, c caller.Caller, in confirmIn
 	if err := tx.Commit(ctx); err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("commit: %w", err))
 	}
-	return toBooking(row.Reference, hold.VoyageID, hold.Cabins, in.travellers, row.ConfirmedAt), nil
+	return toBooking(row, hold.Cabins, in.travellers), nil
 }
 
 // replay answers a request for a hold that is already confirmed. If an earlier try of the same request did it, the
-// client gets that booking again. It writes nothing (the transaction is rolled back), so a retry leaves no second
-// audit record or event.
+// client gets that booking again, as it is now. It writes nothing (the transaction is rolled back), so a retry leaves
+// no second audit record or event.
 func (s *Service) replay(ctx context.Context, q *db.Queries, in confirmInput) (*bookingv1.Booking, error) {
 	first, err := q.GetBookingByHold(ctx, in.holdID)
 	if err != nil {
@@ -137,79 +137,19 @@ func (s *Service) replay(ctx context.Context, q *db.Queries, in confirmInput) (*
 		return nil, connect.NewError(connect.CodeFailedPrecondition, inventory.ErrHoldConfirmed)
 	}
 
-	travellerRows, err := q.ListTravellers(ctx, first.ID)
+	cabins, travellers, err := readContents(ctx, q, first.ID)
 	if err != nil {
-		return nil, s.errs.Hide(ctx, fmt.Errorf("list travellers: %w", err))
-	}
-	travellers := make([]traveller, len(travellerRows))
-	for i, r := range travellerRows {
-		travellers[i] = traveller{givenName: r.GivenName, familyName: r.FamilyName}
+		return nil, s.errs.Hide(ctx, err)
 	}
 	if !slices.Equal(travellers, in.travellers) {
 		return nil, errKeyReused()
 	}
 
-	cabinRows, err := q.ListBookingCabins(ctx, first.ID)
-	if err != nil {
-		return nil, s.errs.Hide(ctx, fmt.Errorf("list booking cabins: %w", err))
-	}
-	cabins := make([]inventory.BookedCabins, len(cabinRows))
-	for i, r := range cabinRows {
-		cabins[i] = inventory.BookedCabins{CabinClassID: r.CabinClassID, Cabins: r.Cabins}
-	}
-	return toBooking(first.Reference, first.VoyageID, cabins, travellers, first.ConfirmedAt), nil
+	return toBooking(first, cabins, travellers), nil
 }
 
 // errKeyReused is the answer to a key that belongs to an earlier, different request (ADR 0012 rule 3).
 func errKeyReused() error {
 	return connect.NewError(connect.CodeAlreadyExists,
 		errors.New("idempotency_key was already used for a different request"))
-}
-
-// toBooking builds the booking as the contract describes it.
-func toBooking(
-	reference, voyageID string, cabins []inventory.BookedCabins, travellers []traveller, confirmedAt time.Time,
-) *bookingv1.Booking {
-	b := &bookingv1.Booking{
-		Reference:      reference,
-		VoyageId:       voyageID,
-		ConfirmedAt:    timestamppb.New(confirmedAt),
-		ConfirmedAtGsd: gsd.Format(confirmedAt),
-	}
-	for _, c := range cabins {
-		b.Cabins = append(b.Cabins, &bookingv1.BookedCabins{CabinClassId: c.CabinClassID, Cabins: c.Cabins})
-	}
-	for _, t := range travellers {
-		person := &bookingv1.Traveller{GivenName: t.givenName}
-		if t.familyName != "" { // left out for a single name, never sent as ""
-			person.FamilyName = &t.familyName
-		}
-		b.Travellers = append(b.Travellers, person)
-	}
-	return b
-}
-
-// bookingConfirmed is the content of a booking.confirmed event as the outbox stores it. It names the hold, because
-// there is no hold.confirmed event, and leaves out the travellers (ADR 0017 rule 5).
-type bookingConfirmed struct {
-	Reference  string                   `json:"reference"`
-	CustomerID string                   `json:"customerId"`
-	VoyageID   string                   `json:"voyageId"`
-	HoldID     string                   `json:"holdId"`
-	Cabins     []bookingConfirmedCabins `json:"cabins"`
-}
-
-type bookingConfirmedCabins struct {
-	CabinClassID string `json:"cabinClassId"`
-	Cabins       int32  `json:"cabins"`
-}
-
-func newBookingConfirmed(reference, customerID, holdID string, hold inventory.ConfirmedHold) bookingConfirmed {
-	cabins := make([]bookingConfirmedCabins, len(hold.Cabins))
-	for i, c := range hold.Cabins {
-		cabins[i] = bookingConfirmedCabins{CabinClassID: c.CabinClassID, Cabins: c.Cabins}
-	}
-	return bookingConfirmed{
-		Reference: reference, CustomerID: customerID, VoyageID: hold.VoyageID, HoldID: holdID, Cabins: cabins,
-	}
 }

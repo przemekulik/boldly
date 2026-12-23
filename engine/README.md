@@ -12,7 +12,8 @@ Today:
   voyage by its ID), each with its starship's cabin classes;
 - [inventory](../proto/boldly/inventory/v1/inventory.proto): `GetVoyageAvailability` (cabins left per cabin
   class) and `PlaceHold` (claims cabins for a customer for a while);
-- [booking](../proto/boldly/booking/v1/booking.proto): `ConfirmHold` (turns a hold into a booking).
+- [booking](../proto/boldly/booking/v1/booking.proto): `ConfirmHold` (turns a hold into a booking)
+  and `CancelBooking` (ends one and puts its cabins back on sale).
 
 In the background, it releases expired holds every 30 seconds
 ([ADR 0012](../docs/adr/0012-booking-core.md)).

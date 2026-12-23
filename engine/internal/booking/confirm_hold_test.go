@@ -110,6 +110,7 @@ func TestConfirmHoldGivesBookingAndWritesEverythingOnce(t *testing.T) {
 		VoyageId:   tauCeti,
 		Cabins:     []*bookingv1.BookedCabins{{CabinClassId: flagSuite, Cabins: 1}},
 		Travellers: []*bookingv1.Traveller{person("Elena", "Marsh"), person("Oru")},
+		Status:     bookingv1.BookingStatus_BOOKING_STATUS_CONFIRMED,
 	}
 	// protocmp lets cmp compare generated messages; the ignored fields differ every time and are checked below.
 	ignore := protocmp.IgnoreFields(&bookingv1.Booking{}, "reference", "confirmed_at", "confirmed_at_gsd")

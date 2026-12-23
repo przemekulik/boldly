@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"regexp"
 
 	"github.com/jackc/pgx/v5"
 
@@ -16,6 +17,9 @@ import (
 // referenceAlphabet is Crockford's Base32: the digits and the letters without I, L, O and U. The booking table checks
 // the same format.
 const referenceAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+// referenceFormat matches a complete reference. MustCompile stops the program at start-up if the pattern is wrong.
+var referenceFormat = regexp.MustCompile("^BLD-[" + referenceAlphabet + "]{5}$")
 
 // maxReferenceDraws is how often insertBooking tries. Even with a million bookings about 1 draw in 33 is taken, so 10
 // taken ones in a row mean that something is broken.
@@ -39,7 +43,7 @@ func newReference() string {
 // draw is a function passed as a value: the engine passes newReference, and tests one whose answers they choose.
 func insertBooking(
 	ctx context.Context, q *db.Queries, p db.InsertBookingParams, draw func() string,
-) (db.InsertBookingRow, error) {
+) (db.Booking, error) {
 	for range maxReferenceDraws {
 		p.Reference = draw()
 		row, err := q.InsertBooking(ctx, p)
@@ -47,9 +51,9 @@ func insertBooking(
 			continue // the reference is taken
 		}
 		if err != nil {
-			return db.InsertBookingRow{}, fmt.Errorf("insert booking: %w", err)
+			return db.Booking{}, fmt.Errorf("insert booking: %w", err)
 		}
 		return row, nil
 	}
-	return db.InsertBookingRow{}, fmt.Errorf("insert booking: no free reference in %d draws", maxReferenceDraws)
+	return db.Booking{}, fmt.Errorf("insert booking: no free reference in %d draws", maxReferenceDraws)
 }

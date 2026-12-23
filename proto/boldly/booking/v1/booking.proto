@@ -1,7 +1,7 @@
 syntax = "proto3";
 
-// Booking: turning a hold into a sale. Terms follow docs/glossary.md. Things of other contexts (holds, voyages, cabin
-// classes) are referred to by ID only.
+// Booking: turning a hold into a sale, and ending one. Terms follow docs/glossary.md. Things of other
+// contexts (holds, voyages, cabin classes) are referred to by ID only.
 package boldly.booking.v1;
 
 import "google/protobuf/timestamp.proto";
@@ -15,8 +15,14 @@ service BookingService {
   // travellers than the cabins have room for), UNAUTHENTICATED (no customer), NOT_FOUND (unknown hold, or another
   // customer's), FAILED_PRECONDITION (the hold has expired or is already confirmed, or the voyage can no longer be
   // booked) and ALREADY_EXISTS (idempotency key reused with a different request). The same key with the same request
-  // returns the first booking again.
+  // returns the first booking again, as it is now: it may have been cancelled since.
   rpc ConfirmHold(ConfirmHoldRequest) returns (ConfirmHoldResponse);
+
+  // Cancels the customer's booking and puts its cabins back on sale (ADR 0018). Fails with INVALID_ARGUMENT (not a
+  // booking reference), UNAUTHENTICATED (no customer), NOT_FOUND (unknown booking, or another customer's) and
+  // FAILED_PRECONDITION (the voyage has departed). Safe to repeat: a booking that is already cancelled is returned as
+  // it is, also after departure.
+  rpc CancelBooking(CancelBookingRequest) returns (CancelBookingResponse);
 }
 
 message ConfirmHoldRequest {
@@ -33,7 +39,16 @@ message ConfirmHoldResponse {
   Booking booking = 1;
 }
 
-// A confirmed purchase (glossary: booking).
+message CancelBookingRequest {
+  // A Booking reference, written exactly as the engine gave it.
+  string reference = 1;
+}
+
+message CancelBookingResponse {
+  Booking booking = 1;
+}
+
+// A purchase (glossary: booking). A cancelled one is kept, with its cabins and travellers.
 message Booking {
   // The booking's only ID outside the engine, e.g. BLD-7Q4K2. It never changes. Knowing it gives no access.
   string reference = 1;
@@ -45,6 +60,17 @@ message Booking {
   google.protobuf.Timestamp confirmed_at = 5;
   // confirmed_at as a Galactic Standard Date.
   string confirmed_at_gsd = 6;
+  BookingStatus status = 7;
+  // Left out unless the status is cancelled.
+  google.protobuf.Timestamp cancelled_at = 8;
+  // cancelled_at as a Galactic Standard Date; left out together with it.
+  optional string cancelled_at_gsd = 9;
+}
+
+enum BookingStatus {
+  BOOKING_STATUS_UNSPECIFIED = 0;
+  BOOKING_STATUS_CONFIRMED = 1;
+  BOOKING_STATUS_CANCELLED = 2;
 }
 
 // Some cabins of one class.

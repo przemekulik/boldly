@@ -72,6 +72,13 @@ func (f *fakeEngine) ConfirmHold(_ context.Context, req *connect.Request[booking
 	return connect.NewResponse(&bookingv1.ConfirmHoldResponse{Booking: f.booking}), nil
 }
 
+// CancelBooking is only here because engineClient has it: no REST address calls it yet.
+func (f *fakeEngine) CancelBooking(
+	context.Context, *connect.Request[bookingv1.CancelBookingRequest],
+) (*connect.Response[bookingv1.CancelBookingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("not used"))
+}
+
 // One voyage: the engine's answer becomes the REST answer, with the status openapi.yaml promises.
 func TestGetVoyage(t *testing.T) {
 	spoiled := engineVoyage()
