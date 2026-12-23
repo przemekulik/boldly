@@ -75,6 +75,13 @@ type Destination struct {
 	Kind string
 }
 
+type Fare struct {
+	VoyageID     string
+	CabinClassID string
+	Currency     string
+	Amount       int64
+}
+
 type Hold struct {
 	ID             string
 	CustomerID     string
@@ -141,6 +148,12 @@ type TrekInventory struct {
 	Capacity int32
 	Held     int32
 	Booked   int32
+}
+
+type TrekPrice struct {
+	TrekID   string
+	Currency string
+	Amount   int64
 }
 
 type Voyage struct {

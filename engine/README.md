@@ -28,6 +28,7 @@ compose and, later, Kubernetes ([ADR 0015](../docs/adr/0015-health-checks.md)).
 | `cmd/engine/` | The program: start-up, settings, stopping cleanly |
 | `internal/catalog/` | The catalog: voyages, starships, cabin classes, destinations ([glossary](../docs/glossary.md)) |
 | `internal/inventory/` | Inventory: cabins left per voyage and cabin class, places left per trek; placing holds and releasing expired ones |
+| `internal/pricing/` | Pricing: fares and trek prices in CRD, EUR and USD |
 | `internal/booking/` | Bookings, their cabins and travellers (personal data) |
 | `internal/customer/` | Customers: the accounts that make and pay for bookings (personal data) |
 | `internal/rpcerr/` | Error answers to engine calls, the same in every module |

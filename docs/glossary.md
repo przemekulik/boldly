@@ -46,9 +46,9 @@ personal). It decides what is audited and what never goes into logs: see [ADR 00
 ## Pricing: what it costs
 | Term | Class | Meaning |
 |---|---|---|
-| **Fare** | public | The base price of a cabin class on a voyage. |
+| **Fare** | public | The base price of one cabin of a class on a voyage, set in each currency. |
 | **Quote** | personal | A computed total for a would-be booking (fare × cabins + treks − discounts), valid until an expiry. |
-| **Currency** | public | Credits (`CRD`, in-universe) plus EUR and USD. Amounts are stored as integer minor units. |
+| **Currency** | public | Credits (`CRD`, in-universe) plus EUR and USD. Amounts are stored as integer minor units: hundredths, for credits too. |
 | **Dynamic pricing** | internal | Fare adjustment from load factor and time to departure. |
 
 ## Partners: B2B sales

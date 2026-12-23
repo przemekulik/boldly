@@ -113,11 +113,47 @@ JOIN (VALUES
     ('Seravi monastery trek',     8)
 ) AS p (name, places) ON p.name = t.name;
 
+-- Fares per cabin, written in whole credits, euros and dollars and stored in hundredths (ADR 0020). The three are set
+-- independently, not converted. The join finds each class on the voyage's own starship, so a fare can never be for a
+-- class of another ship. A Berth cabin sleeps 4, so it is the cheapest way to travel.
+INSERT INTO fare (voyage_id, cabin_class_id, currency, amount)
+SELECT v.id, c.id, x.currency, x.whole * 100
+FROM (VALUES
+    ('Ostrani Bazaar Weekender',              'Berth',        800,   400,   440), -- 3 days
+    ('Ostrani Bazaar Weekender',              'Stateroom',   1800,   900,   990),
+    ('Tau Ceti Frontier Expedition',          'Berth',       2400,  1200,  1300), -- 10 days
+    ('Tau Ceti Frontier Expedition',          'Stateroom',   6000,  3000,  3300),
+    ('Tau Ceti Frontier Expedition',          'Flag Suite', 15000,  7500,  8200),
+    ('Antares Grand Tour: Kharrak Clanlands', 'Berth',       3000,  1500,  1650), -- 14 days
+    ('Antares Grand Tour: Kharrak Clanlands', 'Stateroom',   8000,  4000,  4400),
+    ('Antares Grand Tour: Kharrak Clanlands', 'Flag Suite', 20000, 10000, 11000),
+    ('Seravi Moonrise Pilgrimage',            'Berth',       1200,   600,   660), -- 5 days
+    ('Seravi Moonrise Pilgrimage',            'Stateroom',   2800,  1400,  1540)
+) AS p (voyage, class, crd, eur, usd)
+JOIN voyage v ON v.name = p.voyage
+JOIN cabin_class c ON c.starship_id = v.starship_id AND c.name = p.class
+-- Turns the three columns into three rows, one per currency.
+CROSS JOIN LATERAL (VALUES ('CRD', p.crd), ('EUR', p.eur), ('USD', p.usd)) AS x (currency, whole);
+
+-- Prices per place on a trek, written and stored like the fares. The same trek costs the same on every voyage.
+INSERT INTO trek_price (trek_id, currency, amount)
+SELECT t.id, x.currency, x.whole * 100
+FROM (VALUES
+    ('Ostrani bazaar trek',      120,  60,  65),
+    ('Frontier spacewalk',       600, 300, 325),
+    ('Outpost observatory trek', 160,  80,  90),
+    ('Kharrak clanlands trek',   300, 150, 165),
+    ('Seravi monastery trek',    200, 100, 110)
+) AS p (name, crd, eur, usd)
+JOIN trek t ON t.name = p.name
+CROSS JOIN LATERAL (VALUES ('CRD', p.crd), ('EUR', p.eur), ('USD', p.usd)) AS x (currency, whole);
+
 COMMIT;
 
 -- One-line confirmation (\t prints the value without table headers).
 \t on
-SELECT format('Seeded baseline: %s starships, %s cabin classes, %s destinations, %s voyages, %s port calls, %s inventory rows, %s customers, %s treks',
+SELECT format('Seeded baseline: %s starships, %s cabin classes, %s destinations, %s voyages, %s port calls, %s inventory rows, %s customers, %s treks, %s prices',
     (SELECT count(*) FROM starship), (SELECT count(*) FROM cabin_class), (SELECT count(*) FROM destination),
     (SELECT count(*) FROM voyage), (SELECT count(*) FROM port_call), (SELECT count(*) FROM cabin_inventory),
-    (SELECT count(*) FROM customer), (SELECT count(*) FROM trek));
+    (SELECT count(*) FROM customer), (SELECT count(*) FROM trek),
+    (SELECT count(*) FROM fare) + (SELECT count(*) FROM trek_price));
