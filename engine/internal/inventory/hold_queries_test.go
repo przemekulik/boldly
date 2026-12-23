@@ -118,13 +118,13 @@ func TestLockExpiredHoldPicksOnlyExpiredActiveUnlockedHolds(t *testing.T) {
 
 	// The lock skips that hold instead of waiting for it, and gets the other expired one.
 	first := beginTx(t, pool)
-	got, err := q.WithTx(first).LockExpiredHold(t.Context())
+	got, err := q.WithTx(first).LockExpiredHold(t.Context(), nil)
 	if err != nil || got.ID != expired || got.CustomerID != elena || got.VoyageID != tauCeti {
 		t.Fatalf("got %+v, %v; want hold %s of Elena on the Tau Ceti voyage", got, err, expired)
 	}
 
 	// With both expired holds locked, nothing is left: not the one whose time isn't up, not the confirmed one.
-	if got, err := q.WithTx(beginTx(t, pool)).LockExpiredHold(t.Context()); !errors.Is(err, pgx.ErrNoRows) {
+	if got, err := q.WithTx(beginTx(t, pool)).LockExpiredHold(t.Context(), nil); !errors.Is(err, pgx.ErrNoRows) {
 		t.Errorf("got %+v, %v; want no row (pgx.ErrNoRows)", got, err)
 	}
 }

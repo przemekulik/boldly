@@ -16,66 +16,69 @@ import (
 )
 
 // releaseExpiredHold releases one hold whose time is up, in one transaction: its cabins, its status, the audit
-// record and the event are saved together or not at all. It returns true if it released a hold and false if there
-// was none, so a caller can repeat it until nothing is left.
+// record and the event are saved together or not at all. It leaves out the holds in skip.
+//
+// It returns the ID of the hold it worked on, also together with an error, so the caller knows which hold failed.
+// An empty ID means it worked on none: nothing is left to release or, with an error, it didn't get as far as
+// picking one.
 //
 // Its errors are plain ones, not answers for a client as in placeHold: no client asked for this.
-func releaseExpiredHold(ctx context.Context, pool *pgxpool.Pool) (bool, error) {
+func releaseExpiredHold(ctx context.Context, pool *pgxpool.Pool, skip []string) (string, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
-		return false, fmt.Errorf("begin: %w", err)
+		return "", fmt.Errorf("begin: %w", err)
 	}
 	// Undoes everything on any early return below; does nothing after the commit.
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := db.New(tx) // the queries, inside this transaction
 
-	hold, err := q.LockExpiredHold(ctx)
+	hold, err := q.LockExpiredHold(ctx, skip)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil // nothing to release, which is no error
+		return "", nil // nothing to release, which is no error
 	}
 	if err != nil {
-		return false, fmt.Errorf("lock expired hold: %w", err)
+		return "", fmt.Errorf("lock expired hold: %w", err)
 	}
 
 	// The counters, in class ID order (the query's ORDER BY). placeHold locks them in the same order, so a release
 	// and a new hold can't end up waiting for each other forever (a deadlock).
 	cabins, err := q.ListHoldCabins(ctx, hold.ID)
 	if err != nil {
-		return false, fmt.Errorf("list cabins of hold %s: %w", hold.ID, err)
+		return hold.ID, fmt.Errorf("list cabins of hold %s: %w", hold.ID, err)
 	}
 	for _, c := range cabins {
 		changed, err := q.ReleaseCabins(ctx, db.ReleaseCabinsParams{
 			N: c.Cabins, VoyageID: hold.VoyageID, CabinClassID: c.CabinClassID,
 		})
 		if err != nil {
-			return false, fmt.Errorf("release cabins of hold %s: %w", hold.ID, err)
+			return hold.ID, fmt.Errorf("release cabins of hold %s: %w", hold.ID, err)
 		}
 		if changed != 1 {
-			return false, fmt.Errorf("release cabins of hold %s: no counter for cabin class %s", hold.ID, c.CabinClassID)
+			return hold.ID, fmt.Errorf("release cabins of hold %s: no counter for cabin class %s", hold.ID, c.CabinClassID)
 		}
 	}
 
 	changed, err := q.ReleaseHold(ctx, hold.ID)
 	if err != nil {
-		return false, fmt.Errorf("release hold %s: %w", hold.ID, err)
+		return hold.ID, fmt.Errorf("release hold %s: %w", hold.ID, err)
 	}
 	if changed != 1 { // can't happen while LockExpiredHold's lock works; if it does, don't give the cabins back twice
-		return false, fmt.Errorf("release hold %s: no longer active", hold.ID)
+		return hold.ID, fmt.Errorf("release hold %s: no longer active", hold.ID)
 	}
 
 	// The record of who did it (ADR 0007: the engine itself) and the event for subscribers (ADR 0013).
 	subject := "hold:" + hold.ID
 	if err := audit.WriteByEngine(ctx, q, "hold-expiry", "hold.release", subject); err != nil {
-		return false, err
+		return hold.ID, err
 	}
 	if err := outbox.Add(ctx, q, "hold.released", subject, newHoldReleased(hold, cabins)); err != nil {
-		return false, err
+		return hold.ID, err
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return false, fmt.Errorf("commit release of hold %s: %w", hold.ID, err)
+		return hold.ID, fmt.Errorf("commit release of hold %s: %w", hold.ID, err)
 	}
-	return true, nil
+	return hold.ID, nil
 }
 
 // holdReleased is the content of a hold.released event as the outbox stores it, with the field names of holdPlaced.

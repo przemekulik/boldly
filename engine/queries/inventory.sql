@@ -61,9 +61,11 @@ VALUES (sqlc.arg(hold_id), sqlc.arg(cabin_class_id), sqlc.arg(cabins));
 -- name: LockExpiredHold :one
 -- One active hold whose time is up, the longest-expired first, locked until the transaction ends. A hold another
 -- transaction has locked (a second engine copy releasing it, or a customer confirming it) is skipped, not waited
--- for. No row: nothing left to release.
+-- for. The holds in skip are left out too: the ones that already failed in this round. No row: nothing left to
+-- release. (coalesce: Go's nil slice arrives as NULL, and comparing with NULL would leave out every hold.)
 SELECT id, customer_id, voyage_id FROM hold
 WHERE status = 'active' AND expires_at <= now()
+  AND id <> ALL (coalesce(sqlc.arg(skip)::uuid[], '{}'))
 ORDER BY expires_at
 LIMIT 1
 FOR UPDATE SKIP LOCKED;

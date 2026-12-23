@@ -216,6 +216,7 @@ const lockExpiredHold = `-- name: LockExpiredHold :one
 
 SELECT id, customer_id, voyage_id FROM hold
 WHERE status = 'active' AND expires_at <= now()
+  AND id <> ALL (coalesce($1::uuid[], '{}'))
 ORDER BY expires_at
 LIMIT 1
 FOR UPDATE SKIP LOCKED
@@ -231,9 +232,10 @@ type LockExpiredHoldRow struct {
 // order, with ListHoldCabins between the first two.
 // One active hold whose time is up, the longest-expired first, locked until the transaction ends. A hold another
 // transaction has locked (a second engine copy releasing it, or a customer confirming it) is skipped, not waited
-// for. No row: nothing left to release.
-func (q *Queries) LockExpiredHold(ctx context.Context) (LockExpiredHoldRow, error) {
-	row := q.db.QueryRow(ctx, lockExpiredHold)
+// for. The holds in skip are left out too: the ones that already failed in this round. No row: nothing left to
+// release. (coalesce: Go's nil slice arrives as NULL, and comparing with NULL would leave out every hold.)
+func (q *Queries) LockExpiredHold(ctx context.Context, skip []string) (LockExpiredHoldRow, error) {
+	row := q.db.QueryRow(ctx, lockExpiredHold, skip)
 	var i LockExpiredHoldRow
 	err := row.Scan(&i.ID, &i.CustomerID, &i.VoyageID)
 	return i, err

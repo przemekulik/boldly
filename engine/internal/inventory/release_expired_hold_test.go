@@ -44,9 +44,9 @@ func TestReleaseExpiredHoldGivesCabinsBackAndWritesEverythingOnce(t *testing.T) 
 	svc, pool := newHoldService(t)
 	id := placeExpired(t, svc, pool)
 
-	released, err := releaseExpiredHold(t.Context(), pool)
-	if err != nil || !released {
-		t.Fatalf("got %t, %v; want true", released, err)
+	released, err := releaseExpiredHold(t.Context(), pool, nil)
+	if err != nil || released != id {
+		t.Fatalf("got %q, %v; want %s", released, err, id)
 	}
 
 	if s := holdStatus(t, pool, id); s != "released" {
@@ -87,9 +87,9 @@ func TestReleaseExpiredHoldWithoutExpiredHoldChangesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	released, err := releaseExpiredHold(t.Context(), pool)
-	if err != nil || released {
-		t.Errorf("got %t, %v; want false", released, err)
+	released, err := releaseExpiredHold(t.Context(), pool, nil)
+	if err != nil || released != "" {
+		t.Errorf("got %q, %v; want no hold", released, err)
 	}
 	if s := holdStatus(t, pool, hold.GetId()); s != "active" {
 		t.Errorf("got status %s, want active", s)
@@ -110,8 +110,8 @@ func TestReleaseExpiredHoldFailingHalfwayChangesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if released, err := releaseExpiredHold(t.Context(), pool); err == nil || released {
-		t.Fatalf("got %t, %v; want an error", released, err)
+	if failed, err := releaseExpiredHold(t.Context(), pool, nil); err == nil || failed != id {
+		t.Fatalf("got %q, %v; want an error and %s, the hold that failed", failed, err, id)
 	}
 	if s := holdStatus(t, pool, id); s != "active" {
 		t.Errorf("got status %s, want active", s)
@@ -129,19 +129,19 @@ func TestReleaseExpiredHoldFailingHalfwayChangesNothing(t *testing.T) {
 
 func TestReleaseExpiredHoldTwiceAtOnceReleasesOnce(t *testing.T) {
 	svc, pool := newHoldService(t)
-	placeExpired(t, svc, pool)
+	id := placeExpired(t, svc, pool)
 
 	// Like two engine copies checking at the same moment.
 	var wg sync.WaitGroup
-	released := make([]bool, 2)
+	released := make([]string, 2)
 	errs := make([]error, 2)
 	for i := range 2 {
-		wg.Go(func() { released[i], errs[i] = releaseExpiredHold(t.Context(), pool) })
+		wg.Go(func() { released[i], errs[i] = releaseExpiredHold(t.Context(), pool, nil) })
 	}
 	wg.Wait()
 
-	if errs[0] != nil || errs[1] != nil || released[0] == released[1] {
-		t.Errorf("got %v, %v; want exactly one true and no errors", released, errs)
+	if errs[0] != nil || errs[1] != nil || released[0]+released[1] != id {
+		t.Errorf("got %q, %v; want %s exactly once and no errors", released, errs, id)
 	}
 	if b := cabinsLeft(t, svc, berth); b != 30 {
 		t.Errorf("got %d Berths left, want 30", b)
