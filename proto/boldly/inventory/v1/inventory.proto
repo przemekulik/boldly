@@ -20,7 +20,8 @@ service InventoryService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // Claims cabins on one voyage until expires_at, all or nothing (ADR 0012). The customer comes from the metadata.
+  // Claims cabins, and places on treks, of one voyage until expires_at, all or nothing (ADR 0012, ADR 0019). The
+  // customer comes from the metadata.
   // Fails with INVALID_ARGUMENT (bad input), UNAUTHENTICATED (no or unknown customer), NOT_FOUND (unknown voyage),
   // FAILED_PRECONDITION (no room, or the voyage can't be booked) and ALREADY_EXISTS (idempotency key reused with a
   // different request). The same key with the same request returns the first hold again, as it is now: it may have
@@ -64,6 +65,9 @@ message PlaceHoldRequest {
   repeated CabinClaim cabins = 2;
   // Required: made by the client, the same on every retry of this action (ADR 0012), at most 255 characters.
   string idempotency_key = 3;
+  // Optional; each trek at most once, all of them on this voyage. No more places on one trek than the cabins above have
+  // room for guests (ADR 0019 rule 5).
+  repeated TrekClaim treks = 4;
 }
 
 message PlaceHoldResponse {
@@ -78,7 +82,7 @@ message GetHoldResponse {
   Hold hold = 1;
 }
 
-// A temporary claim on cabins, released when it expires (glossary: hold).
+// A temporary claim on cabins and trek places, released when it expires (glossary: hold).
 message Hold {
   string id = 1;
   string voyage_id = 2;
@@ -87,13 +91,16 @@ message Hold {
   // expires_at as a Galactic Standard Date.
   string expires_at_gsd = 5;
   HoldStatus status = 6;
+  // Empty if the hold has no treks.
+  repeated TrekClaim treks = 7;
 }
 
 enum HoldStatus {
   HOLD_STATUS_UNSPECIFIED = 0;
-  // The cabins are kept until expires_at.
+  // The cabins and trek places are kept until expires_at.
   HOLD_STATUS_ACTIVE = 1;
-  // The time is up, so it can't be confirmed any more. Its cabins may take a moment longer to be on sale again.
+  // The time is up, so it can't be confirmed any more. What it held may take a moment longer to be on sale
+  // again.
   HOLD_STATUS_EXPIRED = 2;
   // It became a booking.
   HOLD_STATUS_CONFIRMED = 3;
@@ -105,4 +112,12 @@ message CabinClaim {
   string cabin_class_id = 1;
   // At least 1.
   int32 cabins = 2;
+}
+
+// Some places on one trek.
+message TrekClaim {
+  // A Trek id from the catalog.
+  string trek_id = 1;
+  // At least 1.
+  int32 places = 2;
 }

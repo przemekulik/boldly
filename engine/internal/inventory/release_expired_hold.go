@@ -1,4 +1,4 @@
-// releaseExpiredHold: gives the cabins of one expired hold back (ADR 0012 rule 2).
+// releaseExpiredHold: gives the cabins and trek places of one expired hold back (ADR 0012 rule 2).
 
 package inventory
 
@@ -15,8 +15,8 @@ import (
 	"github.com/przemekulik/boldly/engine/internal/outbox"
 )
 
-// releaseExpiredHold releases one hold whose time is up, in one transaction: its cabins, its status, the audit
-// record and the event are saved together or not at all. It leaves out the holds in skip.
+// releaseExpiredHold releases one hold whose time is up, in one transaction: its cabins, its treks, its status, the
+// audit record and the event are saved together or not at all. It leaves out the holds in skip.
 //
 // It returns the ID of the hold it worked on, also together with an error, so the caller knows which hold failed.
 // An empty ID means it worked on none: nothing is left to release or, with an error, it didn't get as far as
@@ -40,8 +40,8 @@ func releaseExpiredHold(ctx context.Context, pool *pgxpool.Pool, skip []string) 
 		return "", fmt.Errorf("lock expired hold: %w", err)
 	}
 
-	// The counters, in class ID order (the query's ORDER BY). placeHold locks them in the same order, so a release
-	// and a new hold can't end up waiting for each other forever (a deadlock).
+	// The counters: cabins in class ID order, then treks in trek ID order (the queries' ORDER BY). placeHold locks
+	// them in the same order, so a release and a new hold can't end up waiting for each other forever (a deadlock).
 	cabins, err := q.ListHoldCabins(ctx, hold.ID)
 	if err != nil {
 		return hold.ID, fmt.Errorf("list cabins of hold %s: %w", hold.ID, err)
@@ -58,11 +58,25 @@ func releaseExpiredHold(ctx context.Context, pool *pgxpool.Pool, skip []string) 
 		}
 	}
 
+	treks, err := q.ListHoldTreks(ctx, hold.ID)
+	if err != nil {
+		return hold.ID, fmt.Errorf("list treks of hold %s: %w", hold.ID, err)
+	}
+	for _, t := range treks {
+		changed, err := q.ReleaseTrekPlaces(ctx, db.ReleaseTrekPlacesParams{N: t.Places, TrekID: t.TrekID})
+		if err != nil {
+			return hold.ID, fmt.Errorf("release trek places of hold %s: %w", hold.ID, err)
+		}
+		if changed != 1 {
+			return hold.ID, fmt.Errorf("release trek places of hold %s: no counter for trek %s", hold.ID, t.TrekID)
+		}
+	}
+
 	changed, err := q.ReleaseHold(ctx, hold.ID)
 	if err != nil {
 		return hold.ID, fmt.Errorf("release hold %s: %w", hold.ID, err)
 	}
-	if changed != 1 { // can't happen while LockExpiredHold's lock works; if it does, don't give the cabins back twice
+	if changed != 1 { // can't happen while LockExpiredHold's lock works; if it does, don't give anything back twice
 		return hold.ID, fmt.Errorf("release hold %s: no longer active", hold.ID)
 	}
 
@@ -71,7 +85,7 @@ func releaseExpiredHold(ctx context.Context, pool *pgxpool.Pool, skip []string) 
 	if err := audit.WriteByEngine(ctx, q, "hold-expiry", "hold.release", subject); err != nil {
 		return hold.ID, err
 	}
-	if err := outbox.Add(ctx, q, "hold.released", subject, newHoldReleased(hold, cabins)); err != nil {
+	if err := outbox.Add(ctx, q, "hold.released", subject, newHoldReleased(hold, cabins, treks)); err != nil {
 		return hold.ID, err
 	}
 
@@ -87,12 +101,21 @@ type holdReleased struct {
 	CustomerID string            `json:"customerId"`
 	VoyageID   string            `json:"voyageId"`
 	Cabins     []holdEventCabins `json:"cabins"`
+	Treks      []holdEventTrek   `json:"treks"`
 }
 
-func newHoldReleased(hold db.LockExpiredHoldRow, rows []db.ListHoldCabinsRow) holdReleased {
-	cabins := make([]holdEventCabins, len(rows))
-	for i, r := range rows {
+func newHoldReleased(
+	hold db.LockExpiredHoldRow, cabinRows []db.ListHoldCabinsRow, trekRows []db.ListHoldTreksRow,
+) holdReleased {
+	cabins := make([]holdEventCabins, len(cabinRows))
+	for i, r := range cabinRows {
 		cabins[i] = holdEventCabins{CabinClassID: r.CabinClassID, Cabins: r.Cabins}
 	}
-	return holdReleased{HoldID: hold.ID, CustomerID: hold.CustomerID, VoyageID: hold.VoyageID, Cabins: cabins}
+	treks := make([]holdEventTrek, len(trekRows))
+	for i, r := range trekRows {
+		treks[i] = holdEventTrek{TrekID: r.TrekID, Places: r.Places}
+	}
+	return holdReleased{
+		HoldID: hold.ID, CustomerID: hold.CustomerID, VoyageID: hold.VoyageID, Cabins: cabins, Treks: treks,
+	}
 }

@@ -51,7 +51,8 @@ type InventoryServiceClient interface {
 	// Cabins left per cabin class, and places left per trek, of one voyage. Fails with NOT_FOUND if the
 	// voyage doesn't exist.
 	GetVoyageAvailability(context.Context, *connect.Request[v1.GetVoyageAvailabilityRequest]) (*connect.Response[v1.GetVoyageAvailabilityResponse], error)
-	// Claims cabins on one voyage until expires_at, all or nothing (ADR 0012). The customer comes from the metadata.
+	// Claims cabins, and places on treks, of one voyage until expires_at, all or nothing (ADR 0012, ADR 0019). The
+	// customer comes from the metadata.
 	// Fails with INVALID_ARGUMENT (bad input), UNAUTHENTICATED (no or unknown customer), NOT_FOUND (unknown voyage),
 	// FAILED_PRECONDITION (no room, or the voyage can't be booked) and ALREADY_EXISTS (idempotency key reused with a
 	// different request). The same key with the same request returns the first hold again, as it is now: it may have
@@ -123,7 +124,8 @@ type InventoryServiceHandler interface {
 	// Cabins left per cabin class, and places left per trek, of one voyage. Fails with NOT_FOUND if the
 	// voyage doesn't exist.
 	GetVoyageAvailability(context.Context, *connect.Request[v1.GetVoyageAvailabilityRequest]) (*connect.Response[v1.GetVoyageAvailabilityResponse], error)
-	// Claims cabins on one voyage until expires_at, all or nothing (ADR 0012). The customer comes from the metadata.
+	// Claims cabins, and places on treks, of one voyage until expires_at, all or nothing (ADR 0012, ADR 0019). The
+	// customer comes from the metadata.
 	// Fails with INVALID_ARGUMENT (bad input), UNAUTHENTICATED (no or unknown customer), NOT_FOUND (unknown voyage),
 	// FAILED_PRECONDITION (no room, or the voyage can't be booked) and ALREADY_EXISTS (idempotency key reused with a
 	// different request). The same key with the same request returns the first hold again, as it is now: it may have

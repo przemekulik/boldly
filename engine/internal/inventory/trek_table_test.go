@@ -1,5 +1,5 @@
-// Integration tests for the trek tables (migration 00008): the rules Postgres itself keeps, what the engine may do
-// with them, and how the seed fills them.
+// Integration tests for the trek tables (migrations 00008 and 00009): the rules Postgres itself keeps, what the engine
+// may do with them, and how the seed fills them.
 
 package inventory
 
@@ -9,8 +9,12 @@ import (
 	"github.com/przemekulik/boldly/engine/internal/testdb"
 )
 
-// spacewalk is the Frontier spacewalk on the Tau Ceti voyage: 4 places.
-const spacewalk = "00000006-0000-7000-8000-000000000002"
+// Seed IDs of treks: two on the Tau Ceti voyage, and one of another voyage.
+const (
+	spacewalk   = "00000006-0000-7000-8000-000000000002" // Frontier spacewalk: 4 places
+	observatory = "00000006-0000-7000-8000-000000000003" // Outpost observatory trek: 12 places
+	weekendTrek = "00000006-0000-7000-8000-000000000001" // Ostrani Bazaar Weekender's trek
+)
 
 func TestSeedTreksFitTheirPortCallsAndAreAllFree(t *testing.T) {
 	pool := testdb.New(t, testdb.Seeded)
@@ -106,6 +110,32 @@ func TestEngineChangingTrekPlaces(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			pool := testdb.New(t, testdb.Seeded)
 			_, err := pool.Exec(t.Context(), tt.change+" WHERE trek_id = $1", spacewalk)
+			if got := pgCode(err); got != tt.wantCode || (err != nil && got == "") {
+				t.Errorf("got %v, want code %q", err, tt.wantCode)
+			}
+		})
+	}
+}
+
+func TestHoldTrekLines(t *testing.T) {
+	tests := []struct {
+		name     string
+		lines    string // VALUES for hold_trek, with $1 for the hold's ID
+		wantCode string // Postgres error code; "" for accepted
+	}{
+		{name: "two treks are accepted", lines: "($1, '" + spacewalk + "', 2), ($1, '" + observatory + "', 1)"},
+		{name: "the same trek twice is refused", wantCode: "23505",
+			lines: "($1, '" + spacewalk + "', 1), ($1, '" + spacewalk + "', 1)"},
+		{name: "0 places is refused", lines: "($1, '" + spacewalk + "', 0)", wantCode: "23514"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pool := testdb.New(t, testdb.Seeded)
+			id, err := insertHold(t, pool, elena, "key-1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = pool.Exec(t.Context(), "INSERT INTO hold_trek (hold_id, trek_id, places) VALUES "+tt.lines, id)
 			if got := pgCode(err); got != tt.wantCode || (err != nil && got == "") {
 				t.Errorf("got %v, want code %q", err, tt.wantCode)
 			}

@@ -157,3 +157,22 @@ func TestConfirmHoldWaitsForWhoeverHasTheHold(t *testing.T) {
 		})
 	}
 }
+
+// Temporary, like the refusal it checks: it goes when a booking can keep the hold's treks.
+func TestConfirmHoldWithTreksIsRefusedAndStaysActive(t *testing.T) {
+	svc, pool := newHoldService(t)
+	hold, err := place(t, svc, elena, suiteAndTrek(spacewalk, 2))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := confirm(t, pool, elena, hold.GetId()); !errors.Is(err, ErrHoldHasTreks) {
+		t.Errorf("got %v, want %v", err, ErrHoldHasTreks)
+	}
+	if s := holdStatus(t, pool, hold.GetId()); s != "active" {
+		t.Errorf("got status %s, want active", s)
+	}
+	if s := placesLeft(t, svc, spacewalk); s != 2 {
+		t.Errorf("got %d spacewalk places left, want 2: still held", s)
+	}
+}

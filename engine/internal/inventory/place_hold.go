@@ -1,4 +1,4 @@
-// PlaceHold: claims cabins on one voyage for a while, all or nothing (ADR 0012).
+// PlaceHold: claims cabins and trek places on one voyage for a while, all or nothing (ADR 0012, ADR 0019).
 
 package inventory
 
@@ -20,7 +20,7 @@ import (
 	"github.com/przemekulik/boldly/internal/caller"
 )
 
-// PlaceHold claims the asked cabins for the customer in the call's headers, until the hold expires.
+// PlaceHold claims the asked cabins and trek places for the customer in the call's headers, until the hold expires.
 func (s *Service) PlaceHold(
 	ctx context.Context,
 	req *connect.Request[inventoryv1.PlaceHoldRequest],
@@ -44,8 +44,8 @@ func (s *Service) PlaceHold(
 }
 
 // placeHold does all the database work of PlaceHold in one transaction: either everything it writes is saved (the
-// hold, its cabins, the counters, the audit record and the event) or nothing is. Every error it returns is ready for
-// the client.
+// hold, its cabins and treks, the counters, the audit record and the event) or nothing is. Every error it returns is
+// ready for the client.
 func (s *Service) placeHold(ctx context.Context, c caller.Caller, in holdInput) (*inventoryv1.Hold, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -102,6 +102,19 @@ func (s *Service) placeHold(ctx context.Context, c caller.Caller, in holdInput) 
 		err := errors.New("a cabin class is not on this voyage")
 		return nil, s.errs.Reject(ctx, err.Error(), err)
 	}
+	// And every trek must be on this voyage.
+	trekIDs := make([]string, len(in.treks))
+	for i, t := range in.treks {
+		trekIDs[i] = t.trekID
+	}
+	n, err = q.CountVoyageTreks(ctx, db.CountVoyageTreksParams{VoyageID: in.voyageID, TrekIds: trekIDs})
+	if err != nil {
+		return nil, s.errs.Hide(ctx, fmt.Errorf("count treks: %w", err))
+	}
+	if int(n) != len(in.treks) {
+		err := errors.New("a trek is not on this voyage")
+		return nil, s.errs.Reject(ctx, err.Error(), err)
+	}
 
 	// The counters, in the claims' order (sorted by class ID): two holds wanting the same classes lock their rows
 	// in the same order, so neither can end up waiting for the other forever (a deadlock).
@@ -120,6 +133,11 @@ func (s *Service) placeHold(ctx context.Context, c caller.Caller, in holdInput) 
 		}
 	}
 
+	// Always after the cabins: a fixed order between the two kinds of counters prevents deadlocks too.
+	if err := s.claimTreks(ctx, q, row.ID, in.treks); err != nil {
+		return nil, err
+	}
+
 	// The record of who did it (ADR 0007) and the event for subscribers (ADR 0013), in the same transaction.
 	subject := "hold:" + row.ID
 	if err := audit.Write(ctx, q, c, "hold.place", subject); err != nil {
@@ -132,7 +150,38 @@ func (s *Service) placeHold(ctx context.Context, c caller.Caller, in holdInput) 
 	if err := tx.Commit(ctx); err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("commit: %w", err))
 	}
-	return toHold(row.ID, in.voyageID, in.claims, row.ExpiresAt, inventoryv1.HoldStatus_HOLD_STATUS_ACTIVE), nil
+	return toHold(row.ID, in.voyageID, in.claims, in.treks, row.ExpiresAt, inventoryv1.HoldStatus_HOLD_STATUS_ACTIVE), nil
+}
+
+// claimTreks claims the places of a hold whose cabins are already saved, because they decide how many places it may
+// have on one trek. Every error it returns is ready for the client.
+func (s *Service) claimTreks(ctx context.Context, q *db.Queries, holdID string, treks []trekClaim) error {
+	if len(treks) == 0 {
+		return nil
+	}
+	room, err := q.CountHoldGuestRoom(ctx, holdID)
+	if err != nil {
+		return s.errs.Hide(ctx, fmt.Errorf("count guest room: %w", err))
+	}
+	for _, t := range treks {
+		if int64(t.places) > room {
+			err := errors.New("more places on a trek than the cabins have room for")
+			return s.errs.Reject(ctx, err.Error(), err)
+		}
+		changed, err := q.ClaimTrekPlaces(ctx, db.ClaimTrekPlacesParams{N: t.places, TrekID: t.trekID})
+		if err != nil {
+			return s.errs.Hide(ctx, fmt.Errorf("claim trek places: %w", err))
+		}
+		if changed == 0 { // not enough left; the cabins are given up too, when placeHold rolls back
+			return connect.NewError(connect.CodeFailedPrecondition,
+				fmt.Errorf("not enough places left on trek %q", t.trekID))
+		}
+		err = q.InsertHoldTrek(ctx, db.InsertHoldTrekParams{HoldID: holdID, TrekID: t.trekID, Places: t.places})
+		if err != nil {
+			return s.errs.Hide(ctx, fmt.Errorf("insert hold trek: %w", err))
+		}
+	}
+	return nil
 }
 
 // voyageClosed says whether a voyage can no longer be held or booked: Boldly cancelled it, or it has departed.
@@ -157,13 +206,19 @@ func (s *Service) replay(ctx context.Context, q *db.Queries, c caller.Caller, in
 	if err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
+	treks, err := readTreks(ctx, q, first.ID)
+	if err != nil {
+		return nil, s.errs.Hide(ctx, err)
+	}
 
-	// Both lists are sorted by class ID (readPlaceHold and the query's ORDER BY), so equal requests give equal lists.
-	if first.VoyageID != in.voyageID || !slices.Equal(claims, in.claims) {
+	// The saved lists and the request's are sorted by ID (the queries' ORDER BY and readPlaceHold), so equal requests
+	// give equal lists.
+	if first.VoyageID != in.voyageID || !slices.Equal(claims, in.claims) || !slices.Equal(treks, in.treks) {
 		return nil, connect.NewError(connect.CodeAlreadyExists,
 			errors.New("idempotency_key was already used for a different request"))
 	}
-	return toHold(first.ID, first.VoyageID, claims, first.ExpiresAt, visibleStatus(first.Status, first.Expired)), nil
+	status := visibleStatus(first.Status, first.Expired)
+	return toHold(first.ID, first.VoyageID, claims, treks, first.ExpiresAt, status), nil
 }
 
 // holdPlaced is the content of a hold.placed event as the outbox stores it. The outbox is the engine's own record;
@@ -174,6 +229,7 @@ type holdPlaced struct {
 	CustomerID string            `json:"customerId"`
 	VoyageID   string            `json:"voyageId"`
 	Cabins     []holdEventCabins `json:"cabins"`
+	Treks      []holdEventTrek   `json:"treks"` // [] if none
 	ExpiresAt  time.Time         `json:"expiresAt"`
 }
 
@@ -183,10 +239,22 @@ type holdEventCabins struct {
 	Cabins       int32  `json:"cabins"`
 }
 
+// holdEventTrek is the places on one trek in a hold event.
+type holdEventTrek struct {
+	TrekID string `json:"trekId"`
+	Places int32  `json:"places"`
+}
+
 func newHoldPlaced(holdID, customerID string, in holdInput, expiresAt time.Time) holdPlaced {
 	cabins := make([]holdEventCabins, len(in.claims))
 	for i, cl := range in.claims {
 		cabins[i] = holdEventCabins{CabinClassID: cl.cabinClassID, Cabins: cl.cabins}
 	}
-	return holdPlaced{HoldID: holdID, CustomerID: customerID, VoyageID: in.voyageID, Cabins: cabins, ExpiresAt: expiresAt}
+	treks := make([]holdEventTrek, len(in.treks))
+	for i, t := range in.treks {
+		treks[i] = holdEventTrek{TrekID: t.trekID, Places: t.places}
+	}
+	return holdPlaced{
+		HoldID: holdID, CustomerID: customerID, VoyageID: in.voyageID, Cabins: cabins, Treks: treks, ExpiresAt: expiresAt,
+	}
 }

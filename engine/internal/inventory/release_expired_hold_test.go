@@ -11,13 +11,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/przemekulik/boldly/engine/internal/testdb"
+	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 )
 
-// placeExpired places Elena's hold on 2 Berths and 1 Flag Suite, moves it into the past so that its time is up,
-// and returns its ID.
+// placeExpired places Elena's hold on 2 Berths, 1 Flag Suite and 3 places on the spacewalk, moves it into the past so
+// that its time is up, and returns its ID.
 func placeExpired(t *testing.T, svc *Service, pool *pgxpool.Pool) string {
 	t.Helper()
-	hold, err := place(t, svc, elena, berthsAndSuite())
+	req := berthsAndSuite()
+	req.Treks = []*inventoryv1.TrekClaim{{TrekId: spacewalk, Places: 3}}
+	hold, err := place(t, svc, elena, req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +43,7 @@ func holdStatus(t *testing.T, pool *pgxpool.Pool, id string) string {
 	return status
 }
 
-func TestReleaseExpiredHoldGivesCabinsBackAndWritesEverythingOnce(t *testing.T) {
+func TestReleaseExpiredHoldGivesEverythingBackAndWritesEverythingOnce(t *testing.T) {
 	svc, pool := newHoldService(t)
 	id := placeExpired(t, svc, pool)
 
@@ -54,6 +57,9 @@ func TestReleaseExpiredHoldGivesCabinsBackAndWritesEverythingOnce(t *testing.T) 
 	}
 	if b, f := cabinsLeft(t, svc, berth), cabinsLeft(t, svc, flagSuite); b != 30 || f != 2 {
 		t.Errorf("got %d Berths and %d Flag Suites left, want all 30 and 2", b, f)
+	}
+	if s := placesLeft(t, svc, spacewalk); s != 4 {
+		t.Errorf("got %d spacewalk places left, want all 4", s)
 	}
 	if n := count(t, pool, `SELECT count(*) FROM audit_record
 		WHERE action = 'hold.release' AND actor = 'engine:hold-expiry' AND target = 'hold:`+id+`'`); n != 1 {
@@ -73,7 +79,7 @@ func TestReleaseExpiredHoldGivesCabinsBackAndWritesEverythingOnce(t *testing.T) 
 	}
 	want := holdReleased{HoldID: id, CustomerID: elena, VoyageID: tauCeti, Cabins: []holdEventCabins{
 		{CabinClassID: berth, Cabins: 2}, {CabinClassID: flagSuite, Cabins: 1},
-	}}
+	}, Treks: []holdEventTrek{{TrekID: spacewalk, Places: 3}}}
 	// DeepEqual, because == doesn't work on structs that hold a slice.
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got event %+v, want %+v", got, want)
@@ -102,10 +108,9 @@ func TestReleaseExpiredHoldWithoutExpiredHoldChangesNothing(t *testing.T) {
 func TestReleaseExpiredHoldFailingHalfwayChangesNothing(t *testing.T) {
 	svc, pool := newHoldService(t)
 	id := placeExpired(t, svc, pool)
-	// Break the Flag Suite's counter: giving 1 back would make it -1, which the table's CHECK refuses. The Berths
+	// Break the spacewalk's counter: giving 3 back would make it negative, which the table's CHECK refuses. The cabins
 	// come first, so by then they have already been given back inside the transaction.
-	_, err := pool.Exec(t.Context(), "UPDATE cabin_inventory SET held = 0 WHERE voyage_id = $1 AND cabin_class_id = $2",
-		tauCeti, flagSuite)
+	_, err := pool.Exec(t.Context(), "UPDATE trek_inventory SET held = 0 WHERE trek_id = $1", spacewalk)
 	if err != nil {
 		t.Fatal(err)
 	}

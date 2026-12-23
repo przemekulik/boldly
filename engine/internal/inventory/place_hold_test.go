@@ -3,13 +3,18 @@
 package inventory
 
 import (
+	"errors"
 	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/google/go-cmp/cmp"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/testing/protocmp"
 
 	"github.com/przemekulik/boldly/engine/internal/testdb"
 	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
@@ -62,6 +67,29 @@ func cabinsLeft(t *testing.T, svc *Service, class string) int32 {
 	}
 	t.Fatalf("class %s not on the voyage", class)
 	return 0
+}
+
+// placesLeft is what the availability query says is left of one trek on the Tau Ceti voyage.
+func placesLeft(t *testing.T, svc *Service, trek string) int32 {
+	t.Helper()
+	rows, err := svc.q.ListTrekAvailability(t.Context(), tauCeti)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if r.TrekID == trek {
+			return r.PlacesLeft
+		}
+	}
+	t.Fatalf("trek %s not on the voyage", trek)
+	return 0
+}
+
+// suiteAndTrek asks for 1 Flag Suite, room for 2 guests, and places on one trek, with key-1.
+func suiteAndTrek(trek string, places int32) *inventoryv1.PlaceHoldRequest {
+	req := request(&inventoryv1.CabinClaim{CabinClassId: flagSuite, Cabins: 1})
+	req.Treks = []*inventoryv1.TrekClaim{{TrekId: trek, Places: places}}
+	return req
 }
 
 // berthsAndSuite asks for 2 Berths and 1 Flag Suite with key-1.
@@ -126,6 +154,68 @@ func TestPlaceHoldSameKeyForDifferentRequestGivesAlreadyExists(t *testing.T) {
 	}
 }
 
+func TestPlaceHoldWithTreksClaimsTheirPlaces(t *testing.T) {
+	svc, pool := newHoldService(t)
+	req := suiteAndTrek(spacewalk, 2) // as many as the suite has room for
+	req.Treks = append(req.Treks, &inventoryv1.TrekClaim{TrekId: observatory, Places: 1})
+
+	hold, err := place(t, svc, elena, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff(req.GetTreks(), hold.GetTreks(), protocmp.Transform()); diff != "" {
+		t.Errorf("the hold's treks (-want +got):\n%s", diff)
+	}
+	if s, o := placesLeft(t, svc, spacewalk), placesLeft(t, svc, observatory); s != 2 || o != 11 {
+		t.Errorf("got %d spacewalk and %d observatory places left, want 2 and 11", s, o)
+	}
+	wantTreks := `[{"trekId": "` + spacewalk + `", "places": 2}, {"trekId": "` + observatory + `", "places": 1}]`
+	query := "SELECT count(*) FROM outbox WHERE type = 'hold.placed' AND data->'treks' = '" + wantTreks + "'"
+	if n := count(t, pool, query); n != 1 {
+		t.Errorf("got %d hold.placed events with both treks, want 1", n)
+	}
+
+	// The same request again gives the same hold, treks included, and claims nothing more.
+	again, err := place(t, svc, elena, req)
+	if err != nil || !proto.Equal(again, hold) {
+		t.Errorf("retry: got %v, %v; want the first hold %v", again, err, hold)
+	}
+	if s := placesLeft(t, svc, spacewalk); s != 2 {
+		t.Errorf("got %d spacewalk places left after the retry, want still 2", s)
+	}
+}
+
+func TestPlaceHoldSameKeyForDifferentTreksGivesAlreadyExists(t *testing.T) {
+	svc, _ := newHoldService(t)
+	if _, err := place(t, svc, elena, suiteAndTrek(spacewalk, 1)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := place(t, svc, elena, suiteAndTrek(spacewalk, 2)); connect.CodeOf(err) != connect.CodeAlreadyExists {
+		t.Errorf("got %v, want already exists", err)
+	}
+}
+
+func TestPlaceHoldOnFullTrekSaysWhichAndClaimsNothing(t *testing.T) {
+	svc, pool := newHoldService(t)
+	// 1 of the spacewalk's 4 places is left. The observatory comes after it and has room.
+	if _, err := pool.Exec(t.Context(), "UPDATE trek_inventory SET booked = 3 WHERE trek_id = $1", spacewalk); err != nil {
+		t.Fatal(err)
+	}
+	req := suiteAndTrek(spacewalk, 2)
+	req.Treks = append(req.Treks, &inventoryv1.TrekClaim{TrekId: observatory, Places: 1})
+
+	_, err := place(t, svc, elena, req)
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), spacewalk) {
+		t.Errorf("got %v, want failed precondition naming the spacewalk", err)
+	}
+	if f := cabinsLeft(t, svc, flagSuite); f != 2 {
+		t.Errorf("got %d Flag Suites left, want both", f)
+	}
+	if s, o := placesLeft(t, svc, spacewalk), placesLeft(t, svc, observatory); s != 1 || o != 12 {
+		t.Errorf("got %d spacewalk and %d observatory places left, want 1 and 12", s, o)
+	}
+}
+
 func TestPlaceHoldRefusals(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -143,6 +233,10 @@ func TestPlaceHoldRefusals(t *testing.T) {
 			wantCode: connect.CodeNotFound},
 		{name: "class of another ship gives invalid argument", customer: elena,
 			req: request(&inventoryv1.CabinClaim{CabinClassId: constellationBerth, Cabins: 1}), wantCode: connect.CodeInvalidArgument},
+		{name: "trek of another voyage gives invalid argument", customer: elena,
+			req: suiteAndTrek(weekendTrek, 1), wantCode: connect.CodeInvalidArgument},
+		{name: "more places on a trek than guests fit gives invalid argument", customer: elena,
+			req: suiteAndTrek(spacewalk, 3), wantCode: connect.CodeInvalidArgument},
 		{name: "cancelled voyage gives failed precondition", customer: elena,
 			setup: "UPDATE voyage SET status = 'cancelled' WHERE id = '" + tauCeti + "'",
 			req:   berthsAndSuite(), wantCode: connect.CodeFailedPrecondition},
@@ -185,7 +279,7 @@ func TestPlaceHoldWithoutRoomForOneClassClaimsNoneOfThem(t *testing.T) {
 	}
 }
 
-// The two tests below start two calls at the same moment, each in its own goroutine: a function running alongside
+// The three tests below start two calls at the same moment, each in its own goroutine: a function running alongside
 // the rest of the program (started here by wg.Go). wg.Wait waits until both have finished.
 
 func TestPlaceHoldTwoCustomersForTheLastSuitesGivesThemToOne(t *testing.T) {
@@ -213,6 +307,32 @@ func TestPlaceHoldTwoCustomersForTheLastSuitesGivesThemToOne(t *testing.T) {
 	}
 	if won != 1 || cabinsLeft(t, svc, flagSuite) != 0 {
 		t.Errorf("%d got the suites, %d left; want exactly one winner and 0 left", won, cabinsLeft(t, svc, flagSuite))
+	}
+}
+
+func TestPlaceHoldTwoCustomersForTheLastTrekPlacesGivesThemToOne(t *testing.T) {
+	svc, pool := newHoldService(t)
+	if _, err := pool.Exec(t.Context(), "UPDATE trek_inventory SET booked = 2 WHERE trek_id = $1", spacewalk); err != nil {
+		t.Fatal(err)
+	}
+
+	var wg sync.WaitGroup
+	errs := make([]error, 2)
+	for i, customer := range []string{elena, dask} {
+		wg.Go(func() { _, errs[i] = place(t, svc, customer, suiteAndTrek(spacewalk, 2)) })
+	}
+	wg.Wait()
+
+	// One has no error, the other lost: which is which is up to chance.
+	if (errs[0] == nil) == (errs[1] == nil) {
+		t.Fatalf("got %v, want exactly one winner", errs)
+	}
+	if lost := errors.Join(errs...); connect.CodeOf(lost) != connect.CodeFailedPrecondition {
+		t.Errorf("got %v for the loser, want failed precondition", lost)
+	}
+	// Each asked for one of the 2 suites: the loser's must be free again.
+	if s, f := placesLeft(t, svc, spacewalk), cabinsLeft(t, svc, flagSuite); s != 0 || f != 1 {
+		t.Errorf("got %d places and %d suites left, want 0 and 1", s, f)
 	}
 }
 

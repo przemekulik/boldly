@@ -171,6 +171,9 @@ func TestConfirmHoldRefusals(t *testing.T) {
 			setup: "UPDATE hold SET created_at = now() - interval '20 minutes', expires_at = now() - interval '1 second'"},
 		{name: "cancelled voyage gives failed precondition", customer: elena, wantCode: connect.CodeFailedPrecondition,
 			setup: "UPDATE voyage SET status = 'cancelled'"},
+		{name: "hold with treks gives failed precondition, for now", customer: elena,
+			wantCode: connect.CodeFailedPrecondition,
+			setup:    "INSERT INTO hold_trek SELECT id, '00000006-0000-7000-8000-000000000002', 1 FROM hold"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

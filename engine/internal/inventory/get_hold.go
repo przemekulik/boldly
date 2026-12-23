@@ -61,6 +61,10 @@ func (s *Service) getHold(ctx context.Context, c caller.Caller, id string) (*inv
 	if err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
+	treks, err := readTreks(ctx, q, row.ID)
+	if err != nil {
+		return nil, s.errs.Hide(ctx, err)
+	}
 
 	if err := audit.Write(ctx, q, c, "hold.read", "hold:"+row.ID); err != nil {
 		return nil, s.errs.Hide(ctx, err)
@@ -68,5 +72,5 @@ func (s *Service) getHold(ctx context.Context, c caller.Caller, id string) (*inv
 	if err := tx.Commit(ctx); err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("commit: %w", err))
 	}
-	return toHold(row.ID, row.VoyageID, claims, row.ExpiresAt, visibleStatus(row.Status, row.Expired)), nil
+	return toHold(row.ID, row.VoyageID, claims, treks, row.ExpiresAt, visibleStatus(row.Status, row.Expired)), nil
 }

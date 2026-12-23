@@ -85,6 +85,12 @@ type HoldCabin struct {
 	Cabins       int32
 }
 
+type HoldTrek struct {
+	HoldID string
+	TrekID string
+	Places int32
+}
+
 type Outbox struct {
 	ID      string
 	Type    string

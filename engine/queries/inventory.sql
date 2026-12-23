@@ -32,6 +32,12 @@ SELECT status, departs_at FROM voyage WHERE id = sqlc.arg(id);
 SELECT count(*)::int FROM cabin_inventory
 WHERE voyage_id = sqlc.arg(voyage_id) AND cabin_class_id = ANY (sqlc.arg(cabin_class_ids)::uuid[]);
 
+-- name: CountVoyageTreks :one
+-- How many of the given treks this voyage has. Fewer than asked for: some trek belongs to another voyage, or to none.
+SELECT count(*)::int FROM trek_inventory i
+JOIN trek t ON t.id = i.trek_id
+WHERE t.voyage_id = sqlc.arg(voyage_id) AND t.id = ANY (sqlc.arg(trek_ids)::uuid[]);
+
 -- name: InsertHold :one
 -- Adds the hold, expiring ttl_seconds from now. If this customer already used the key, adds nothing and returns no
 -- row: the key belongs to an earlier action. When that earlier action is still in another transaction, Postgres
@@ -69,8 +75,29 @@ WHERE voyage_id = sqlc.arg(voyage_id) AND cabin_class_id = sqlc.arg(cabin_class_
 INSERT INTO hold_cabin (hold_id, cabin_class_id, cabins)
 VALUES (sqlc.arg(hold_id), sqlc.arg(cabin_class_id), sqlc.arg(cabins));
 
+-- name: CountHoldGuestRoom :one
+-- How many guests the hold's cabins have room for: the most places it may claim on one trek (ADR 0019 rule 5).
+SELECT coalesce(sum(h.cabins * c.guests_per_cabin), 0)::bigint AS guests
+FROM hold_cabin h
+JOIN cabin_class c ON c.id = h.cabin_class_id
+WHERE h.hold_id = sqlc.arg(hold_id);
+
+-- name: ClaimTrekPlaces :execrows
+-- Holds n more places on one trek, only if that many are left. Returns 1 if it did, 0 if there wasn't room; one
+-- statement for the same reason as ClaimCabins.
+UPDATE trek_inventory SET held = held + sqlc.arg(n)::int
+WHERE trek_id = sqlc.arg(trek_id) AND capacity - held - booked >= sqlc.arg(n)::int;
+
+-- name: InsertHoldTrek :exec
+INSERT INTO hold_trek (hold_id, trek_id, places)
+VALUES (sqlc.arg(hold_id), sqlc.arg(trek_id), sqlc.arg(places));
+
+-- name: ListHoldTreks :many
+-- The trek places a hold claims, one row per trek.
+SELECT trek_id, places FROM hold_trek WHERE hold_id = sqlc.arg(hold_id) ORDER BY trek_id;
+
 -- Releasing expired holds (ADR 0012 rule 2). The hold-expiry loop runs these in one transaction per hold, in this
--- order, with ListHoldCabins between the first two.
+-- order, with ListHoldCabins and ListHoldTreks after the first.
 
 -- name: LockExpiredHold :one
 -- One active hold whose time is up, the longest-expired first, locked until the transaction ends. A hold another
@@ -90,13 +117,19 @@ FOR UPDATE SKIP LOCKED;
 UPDATE cabin_inventory SET held = held - sqlc.arg(n)::int
 WHERE voyage_id = sqlc.arg(voyage_id) AND cabin_class_id = sqlc.arg(cabin_class_id);
 
+-- name: ReleaseTrekPlaces :execrows
+-- Gives n held places on one trek back. Returns 1, or 0 if the counter row is missing. The table's CHECK refuses
+-- going below 0 held.
+UPDATE trek_inventory SET held = held - sqlc.arg(n)::int
+WHERE trek_id = sqlc.arg(trek_id);
+
 -- name: ReleaseHold :execrows
 -- Marks an active hold released. Returns 1, or 0 if it was no longer active.
 UPDATE hold SET status = 'released'
 WHERE id = sqlc.arg(id) AND status = 'active';
 
 -- Confirming a hold (ADR 0017). inventory.ConfirmHold runs these in the booking module's transaction, in this order,
--- with GetVoyageForHold and ListHoldCabins after the first.
+-- with GetVoyageForHold, ListHoldTreks and ListHoldCabins after the first.
 
 -- name: LockHold :one
 -- One hold of one customer, locked until the transaction ends. Another customer's hold gives no row, like one that

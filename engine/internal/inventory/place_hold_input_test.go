@@ -3,6 +3,7 @@
 package inventory
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -27,11 +28,32 @@ func TestReadPlaceHoldGivesLowercaseIDsAndClaimsSortedByClass(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := holdInput{voyageID: tauCeti, claims: []claim{{berth, 2}, {flagSuite, 1}}, key: "key-1"}
+	want := holdInput{voyageID: tauCeti, claims: []claim{{berth, 2}, {flagSuite, 1}}, treks: []trekClaim{}, key: "key-1"}
 	// cmp.AllowUnexported: cmp compares lowercase (unexported) fields only when told to.
-	if diff := cmp.Diff(want, got, cmp.AllowUnexported(holdInput{}, claim{})); diff != "" {
+	if diff := cmp.Diff(want, got, cmp.AllowUnexported(holdInput{}, claim{}, trekClaim{})); diff != "" {
 		t.Errorf("input differs (-want +got):\n%s", diff)
 	}
+}
+
+func TestReadPlaceHoldGivesTreksSortedByID(t *testing.T) {
+	req := request(&inventoryv1.CabinClaim{CabinClassId: berth, Cabins: 1})
+	req.Treks = []*inventoryv1.TrekClaim{{TrekId: observatory, Places: 1}, {TrekId: spacewalk, Places: 2}}
+
+	got, err := readPlaceHold(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []trekClaim{{spacewalk, 2}, {observatory, 1}}
+	if !slices.Equal(got.treks, want) {
+		t.Errorf("got %v, want %v", got.treks, want)
+	}
+}
+
+// request2Berths asks for 2 Berths and the given treks.
+func request2Berths(treks ...*inventoryv1.TrekClaim) *inventoryv1.PlaceHoldRequest {
+	req := request(&inventoryv1.CabinClaim{CabinClassId: berth, Cabins: 2})
+	req.Treks = treks
+	return req
 }
 
 func TestReadPlaceHoldRefusals(t *testing.T) {
@@ -46,6 +68,10 @@ func TestReadPlaceHoldRefusals(t *testing.T) {
 		{"0 cabins of a class is refused", request(&inventoryv1.CabinClaim{CabinClassId: berth, Cabins: 0})},
 		{"negative cabins of a class is refused", request(&inventoryv1.CabinClaim{CabinClassId: berth, Cabins: -1})},
 		{"the same class twice is refused", request(berth2, &inventoryv1.CabinClaim{CabinClassId: strings.ToUpper(berth), Cabins: 1})},
+		{"trek id that isn't a UUID is refused", request2Berths(&inventoryv1.TrekClaim{TrekId: "spacewalk", Places: 1})},
+		{"0 places on a trek is refused", request2Berths(&inventoryv1.TrekClaim{TrekId: spacewalk, Places: 0})},
+		{"the same trek twice is refused", request2Berths(
+			&inventoryv1.TrekClaim{TrekId: spacewalk, Places: 1}, &inventoryv1.TrekClaim{TrekId: spacewalk, Places: 1})},
 		{"no key is refused", &inventoryv1.PlaceHoldRequest{VoyageId: tauCeti, Cabins: []*inventoryv1.CabinClaim{berth2}}},
 		{"key of 256 characters is refused", &inventoryv1.PlaceHoldRequest{VoyageId: tauCeti, Cabins: []*inventoryv1.CabinClaim{berth2}, IdempotencyKey: strings.Repeat("k", 256)}},
 		{"key with character 0 is refused", &inventoryv1.PlaceHoldRequest{

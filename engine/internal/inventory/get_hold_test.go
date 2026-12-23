@@ -41,7 +41,7 @@ func holdReads(t *testing.T, pool *pgxpool.Pool, id string) int {
 
 func TestGetHoldGivesTheHoldAndRecordsEachRead(t *testing.T) {
 	svc, pool := newHoldService(t)
-	placed, err := place(t, svc, elena, berthsAndSuite())
+	placed, err := place(t, svc, elena, suiteAndTrek(spacewalk, 2))
 	if err != nil {
 		t.Fatal(err)
 	}

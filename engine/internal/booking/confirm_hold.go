@@ -62,7 +62,8 @@ func (s *Service) confirmHold(ctx context.Context, c caller.Caller, in confirmIn
 		return s.replay(ctx, q, in) // perhaps by an earlier try of this same request
 	case errors.Is(err, inventory.ErrHoldNotFound):
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("hold %q not found", in.holdID))
-	case errors.Is(err, inventory.ErrHoldExpired), errors.Is(err, inventory.ErrVoyageClosed):
+	case errors.Is(err, inventory.ErrHoldExpired), errors.Is(err, inventory.ErrVoyageClosed),
+		errors.Is(err, inventory.ErrHoldHasTreks):
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	case err != nil:
 		return nil, s.errs.Hide(ctx, err)

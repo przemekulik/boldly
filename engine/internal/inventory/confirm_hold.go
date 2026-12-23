@@ -19,6 +19,8 @@ var (
 	ErrHoldExpired   = errors.New("hold has expired")
 	ErrHoldConfirmed = errors.New("hold is already confirmed")
 	ErrVoyageClosed  = errors.New("voyage can no longer be booked") // cancelled, completed or departed
+	// Temporary: refused until a booking can keep the treks (ADR 0019), because confirming now would lose them.
+	ErrHoldHasTreks = errors.New("holds with treks can't be confirmed yet")
 )
 
 // ConfirmedHold is what a confirmed hold covered: the booking module writes its booking from it.
@@ -61,6 +63,14 @@ func ConfirmHold(ctx context.Context, q *db.Queries, customerID, holdID string) 
 	}
 	if voyageClosed(voyage) {
 		return ConfirmedHold{}, ErrVoyageClosed
+	}
+
+	treks, err := q.ListHoldTreks(ctx, holdID)
+	if err != nil {
+		return ConfirmedHold{}, fmt.Errorf("list treks of hold %s: %w", holdID, err)
+	}
+	if len(treks) > 0 {
+		return ConfirmedHold{}, ErrHoldHasTreks
 	}
 
 	// The counters, in class ID order like everywhere (placeHold says why).

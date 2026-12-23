@@ -11,8 +11,8 @@ Today:
 - [catalog](../proto/boldly/catalog/v1/catalog.proto): `ListVoyages` (one page of voyages) and `GetVoyage` (one
   voyage by its ID), each with its starship's cabin classes and its treks;
 - [inventory](../proto/boldly/inventory/v1/inventory.proto): `GetVoyageAvailability` (cabins left per
-  cabin class and places left per trek), `PlaceHold` (claims cabins for a customer for a while) and `GetHold`
-  (shows a hold to its customer);
+  cabin class and places left per trek), `PlaceHold` (claims cabins and trek places for a customer for a while) and
+  `GetHold` (shows a hold to its customer);
 - [booking](../proto/boldly/booking/v1/booking.proto): `ConfirmHold` (turns a hold into a booking),
   `CancelBooking` (ends one and puts its cabins back on sale) and `GetBooking` (shows one to its customer).
 
@@ -27,7 +27,7 @@ compose and, later, Kubernetes ([ADR 0015](../docs/adr/0015-health-checks.md)).
 |---|---|
 | `cmd/engine/` | The program: start-up, settings, stopping cleanly |
 | `internal/catalog/` | The catalog: voyages, starships, cabin classes, destinations ([glossary](../docs/glossary.md)) |
-| `internal/inventory/` | Inventory: cabins left per voyage and cabin class; placing holds and releasing expired ones |
+| `internal/inventory/` | Inventory: cabins left per voyage and cabin class, places left per trek; placing holds and releasing expired ones |
 | `internal/booking/` | Bookings, their cabins and travellers (personal data) |
 | `internal/customer/` | Customers: the accounts that make and pay for bookings (personal data) |
 | `internal/rpcerr/` | Error answers to engine calls, the same in every module |

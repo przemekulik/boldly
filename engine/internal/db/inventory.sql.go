@@ -54,6 +54,41 @@ func (q *Queries) ClaimCabins(ctx context.Context, arg ClaimCabinsParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const claimTrekPlaces = `-- name: ClaimTrekPlaces :execrows
+UPDATE trek_inventory SET held = held + $1::int
+WHERE trek_id = $2 AND capacity - held - booked >= $1::int
+`
+
+type ClaimTrekPlacesParams struct {
+	N      int32
+	TrekID string
+}
+
+// Holds n more places on one trek, only if that many are left. Returns 1 if it did, 0 if there wasn't room; one
+// statement for the same reason as ClaimCabins.
+func (q *Queries) ClaimTrekPlaces(ctx context.Context, arg ClaimTrekPlacesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimTrekPlaces, arg.N, arg.TrekID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const countHoldGuestRoom = `-- name: CountHoldGuestRoom :one
+SELECT coalesce(sum(h.cabins * c.guests_per_cabin), 0)::bigint AS guests
+FROM hold_cabin h
+JOIN cabin_class c ON c.id = h.cabin_class_id
+WHERE h.hold_id = $1
+`
+
+// How many guests the hold's cabins have room for: the most places it may claim on one trek (ADR 0019 rule 5).
+func (q *Queries) CountHoldGuestRoom(ctx context.Context, holdID string) (int64, error) {
+	row := q.db.QueryRow(ctx, countHoldGuestRoom, holdID)
+	var guests int64
+	err := row.Scan(&guests)
+	return guests, err
+}
+
 const countVoyageCabinClasses = `-- name: CountVoyageCabinClasses :one
 SELECT count(*)::int FROM cabin_inventory
 WHERE voyage_id = $1 AND cabin_class_id = ANY ($2::uuid[])
@@ -67,6 +102,25 @@ type CountVoyageCabinClassesParams struct {
 // How many of the given cabin classes this voyage has. Fewer than asked for: some class isn't on its ship.
 func (q *Queries) CountVoyageCabinClasses(ctx context.Context, arg CountVoyageCabinClassesParams) (int32, error) {
 	row := q.db.QueryRow(ctx, countVoyageCabinClasses, arg.VoyageID, arg.CabinClassIds)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countVoyageTreks = `-- name: CountVoyageTreks :one
+SELECT count(*)::int FROM trek_inventory i
+JOIN trek t ON t.id = i.trek_id
+WHERE t.voyage_id = $1 AND t.id = ANY ($2::uuid[])
+`
+
+type CountVoyageTreksParams struct {
+	VoyageID string
+	TrekIds  []string
+}
+
+// How many of the given treks this voyage has. Fewer than asked for: some trek belongs to another voyage, or to none.
+func (q *Queries) CountVoyageTreks(ctx context.Context, arg CountVoyageTreksParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countVoyageTreks, arg.VoyageID, arg.TrekIds)
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -207,6 +261,22 @@ func (q *Queries) InsertHoldCabin(ctx context.Context, arg InsertHoldCabinParams
 	return err
 }
 
+const insertHoldTrek = `-- name: InsertHoldTrek :exec
+INSERT INTO hold_trek (hold_id, trek_id, places)
+VALUES ($1, $2, $3)
+`
+
+type InsertHoldTrekParams struct {
+	HoldID string
+	TrekID string
+	Places int32
+}
+
+func (q *Queries) InsertHoldTrek(ctx context.Context, arg InsertHoldTrekParams) error {
+	_, err := q.db.Exec(ctx, insertHoldTrek, arg.HoldID, arg.TrekID, arg.Places)
+	return err
+}
+
 const listHoldCabins = `-- name: ListHoldCabins :many
 SELECT cabin_class_id, cabins FROM hold_cabin WHERE hold_id = $1 ORDER BY cabin_class_id
 `
@@ -227,6 +297,36 @@ func (q *Queries) ListHoldCabins(ctx context.Context, holdID string) ([]ListHold
 	for rows.Next() {
 		var i ListHoldCabinsRow
 		if err := rows.Scan(&i.CabinClassID, &i.Cabins); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHoldTreks = `-- name: ListHoldTreks :many
+SELECT trek_id, places FROM hold_trek WHERE hold_id = $1 ORDER BY trek_id
+`
+
+type ListHoldTreksRow struct {
+	TrekID string
+	Places int32
+}
+
+// The trek places a hold claims, one row per trek.
+func (q *Queries) ListHoldTreks(ctx context.Context, holdID string) ([]ListHoldTreksRow, error) {
+	rows, err := q.db.Query(ctx, listHoldTreks, holdID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListHoldTreksRow
+	for rows.Next() {
+		var i ListHoldTreksRow
+		if err := rows.Scan(&i.TrekID, &i.Places); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -325,7 +425,7 @@ type LockExpiredHoldRow struct {
 }
 
 // Releasing expired holds (ADR 0012 rule 2). The hold-expiry loop runs these in one transaction per hold, in this
-// order, with ListHoldCabins between the first two.
+// order, with ListHoldCabins and ListHoldTreks after the first.
 // One active hold whose time is up, the longest-expired first, locked until the transaction ends. A hold another
 // transaction has locked (a second engine copy releasing it, or a customer confirming it) is skipped, not waited
 // for. The holds in skip are left out too: the ones that already failed in this round. No row: nothing left to
@@ -356,7 +456,7 @@ type LockHoldRow struct {
 }
 
 // Confirming a hold (ADR 0017). inventory.ConfirmHold runs these in the booking module's transaction, in this order,
-// with GetVoyageForHold and ListHoldCabins after the first.
+// with GetVoyageForHold, ListHoldTreks and ListHoldCabins after the first.
 // One hold of one customer, locked until the transaction ends. Another customer's hold gives no row, like one that
 // doesn't exist. If another transaction has the row locked (the hold-expiry loop, or a second confirm), this waits
 // for it and gives the row as that transaction left it.
@@ -410,6 +510,26 @@ WHERE id = $1 AND status = 'active'
 // Marks an active hold released. Returns 1, or 0 if it was no longer active.
 func (q *Queries) ReleaseHold(ctx context.Context, id string) (int64, error) {
 	result, err := q.db.Exec(ctx, releaseHold, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const releaseTrekPlaces = `-- name: ReleaseTrekPlaces :execrows
+UPDATE trek_inventory SET held = held - $1::int
+WHERE trek_id = $2
+`
+
+type ReleaseTrekPlacesParams struct {
+	N      int32
+	TrekID string
+}
+
+// Gives n held places on one trek back. Returns 1, or 0 if the counter row is missing. The table's CHECK refuses
+// going below 0 held.
+func (q *Queries) ReleaseTrekPlaces(ctx context.Context, arg ReleaseTrekPlacesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, releaseTrekPlaces, arg.N, arg.TrekID)
 	if err != nil {
 		return 0, err
 	}
