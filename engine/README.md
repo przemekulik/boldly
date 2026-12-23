@@ -13,6 +13,8 @@ Today:
 - [inventory](../proto/boldly/inventory/v1/inventory.proto): `GetVoyageAvailability` (cabins left per
   cabin class and places left per trek), `PlaceHold` (claims cabins and trek places for a customer for a while) and
   `GetHold` (shows a hold to its customer);
+- [pricing](../proto/boldly/pricing/v1/pricing.proto): `GetVoyagePrices` (what each cabin class and trek of a voyage
+  costs, in every currency);
 - [booking](../proto/boldly/booking/v1/booking.proto): `ConfirmHold` (turns a hold into a booking),
   `CancelBooking` (ends one and puts what it had back on sale) and `GetBooking` (shows one to its customer).
 

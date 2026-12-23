@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+// Pricing: what it costs (ADR 0020). Terms follow docs/glossary.md. Things of other contexts (voyages, cabin classes,
+// treks) are referred to by ID only; their names come from the catalog.
+package boldly.pricing.v1;
+
+// Public: what Boldly asks today (ADR 0005: no suffix for public services).
+service PricingService {
+  // The prices of everything on sale on one voyage, in every currency. Fails with INVALID_ARGUMENT (voyage_id is not a
+  // UUID) and NOT_FOUND (unknown voyage).
+  rpc GetVoyagePrices(GetVoyagePricesRequest) returns (GetVoyagePricesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetVoyagePricesRequest {
+  string voyage_id = 1;
+}
+
+message GetVoyagePricesResponse {
+  // One entry per cabin class of the voyage's starship, in the ship's order (as in the catalog).
+  repeated CabinFares cabin_classes = 1;
+  // One entry per trek of the voyage, soonest first (as in the catalog's itinerary).
+  repeated TrekPrices treks = 2;
+}
+
+// What one cabin of a class costs on a voyage, however many guests sleep in it (glossary: fare).
+message CabinFares {
+  // A CabinClass id from the catalog.
+  string cabin_class_id = 1;
+  // One per currency: CRD, EUR, USD. They are set independently, never converted.
+  repeated Money fares = 2;
+}
+
+// What one place on a trek costs.
+message TrekPrices {
+  // A Trek id from the catalog.
+  string trek_id = 1;
+  // One per currency, like fares.
+  repeated Money prices = 2;
+}
+
+// An amount of money, always together with its currency.
+message Money {
+  Currency currency = 1;
+  // In hundredths, for credits too: 120000 is 1,200.00.
+  int64 amount = 2;
+}
+
+enum Currency {
+  CURRENCY_UNSPECIFIED = 0;
+  // Credits, the in-universe currency.
+  CURRENCY_CRD = 1;
+  CURRENCY_EUR = 2;
+  CURRENCY_USD = 3;
+}

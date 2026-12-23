@@ -2,11 +2,11 @@
 openapi: 3.0.3
 info:
   title: Boldly REST API
-  version: 1.8.0
+  version: 1.9.0
   description: |
     Boldly runs expedition cruises to the frontier of space. This API lists its voyages with their treks (shore
-    excursions) and what is still free on each, holds cabins and trek places for a customer while they fill in the
-    details, turns the hold into a booking, and cancels bookings.
+    excursions), what is still free on each and what it costs, holds cabins and trek places for a customer while they
+    fill in the details, turns the hold into a booking, and cancels bookings.
   contact:
     name: Boldly API team
     email: api@boldly.example
@@ -121,6 +121,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/VoyageAvailability"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /v1/voyages/{id}/prices:
+    get:
+      operationId: getVoyagePrices
+      tags: [voyages]
+      summary: Get what a voyage's cabins and treks cost
+      description: |
+        Returns today's prices of one voyage: per cabin class, in the ship's order, and per trek, soonest first. Both
+        are named by ID only: their names are in the voyage (GET /v1/voyages/{id}, starship.cabinClasses and
+        itinerary.treks).
+
+        Every price is given in each currency Boldly sells in. They are set independently, so don't convert one into
+        another.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The voyage's ID; the example is the seed's Tau Ceti Frontier Expedition.
+          schema:
+            type: string
+            format: uuid
+          example: "00000003-0000-7000-8000-000000000002"
+      responses:
+        "200":
+          description: The fares per cabin class and the prices per trek.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoyagePrices"
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
@@ -522,6 +561,87 @@ components:
             placesLeft: 4
           - trekId: "00000006-0000-7000-8000-000000000004" # Ostrani bazaar trek
             placesLeft: 20
+
+    VoyagePrices:
+      description: What the cabins and treks of one voyage cost today.
+      type: object
+      required: [cabinClasses, treks]
+      properties:
+        cabinClasses:
+          type: array
+          description: One entry per cabin class of the voyage's starship, in the ship's order.
+          items:
+            $ref: "#/components/schemas/CabinFares"
+        treks:
+          type: array
+          description: One entry per trek of the voyage, soonest first; empty if it has none.
+          items:
+            $ref: "#/components/schemas/TrekPrices"
+      example:
+        cabinClasses:
+          - cabinClassId: "00000004-0000-7000-8000-000000000001" # Berth
+            fares:
+              - { currency: CRD, amount: 240000 }
+              - { currency: EUR, amount: 120000 }
+              - { currency: USD, amount: 130000 }
+        treks:
+          - trekId: "00000006-0000-7000-8000-000000000002" # Frontier spacewalk
+            prices:
+              - { currency: CRD, amount: 60000 }
+              - { currency: EUR, amount: 30000 }
+              - { currency: USD, amount: 32500 }
+
+    CabinFares:
+      description: What one cabin of a class costs on a voyage, however many guests sleep in it.
+      type: object
+      required: [cabinClassId, fares]
+      properties:
+        cabinClassId:
+          type: string
+          format: uuid
+          description: A cabinClasses id from the voyage's starship.
+          example: "00000004-0000-7000-8000-000000000003"
+        fares:
+          type: array
+          description: The fare in each currency.
+          items:
+            $ref: "#/components/schemas/Money"
+
+    TrekPrices:
+      description: What one place on a trek costs.
+      type: object
+      required: [trekId, prices]
+      properties:
+        trekId:
+          type: string
+          format: uuid
+          description: A treks id from the voyage's itinerary.
+          example: "00000006-0000-7000-8000-000000000002"
+        prices:
+          type: array
+          description: The price in each currency.
+          items:
+            $ref: "#/components/schemas/Money"
+
+    Money:
+      description: An amount of money in one currency.
+      type: object
+      required: [currency, amount]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          type: integer
+          format: int64
+          description: In hundredths of the currency, for credits too, so 120000 is 1,200.00. Divide by 100 to show it.
+          minimum: 0
+          example: 120000
+
+    Currency:
+      description: CRD are credits, Boldly's own currency.
+      type: string
+      enum: [CRD, EUR, USD]
+      example: EUR
 
     TrekAvailability:
       description: How many places are still free on a trek.

@@ -186,6 +186,19 @@ func TestInventoryOverHTTP(t *testing.T) {
 	}
 }
 
+// The router serves PricingService too: a voyage that doesn't exist gives the service's own "not_found" (an unknown
+// address also gives 404, but without that code).
+func TestPricingOverHTTP(t *testing.T) {
+	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded), 15*time.Minute, discard))
+	defer server.Close()
+
+	status, got := post(t, server.URL+"/boldly.pricing.v1.PricingService/GetVoyagePrices",
+		`{"voyageId": "00000003-0000-7000-8000-000000000099"}`)
+	if status != http.StatusNotFound || got.Code != "not_found" {
+		t.Errorf("got HTTP status %d, code %q; want 404 not_found", status, got.Code)
+	}
+}
+
 // The router serves BookingService too: without a customer, ConfirmHold itself answers 401 (an unknown address: 404).
 func TestBookingOverHTTP(t *testing.T) {
 	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded), 15*time.Minute, discard))

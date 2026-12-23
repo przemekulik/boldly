@@ -17,18 +17,20 @@ import (
 	bookingv1 "github.com/przemekulik/boldly/gen/go/boldly/booking/v1"
 	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
 	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
+	pricingv1 "github.com/przemekulik/boldly/gen/go/boldly/pricing/v1"
 )
 
 // fakeEngine stands in for the engine's client: it answers every call with what the test gave it.
 type fakeEngine struct {
-	voyage        *catalogv1.Voyage                // the voyage GetVoyage answers with
-	voyages       []*catalogv1.Voyage              // the page ListVoyages answers with
-	nextPageToken string                           // ListVoyages' next_page_token; "" on the last page
-	availability  []*inventoryv1.CabinAvailability // the cabins left GetVoyageAvailability answers with
-	treks         []*inventoryv1.TrekAvailability  // the trek places left GetVoyageAvailability answers with
-	hold          *inventoryv1.Hold                // the hold PlaceHold and GetHold answer with
-	booking       *bookingv1.Booking               // the booking every booking call answers with
-	err           error                            // if set, every call fails with it
+	voyage        *catalogv1.Voyage                  // the voyage GetVoyage answers with
+	voyages       []*catalogv1.Voyage                // the page ListVoyages answers with
+	nextPageToken string                             // ListVoyages' next_page_token; "" on the last page
+	availability  []*inventoryv1.CabinAvailability   // the cabins left GetVoyageAvailability answers with
+	treks         []*inventoryv1.TrekAvailability    // the trek places left GetVoyageAvailability answers with
+	prices        *pricingv1.GetVoyagePricesResponse // what GetVoyagePrices answers with
+	hold          *inventoryv1.Hold                  // the hold PlaceHold and GetHold answer with
+	booking       *bookingv1.Booking                 // the booking every booking call answers with
+	err           error                              // if set, every call fails with it
 
 	gotList    *catalogv1.ListVoyagesRequest   // what ListVoyages was asked, for the test to check
 	gotHold    *inventoryv1.PlaceHoldRequest   // what PlaceHold was asked, for the test to check
@@ -58,6 +60,13 @@ func (f *fakeEngine) GetVoyageAvailability(context.Context, *connect.Request[inv
 		return nil, f.err
 	}
 	return connect.NewResponse(&inventoryv1.GetVoyageAvailabilityResponse{CabinClasses: f.availability, Treks: f.treks}), nil
+}
+
+func (f *fakeEngine) GetVoyagePrices(context.Context, *connect.Request[pricingv1.GetVoyagePricesRequest]) (*connect.Response[pricingv1.GetVoyagePricesResponse], error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return connect.NewResponse(f.prices), nil
 }
 
 func (f *fakeEngine) PlaceHold(_ context.Context, req *connect.Request[inventoryv1.PlaceHoldRequest]) (*connect.Response[inventoryv1.PlaceHoldResponse], error) {

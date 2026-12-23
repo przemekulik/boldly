@@ -35,6 +35,27 @@ func (e BookingStatus) Valid() bool {
 	}
 }
 
+// Defines values for Currency.
+const (
+	CRD Currency = "CRD"
+	EUR Currency = "EUR"
+	USD Currency = "USD"
+)
+
+// Valid indicates whether the value is a known member of the Currency enum.
+func (e Currency) Valid() bool {
+	switch e {
+	case CRD:
+		return true
+	case EUR:
+		return true
+	case USD:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DestinationKind.
 const (
 	Moon    DestinationKind = "moon"
@@ -181,6 +202,17 @@ type CabinClass struct {
 	Name string `json:"name"`
 }
 
+// CabinFares What one cabin of a class costs on a voyage, however many guests sleep in it.
+type CabinFares struct {
+	// CabinClassId A cabinClasses id from the voyage's starship.
+	//
+	// Example: 00000004-0000-7000-8000-000000000003
+	CabinClassId openapi_types.UUID `json:"cabinClassId"`
+
+	// Fares The fare in each currency.
+	Fares []Money `json:"fares"`
+}
+
 // CreateBookingRequest Which hold to confirm, and who travels.
 //
 // Example: {"holdId":"0193f6a1-0000-7000-8000-000000000001","travellers":[{"familyName":"Marsh","givenName":"Elena"},{"givenName":"Oru"}]}
@@ -194,6 +226,11 @@ type CreateBookingRequest struct {
 	// they travel too.
 	Travellers []Traveller `json:"travellers"`
 }
+
+// Currency CRD are credits, Boldly's own currency.
+//
+// Example: EUR
+type Currency string
 
 // Destination A place a starship can stop.
 type Destination struct {
@@ -234,6 +271,19 @@ type Hold struct {
 // HoldStatus active: the cabins and trek places are kept until expiresAt. expired: the time is up, so the hold can't
 // be confirmed any more; what it held is back on sale within a minute. confirmed: it became a booking.
 type HoldStatus string
+
+// Money An amount of money in one currency.
+type Money struct {
+	// Amount In hundredths of the currency, for credits too, so 120000 is 1,200.00. Divide by 100 to show it.
+	//
+	// Example: 120000
+	Amount int64 `json:"amount"`
+
+	// Currency CRD are credits, Boldly's own currency.
+	//
+	// Example: EUR
+	Currency Currency `json:"currency"`
+}
 
 // PlaceHoldRequest What to hold.
 //
@@ -356,6 +406,17 @@ type TrekClaim struct {
 	TrekId openapi_types.UUID `json:"trekId"`
 }
 
+// TrekPrices What one place on a trek costs.
+type TrekPrices struct {
+	// Prices The price in each currency.
+	Prices []Money `json:"prices"`
+
+	// TrekId A treks id from the voyage's itinerary.
+	//
+	// Example: 00000006-0000-7000-8000-000000000002
+	TrekId openapi_types.UUID `json:"trekId"`
+}
+
 // Voyage One scheduled departure of a starship. The thing a guest books.
 type Voyage struct {
 	DepartsAt time.Time `json:"departsAt"`
@@ -406,6 +467,17 @@ type VoyagePage struct {
 	// NextPageToken Pass as pageToken to get the next page. Missing on the last page.
 	NextPageToken *string  `json:"nextPageToken,omitempty"`
 	Voyages       []Voyage `json:"voyages"`
+}
+
+// VoyagePrices What the cabins and treks of one voyage cost today.
+//
+// Example: {"cabinClasses":[{"cabinClassId":"00000004-0000-7000-8000-000000000001","fares":[{"amount":240000,"currency":"CRD"},{"amount":120000,"currency":"EUR"},{"amount":130000,"currency":"USD"}]}],"treks":[{"prices":[{"amount":60000,"currency":"CRD"},{"amount":30000,"currency":"EUR"},{"amount":32500,"currency":"USD"}],"trekId":"00000006-0000-7000-8000-000000000002"}]}
+type VoyagePrices struct {
+	// CabinClasses One entry per cabin class of the voyage's starship, in the ship's order.
+	CabinClasses []CabinFares `json:"cabinClasses"`
+
+	// Treks One entry per trek of the voyage, soonest first; empty if it has none.
+	Treks []TrekPrices `json:"treks"`
 }
 
 // BookingReference defines model for BookingReference.
@@ -489,6 +561,9 @@ type ServerInterface interface {
 	// GetVoyageAvailability Get the cabins and trek places left on a voyage
 	// (GET /v1/voyages/{id}/availability)
 	GetVoyageAvailability(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetVoyagePrices Get what a voyage's cabins and treks cost
+	// (GET /v1/voyages/{id}/prices)
+	GetVoyagePrices(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -766,6 +841,32 @@ func (siw *ServerInterfaceWrapper) GetVoyageAvailability(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// GetVoyagePrices operation middleware
+func (siw *ServerInterfaceWrapper) GetVoyagePrices(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVoyagePrices(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -889,6 +990,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/voyages", wrapper.ListVoyages)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/voyages/{id}", wrapper.GetVoyage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/voyages/{id}/availability", wrapper.GetVoyageAvailability)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/voyages/{id}/prices", wrapper.GetVoyagePrices)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/holds", wrapper.PlaceHold)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/holds/{id}", wrapper.GetHold)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/bookings", wrapper.CreateBooking)
@@ -1904,6 +2006,108 @@ func (response GetVoyageAvailability504ApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type GetVoyagePricesRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetVoyagePricesResponseObject interface {
+	VisitGetVoyagePricesResponse(w http.ResponseWriter) error
+}
+
+type GetVoyagePrices200JSONResponse VoyagePrices
+
+func (response GetVoyagePrices200JSONResponse) VisitGetVoyagePricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoyagePrices400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetVoyagePrices400ApplicationProblemPlusJSONResponse) VisitGetVoyagePricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoyagePrices404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetVoyagePrices404ApplicationProblemPlusJSONResponse) VisitGetVoyagePricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoyagePrices500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetVoyagePrices500ApplicationProblemPlusJSONResponse) VisitGetVoyagePricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoyagePrices503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetVoyagePrices503ApplicationProblemPlusJSONResponse) VisitGetVoyagePricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoyagePrices504ApplicationProblemPlusJSONResponse struct {
+	GatewayTimeoutApplicationProblemPlusJSONResponse
+}
+
+func (response GetVoyagePrices504ApplicationProblemPlusJSONResponse) VisitGetVoyagePricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.GatewayTimeoutApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(504)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// CreateBooking Confirm a hold
@@ -1930,6 +2134,9 @@ type StrictServerInterface interface {
 	// GetVoyageAvailability Get the cabins and trek places left on a voyage
 	// (GET /v1/voyages/{id}/availability)
 	GetVoyageAvailability(ctx context.Context, request GetVoyageAvailabilityRequestObject) (GetVoyageAvailabilityResponseObject, error)
+	// GetVoyagePrices Get what a voyage's cabins and treks cost
+	// (GET /v1/voyages/{id}/prices)
+	GetVoyagePrices(ctx context.Context, request GetVoyagePricesRequestObject) (GetVoyagePricesResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -2189,6 +2396,32 @@ func (sh *strictHandler) GetVoyageAvailability(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetVoyageAvailabilityResponseObject); ok {
 		if err := validResponse.VisitGetVoyageAvailabilityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVoyagePrices operation middleware
+func (sh *strictHandler) GetVoyagePrices(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetVoyagePricesRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVoyagePrices(ctx, request.(GetVoyagePricesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVoyagePrices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVoyagePricesResponseObject); ok {
+		if err := validResponse.VisitGetVoyagePricesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
