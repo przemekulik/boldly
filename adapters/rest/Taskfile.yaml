@@ -37,5 +37,6 @@ tasks:
   gen:
     desc: Check the OpenAPI file and regenerate its Go code (openapi.yaml → adapters/rest/internal/api)
     cmds:
-      - task: lint
+      # Only the OpenAPI file, not all of lint: Go code that uses something new can't compile until it is generated.
+      - spectral lint --fail-severity warn adapters/rest/openapi.yaml
       - oapi-codegen -config adapters/rest/oapi-codegen.yaml adapters/rest/openapi.yaml
