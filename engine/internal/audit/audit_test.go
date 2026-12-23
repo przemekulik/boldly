@@ -1,4 +1,5 @@
-// Integration tests for Write (audit.go): what lands in audit_record, and that it lands only with its change.
+// Integration tests for Write and WriteByEngine (audit.go): what lands in audit_record, and that it lands only
+// with its change.
 
 package audit
 
@@ -75,5 +76,35 @@ func TestWriteInRolledBackTransactionLeavesNoRecord(t *testing.T) {
 	}
 	if n != 0 {
 		t.Errorf("got %d audit records, want 0: a rolled-back change must leave no record", n)
+	}
+}
+
+func TestWriteByEngineGivesEngineTaskAsActorAndNoTrace(t *testing.T) {
+	engine := testdb.New(t, testdb.Seeded)
+	ctx := t.Context() // no request, so no trace: as in the engine's own background work
+
+	tx, err := engine.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := WriteByEngine(ctx, db.New(engine).WithTx(tx), "hold-expiry", "hold.release", "hold:test"); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	var action, actor, authorizedBy, target, via, traceID string
+	err = testdb.Owner(t, engine).QueryRow(ctx,
+		"SELECT action, actor, authorized_by, target, via, trace_id FROM audit_record").
+		Scan(&action, &actor, &authorizedBy, &target, &via, &traceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if action != "hold.release" || actor != "engine:hold-expiry" || authorizedBy != "engine:hold-expiry" ||
+		target != "hold:test" || via != "engine" || traceID != "00000000000000000000000000000000" {
+		t.Errorf("got %s %s %s %s %s %s, want hold.release, engine:hold-expiry twice, hold:test, engine and 32 zeros",
+			action, actor, authorizedBy, target, via, traceID)
 	}
 }

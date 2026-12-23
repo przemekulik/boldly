@@ -1,5 +1,5 @@
 // Package audit writes audit records (ADR 0007): one per business action, saying who did what, through which
-// adapter, in which request. It is the one place where the caller of an engine call becomes the record's actor and
+// adapter, in which request, or that the engine did it by itself. It is the one place where the caller of an engine call becomes the record's actor and
 // authorized_by, so when real identities arrive (phase 6) only this file changes.
 package audit
 
@@ -27,15 +27,31 @@ func Write(ctx context.Context, q *db.Queries, c caller.Caller, action, target s
 	// authorized_by are the same. With real identities they can differ, e.g. the AI concierge acting with a
 	// customer's rights (#20).
 	who := "customer:" + c.CustomerID
+	return insert(ctx, q, action, who, who, target, c.Via)
+}
 
+// viaEngine is the via of the engine's own actions: no request came through an adapter.
+const viaEngine = "engine"
+
+// WriteByEngine adds one audit record for something the engine did by itself, with no request and no person behind
+// it (ADR 0007): task names the engine task that acted (e.g. "hold-expiry"), and becomes actor and authorized_by
+// "engine:<task>". Like Write, q must be bound to the transaction that makes the change.
+func WriteByEngine(ctx context.Context, q *db.Queries, task, action, target string) error {
+	who := "engine:" + task
+	return insert(ctx, q, action, who, who, target, viaEngine)
+}
+
+// insert writes the record for Write and WriteByEngine.
+func insert(ctx context.Context, q *db.Queries, action, actor, authorizedBy, target, via string) error {
 	err := q.InsertAuditRecord(ctx, db.InsertAuditRecordParams{
 		Action:       action,
-		Actor:        who,
-		AuthorizedBy: who,
+		Actor:        actor,
+		AuthorizedBy: authorizedBy,
 		Target:       target,
-		Via:          c.Via,
+		Via:          via,
 		// The request's trace id, attached to ctx when the request arrived (internal/telemetry). It links this
-		// record to the request's log lines. A ctx without one gives 32 zeros, which no real trace has.
+		// record to the request's log lines. A ctx without one gives 32 zeros, which no real trace has: the
+		// engine's own actions get zeros until phase 5 gives them their own trace.
 		TraceID: trace.SpanContextFromContext(ctx).TraceID().String(),
 	})
 	if err != nil {
