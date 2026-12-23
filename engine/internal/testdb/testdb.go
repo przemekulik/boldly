@@ -9,6 +9,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"io"
 	"log"
 	"net/url"
 	"os"
@@ -39,6 +40,9 @@ var Today = time.Date(2030, time.January, 1, 0, 0, 0, 0, time.UTC)
 
 // baseURL points at the test container; nil when tests run with -short.
 var baseURL *url.URL
+
+// container is the test container, so WithPack can run psql in it; nil when tests run with -short.
+var container *tcpostgres.PostgresContainer
 
 // dbCounter numbers the test databases (test_1, test_2, …). atomic: safe when tests run at the same time.
 var dbCounter atomic.Int64
@@ -86,6 +90,7 @@ func Start() (stop func()) {
 	if err != nil {
 		log.Fatalf("start postgres (is Docker running?): %v", err)
 	}
+	container = ctr
 	baseURL, err = url.Parse(ctr.MustConnectionString(ctx, "sslmode=disable"))
 	if err != nil {
 		log.Fatalf("test container address: %v", err)
@@ -159,6 +164,38 @@ func New(t *testing.T, template string) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close) // cleanups run last-registered-first, so this closes before the database is deleted
+	return pool
+}
+
+// WithPack is like New, for a database with the baseline and then the scenario pack loaded, exactly like
+// task demo:reset PACK=pack: both files through psql, in one session (ADR 0014 rule 5). It takes longer than a copy of
+// a template, so use it only for tests of the pack.
+func WithPack(t *testing.T, pack string) *pgxpool.Pool {
+	t.Helper()
+	pool := New(t, Empty)
+	args := []string{
+		"psql", "-q", "-U", "boldly", "-d", pool.Config().ConnConfig.Database, "-v", "ON_ERROR_STOP=1",
+		"-c", fmt.Sprintf("SET boldly.today = '%s'", Today.Format(time.DateOnly)),
+	}
+	for _, file := range []string{"baseline.sql", pack + ".sql"} {
+		content, err := os.ReadFile(filepath.Join(engineDir, "seeds", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		target := "/tmp/" + file
+		if err := container.CopyToContainer(t.Context(), content, target, 0o644); err != nil {
+			t.Fatalf("copy %s: %v", file, err)
+		}
+		args = append(args, "-f", target)
+	}
+	code, output, err := container.Exec(t.Context(), args)
+	if err != nil {
+		t.Fatalf("load %s: %v", pack, err)
+	}
+	if code != 0 {
+		text, _ := io.ReadAll(output) // psql's own message says which line failed
+		t.Fatalf("load %s: exit %d: %s", pack, code, text)
+	}
 	return pool
 }
 

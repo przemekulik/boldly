@@ -7,6 +7,8 @@ version: '3'
 vars:
   # The scenario pack to load: a file in engine/seeds/. Choose one with PACK=…, e.g. task demo:reset PACK=peak-season.
   PACK: '{{.PACK | default "baseline"}}'
+  # The files that make up the pack: every other pack only adds to the baseline, so that one is loaded first.
+  PACK_FILES: 'engine/seeds/baseline.sql{{if ne .PACK "baseline"}} engine/seeds/{{.PACK}}.sql{{end}}'
 
 tasks:
   reset:
@@ -36,6 +38,6 @@ tasks:
   load:
     internal: true # loads into empty tables; on its own it would add the pack's rows a second time
     cmds:
-      # -c sets the date (empty = real today), then -f - reads the pack from stdin, in the same session.
+      # -c sets the date (empty = real today), then -f - reads the files from stdin, in the same session.
       - | # a block (|): a line that starts with {{ would otherwise be read by YAML as a map
-        {{.COMPOSE}} exec -T postgres psql -q -U boldly -v ON_ERROR_STOP=1 -c "SET boldly.today = '{{.TODAY}}'" -f - < engine/seeds/{{.PACK}}.sql
+        cat {{.PACK_FILES}} | {{.COMPOSE}} exec -T postgres psql -q -U boldly -v ON_ERROR_STOP=1 -c "SET boldly.today = '{{.TODAY}}'" -f -

@@ -1,6 +1,6 @@
 # 0014: Demo reset
 
-- Status: accepted
+- Status: accepted (amended 2026-12-23: every other pack adds to `baseline`)
 - Date: 2026-12-10
 
 ## Context
@@ -22,9 +22,13 @@ demo bookings would still be there.
 4. **Packs are deterministic:** fixed IDs, so demo scripts can rely on them, and dates relative to today (or to
    `TODAY=YYYY-MM-DD`). A pack writes its rows directly as data that already existed, so it creates no audit
    records and no events.
+5. **Every other pack adds to `baseline`.** Reset loads `baseline` first and then the named pack, which holds only what
+   is different. A new voyage or price is then written once and is in every pack, and an ID means the same thing in all
+   of them.
 
 ## Consequences
 - A reset takes seconds, a little more with each migration.
+- A change to `baseline` can break a pack that builds on it, so each pack needs a test that loads it.
 - A running engine still holds connections to the old tables; reset must make sure it recovers, or restart it.
 - Phase 4 runs reset as a Kubernetes Job, which needs the owner's password as a secret.
 - Later phases add their own state to the same task: the broker's queues (phase 8), the Keycloak realm (phase 6).
