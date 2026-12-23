@@ -1,6 +1,7 @@
 # 0005: Protobuf contract conventions
 
-- Status: accepted (amended 2026-12-17: service names show their audience)
+- Status: accepted (amended 2026-12-17: service names show their audience; amended 2026-12-23: reads of
+  personal data are never cached)
 - Date: 2026-11-18
 
 ## Context
@@ -18,6 +19,10 @@ We need rules for where it lives, how it evolves and how code is generated from 
 - **Evolution:** within a version only additive changes. A committed field's **name and number are frozen**;
   to fix a field, add a new one and mark the old one `deprecated = true`. Breaking changes mean a new `v2` package.
 - **Read-only RPCs** get `option idempotency_level = NO_SIDE_EFFECTS`, so Connect serves them over HTTP GET (cacheable, safe to retry).
+  **Reads of personal data don't get it, and are never cached:** each one is audited (ADR 0007), and an answer from a
+  cache never reaches the engine, so it would leave no record. A cache could also give one customer's data to
+  another. Adapters tell caches the same in their own API style; REST answers these reads with
+  `Cache-Control: no-store`.
 - **List RPCs paginate from day one** (`page_size`, `page_token`, `next_page_token`).
 - **Go code generation:** `task gen` runs `buf generate` with local plugins (`protoc-gen-go`, `protoc-gen-connect-go`)
   pinned in `mise.toml`. Buf's managed mode sets `go_package`, so `.proto` files contain no Go-specific options.
