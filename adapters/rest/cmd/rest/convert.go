@@ -1,4 +1,4 @@
-// toVoyage, toAvailability, toHold and their helpers: turning the engine's answers (protobuf messages) into the
+// toVoyage, toAvailability, toHold, toBooking and their helpers: turning the engine's answers (protobuf messages) into the
 // REST API's shapes.
 
 package main
@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/przemekulik/boldly/adapters/rest/internal/api"
+	bookingv1 "github.com/przemekulik/boldly/gen/go/boldly/booking/v1"
 	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
 	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 )
@@ -125,5 +126,35 @@ func toHold(h *inventoryv1.Hold) (api.Hold, error) {
 		Cabins:       cabins,
 		ExpiresAt:    h.GetExpiresAt().AsTime(),
 		ExpiresAtGsd: h.GetExpiresAtGsd(),
+	}, nil
+}
+
+// toBooking turns a booking from the engine into the REST shape. Like toVoyage, it fails only if the engine sent an
+// ID that isn't a UUID: our fault, not the client's.
+func toBooking(b *bookingv1.Booking) (api.Booking, error) {
+	voyageID, err := uuid.Parse(b.GetVoyageId())
+	if err != nil {
+		return api.Booking{}, fmt.Errorf("voyage id %q: %w", b.GetVoyageId(), err)
+	}
+	cabins := make([]api.CabinClaim, len(b.GetCabins()))
+	for i, c := range b.GetCabins() {
+		classID, err := uuid.Parse(c.GetCabinClassId())
+		if err != nil {
+			return api.Booking{}, fmt.Errorf("cabin class id %q: %w", c.GetCabinClassId(), err)
+		}
+		cabins[i] = api.CabinClaim{CabinClassId: classID, Cabins: c.GetCabins()}
+	}
+	travellers := make([]api.Traveller, len(b.GetTravellers()))
+	for i, t := range b.GetTravellers() {
+		// The field itself, not GetFamilyName, which would turn "left out" (nil) into "".
+		travellers[i] = api.Traveller{GivenName: t.GetGivenName(), FamilyName: t.FamilyName}
+	}
+	return api.Booking{
+		Reference:      b.GetReference(),
+		VoyageId:       voyageID,
+		Cabins:         cabins,
+		Travellers:     travellers,
+		ConfirmedAt:    b.GetConfirmedAt().AsTime(),
+		ConfirmedAtGsd: b.GetConfirmedAtGsd(),
 	}, nil
 }

@@ -2,10 +2,10 @@
 openapi: 3.0.3
 info:
   title: Boldly REST API
-  version: 1.2.0
+  version: 1.3.0
   description: |
     Boldly runs expedition cruises to the frontier of space. This API lists its voyages and the cabins still free
-    on each, and holds cabins for a customer while they book.
+    on each, holds cabins for a customer while they fill in the details, and turns the hold into a booking.
   contact:
     name: Boldly API team
     email: api@boldly.example
@@ -21,6 +21,8 @@ tags:
     description: Scheduled departures of Boldly's starships.
   - name: holds
     description: Cabins kept for a customer for a short time, while they finish booking.
+  - name: bookings
+    description: Confirmed purchases, each made from a hold.
 
 paths:
   /v1/voyages:
@@ -135,8 +137,8 @@ paths:
       summary: Place a hold
       description: |
         Holds cabins of one or more cabin classes on a voyage for the customer, all or nothing: if any class has too
-        few cabins left, nothing is held. The hold expires at expiresAt unless it is confirmed before (not available
-        yet).
+        few cabins left, nothing is held. The hold expires at expiresAt, and its cabins are free again soon after,
+        unless a booking is made from it before (POST /v1/bookings).
 
         Retries are safe: send the same Idempotency-Key with the same body and you get the first answer's hold
         again, never a second hold. Make a new key (e.g. a random UUID) for each new hold, not for each retry. This
@@ -166,6 +168,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Hold"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/KeyReused"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /v1/bookings:
+    post:
+      operationId: createBooking
+      tags: [bookings]
+      summary: Confirm a hold
+      description: |
+        Confirms one of the customer's holds: its cabins become a booking for the travellers named here. The hold
+        must not have expired, and each hold makes one booking. There must be room for every traveller: each cabin
+        takes guestsPerCabin of its cabin class. Names can't be changed afterwards.
+
+        Retries are safe: send the same Idempotency-Key with the same body and you get the first booking again, never
+        a second one. This also covers a 504: the booking may have been made, so retry with the same key to find out.
+      security:
+        - customer: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: |
+            The client's key for this one action, the same on every retry of it. At most 255 characters. Keys of
+            holds and of bookings are separate, so it may be the one the hold was placed with.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+          example: "b2d7c1f0-53ab-4e6e-8f0d-7c9e1a6b3d25"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBookingRequest"
+      responses:
+        "201":
+          description: The booking, made now or, for a retry, by the first request with this key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -390,6 +448,81 @@ components:
           type: string
           description: expiresAt as a Galactic Standard Date.
 
+    CreateBookingRequest:
+      description: Which hold to confirm, and who travels.
+      type: object
+      required: [holdId, travellers]
+      properties:
+        holdId:
+          type: string
+          format: uuid
+          description: The id of one of the customer's holds.
+          example: "0193f6a1-0000-7000-8000-000000000001"
+        travellers:
+          type: array
+          description: Everyone on board. The customer is one of them only if they travel too.
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/Traveller"
+      example:
+        holdId: "0193f6a1-0000-7000-8000-000000000001" # from the answer of POST /v1/holds
+        travellers:
+          - givenName: Elena
+            familyName: Marsh
+          - givenName: Oru
+
+    Traveller:
+      description: A person on board. Spaces around a name are removed.
+      type: object
+      required: [givenName]
+      properties:
+        givenName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: '\S' # not only spaces
+          example: Elena
+        familyName:
+          type: string
+          description: Leave it out for someone with a single name.
+          minLength: 1
+          maxLength: 100
+          pattern: '\S'
+          example: Marsh
+
+    Booking:
+      description: A confirmed purchase of cabins on one voyage.
+      type: object
+      required: [reference, voyageId, cabins, travellers, confirmedAt, confirmedAtGsd]
+      properties:
+        reference:
+          type: string
+          description: |
+            The booking's ID, short enough to read out. It never has the letters I, L, O or U, which are easily
+            misread. It is not a secret: knowing it gives no access to the booking.
+          example: BLD-7Q4K2
+        voyageId:
+          type: string
+          format: uuid
+          example: "00000003-0000-7000-8000-000000000002"
+        cabins:
+          type: array
+          description: The cabins booked, ordered by cabin class ID.
+          items:
+            $ref: "#/components/schemas/CabinClaim"
+        travellers:
+          type: array
+          description: In the order they were given.
+          items:
+            $ref: "#/components/schemas/Traveller"
+        confirmedAt:
+          type: string
+          format: date-time
+        confirmedAtGsd:
+          type: string
+          description: confirmedAt as a Galactic Standard Date.
+          example: "3026.976"
+
     PortCall:
       description: One stop of a voyage at a destination.
       type: object
@@ -470,8 +603,8 @@ components:
             $ref: "#/components/schemas/Problem"
     Conflict:
       description: |
-        The request is valid, but the current state doesn't allow it: e.g. too few cabins are left, or the voyage
-        can no longer be held. Nothing was changed.
+        The request is valid, but the current state doesn't allow it: e.g. too few cabins are left, the hold has
+        expired or is already confirmed, or the voyage can no longer be booked. Nothing was changed.
       content:
         application/problem+json:
           schema:

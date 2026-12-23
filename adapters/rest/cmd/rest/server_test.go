@@ -14,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	bookingv1 "github.com/przemekulik/boldly/gen/go/boldly/booking/v1"
 	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
 	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 )
@@ -25,10 +26,12 @@ type fakeEngine struct {
 	nextPageToken string                           // ListVoyages' next_page_token; "" on the last page
 	availability  []*inventoryv1.CabinAvailability // the cabins left GetVoyageAvailability answers with
 	hold          *inventoryv1.Hold                // the hold PlaceHold answers with
+	booking       *bookingv1.Booking               // the booking ConfirmHold answers with
 	err           error                            // if set, every call fails with it
 
-	gotList *catalogv1.ListVoyagesRequest // what ListVoyages was asked, for the test to check
-	gotHold *inventoryv1.PlaceHoldRequest // what PlaceHold was asked, for the test to check
+	gotList    *catalogv1.ListVoyagesRequest // what ListVoyages was asked, for the test to check
+	gotHold    *inventoryv1.PlaceHoldRequest // what PlaceHold was asked, for the test to check
+	gotConfirm *bookingv1.ConfirmHoldRequest // what ConfirmHold was asked, for the test to check
 }
 
 func (f *fakeEngine) GetVoyage(context.Context, *connect.Request[catalogv1.GetVoyageRequest]) (*connect.Response[catalogv1.GetVoyageResponse], error) {
@@ -59,6 +62,14 @@ func (f *fakeEngine) PlaceHold(_ context.Context, req *connect.Request[inventory
 		return nil, f.err
 	}
 	return connect.NewResponse(&inventoryv1.PlaceHoldResponse{Hold: f.hold}), nil
+}
+
+func (f *fakeEngine) ConfirmHold(_ context.Context, req *connect.Request[bookingv1.ConfirmHoldRequest]) (*connect.Response[bookingv1.ConfirmHoldResponse], error) {
+	f.gotConfirm = req.Msg
+	if f.err != nil {
+		return nil, f.err
+	}
+	return connect.NewResponse(&bookingv1.ConfirmHoldResponse{Booking: f.booking}), nil
 }
 
 // One voyage: the engine's answer becomes the REST answer, with the status openapi.yaml promises.

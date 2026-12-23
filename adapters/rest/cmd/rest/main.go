@@ -16,6 +16,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/przemekulik/boldly/gen/go/boldly/booking/v1/bookingv1connect"
 	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
 	"github.com/przemekulik/boldly/gen/go/boldly/inventory/v1/inventoryv1connect"
 	"github.com/przemekulik/boldly/internal/health"
@@ -73,6 +74,7 @@ func run(ctx context.Context, cfg config, logger *slog.Logger) error {
 	}
 	withCallerHeaders := connect.WithInterceptors(callerHeaders())
 	engine := engineClients{
+		bookingv1connect.NewBookingServiceClient(httpClient, cfg.engineURL, withCallerHeaders),
 		catalogv1connect.NewCatalogServiceClient(httpClient, cfg.engineURL, withCallerHeaders),
 		inventoryv1connect.NewInventoryServiceClient(httpClient, cfg.engineURL, withCallerHeaders),
 	}
