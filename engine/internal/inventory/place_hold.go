@@ -181,22 +181,23 @@ func toHold(id, voyageID string, claims []claim, expiresAt time.Time) *inventory
 // which fields each subscriber gets, the customer ID included, is decided when events are published (ADR 0013,
 // phase 8). The json tags give the field names in the event.
 type holdPlaced struct {
-	HoldID     string             `json:"holdId"`
-	CustomerID string             `json:"customerId"`
-	VoyageID   string             `json:"voyageId"`
-	Cabins     []holdPlacedCabins `json:"cabins"`
-	ExpiresAt  time.Time          `json:"expiresAt"`
+	HoldID     string            `json:"holdId"`
+	CustomerID string            `json:"customerId"`
+	VoyageID   string            `json:"voyageId"`
+	Cabins     []holdEventCabins `json:"cabins"`
+	ExpiresAt  time.Time         `json:"expiresAt"`
 }
 
-type holdPlacedCabins struct {
+// holdEventCabins is one cabin class in a hold event (hold.placed, hold.released).
+type holdEventCabins struct {
 	CabinClassID string `json:"cabinClassId"`
 	Cabins       int32  `json:"cabins"`
 }
 
 func newHoldPlaced(holdID, customerID string, in holdInput, expiresAt time.Time) holdPlaced {
-	cabins := make([]holdPlacedCabins, len(in.claims))
+	cabins := make([]holdEventCabins, len(in.claims))
 	for i, cl := range in.claims {
-		cabins[i] = holdPlacedCabins{CabinClassID: cl.cabinClassID, Cabins: cl.cabins}
+		cabins[i] = holdEventCabins{CabinClassID: cl.cabinClassID, Cabins: cl.cabins}
 	}
 	return holdPlaced{HoldID: holdID, CustomerID: customerID, VoyageID: in.voyageID, Cabins: cabins, ExpiresAt: expiresAt}
 }
