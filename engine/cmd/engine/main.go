@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/przemekulik/boldly/engine/internal/inventory"
 	"github.com/przemekulik/boldly/internal/health"
 	"github.com/przemekulik/boldly/internal/telemetry"
 )
@@ -66,7 +67,7 @@ func run(ctx context.Context, cfg config, logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("database config: %w", err) // %w puts err inside the new error, so callers can still find it
 	}
-	defer pool.Close() // defer: runs when run returns, after the server has stopped (shutdown step 3)
+	defer pool.Close() // defer: runs when run returns, after the server and the loop have stopped (shutdown step 4)
 	if err := pool.Ping(ctx); err != nil {
 		return fmt.Errorf("database unreachable: %w", err) // fail at start, not on the first request
 	}
@@ -91,6 +92,21 @@ func run(ctx context.Context, cfg config, logger *slog.Logger) error {
 	// value, so the goroutine can always put its error in and finish, even if nobody takes it out.
 	serverErr := make(chan error, 1)
 	go func() { serverErr <- srv.Serve(listener) }() // go: run this function in the background
+
+	// The hold-expiry loop (ADR 0012 rule 2) runs in the background too, next to the server.
+	loopCtx, stopLoop := context.WithCancel(ctx) // flips when ctx does, or when stopLoop is called
+	loopDone := make(chan struct{})              // carries no values; it is closed when the loop has returned
+	go func() {
+		defer close(loopDone)
+		inventory.RunHoldExpiry(loopCtx, pool, cfg.holdExpiryInterval, appLogger)
+	}()
+	// Shutdown step 3: wait for the loop, which may still be releasing a hold. Deferred, so it happens however run
+	// returns, and before pool.Close, because the last defer runs first. stopLoop is for when the server failed: ctx
+	// hasn't flipped then, and the loop would run on.
+	defer func() {
+		stopLoop()
+		<-loopDone // taking from a closed channel doesn't wait, so this waits exactly until the loop has returned
+	}()
 
 	// select waits until one of its cases can go ahead: the server failed, or ctx flipped to "stop".
 	select {

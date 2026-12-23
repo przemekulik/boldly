@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/przemekulik/boldly/engine/internal/inventory"
 )
 
 // loadConfig fills in defaults, accepts good values, and reports every wrong value.
@@ -64,6 +66,7 @@ func TestLoadConfig(t *testing.T) {
 				if err != nil {
 					t.Fatalf("got error %v, want none", err)
 				}
+				tt.want.holdExpiryInterval = inventory.HoldExpiryInterval // the same in every row: not a setting
 				if got != tt.want {
 					t.Errorf("got %+v, want %+v", got, tt.want)
 				}

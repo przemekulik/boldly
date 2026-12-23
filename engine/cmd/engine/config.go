@@ -11,6 +11,8 @@ import (
 	"os"
 	"strconv"
 	"time"
+
+	"github.com/przemekulik/boldly/engine/internal/inventory"
 )
 
 // config holds the engine's settings, after loadConfig has filled in the defaults and checked every value.
@@ -20,13 +22,17 @@ type config struct {
 	port        string        // the port the engine listens on, e.g. "8080"
 	logLevel    slog.Level    // the lowest log level written
 	holdTTL     time.Duration // how long a new hold lasts before it expires (ADR 0012)
+
+	// How often the engine looks for expired holds. Not a setting: always inventory.HoldExpiryInterval, and only here
+	// so that tests can use a shorter one.
+	holdExpiryInterval time.Duration
 }
 
 // loadConfig reads the engine's settings from environment variables (all listed in
 // docs/reference/configuration.md), fills in the defaults and checks every value. If any value is wrong, it returns
 // all the problems together, one per line, so they can all be fixed at once.
 func loadConfig() (config, error) {
-	var cfg config
+	cfg := config{holdExpiryInterval: inventory.HoldExpiryInterval}
 	var problems []error // every problem found; empty means all settings are fine
 
 	cfg.databaseURL = os.Getenv("BOLDLY_ENGINE_DATABASE_URL")
