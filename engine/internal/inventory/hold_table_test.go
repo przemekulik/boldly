@@ -83,15 +83,23 @@ func TestHoldCabinLines(t *testing.T) {
 	}
 }
 
-// Holds change status, they are never removed: the engine's user may not delete one (42501: insufficient_privilege).
-func TestEngineUserCannotDeleteHolds(t *testing.T) {
+// Holds change status, nothing else, and are never removed (42501: insufficient_privilege).
+func TestEngineUserCanOnlyChangeAHoldsStatus(t *testing.T) {
 	pool := testdb.New(t, testdb.Seeded)
 	if _, err := insertHold(t, pool, elena, "key-1"); err != nil {
 		t.Fatal(err)
 	}
-	for _, table := range []string{"hold_cabin", "hold"} {
-		if _, err := pool.Exec(t.Context(), "DELETE FROM "+table); pgCode(err) != "42501" {
-			t.Errorf("delete from %s: got %v, want permission denied (42501)", table, err)
+	if _, err := pool.Exec(t.Context(), "UPDATE hold SET status = 'released'"); err != nil {
+		t.Errorf("status: got %v, want it accepted", err)
+	}
+	for _, stmt := range []string{
+		"UPDATE hold SET expires_at = now() + interval '1 year'", "UPDATE hold SET customer_id = '" + dask + "'",
+		"UPDATE hold SET currency = 'USD'", "DELETE FROM hold",
+		"UPDATE hold_cabin SET price = 1", "UPDATE hold_cabin SET cabins = 9", "DELETE FROM hold_cabin",
+		"UPDATE hold_trek SET price = 1", "DELETE FROM hold_trek",
+	} {
+		if _, err := pool.Exec(t.Context(), stmt); pgCode(err) != "42501" {
+			t.Errorf("%s: got %v, want permission denied (42501)", stmt, err)
 		}
 	}
 }

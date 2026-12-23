@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/przemekulik/boldly/engine/internal/db"
+	"github.com/przemekulik/boldly/engine/internal/testdb"
 	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 )
 
@@ -116,8 +117,8 @@ func TestConfirmHoldRefusals(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc, pool := newHoldService(t)
 			id := placeActive(t, svc)
-			if tt.setup != "" {
-				if _, err := pool.Exec(t.Context(), tt.setup); err != nil {
+			if tt.setup != "" { // as the owner: the engine may change only a hold's status
+				if _, err := testdb.Owner(t, pool).Exec(t.Context(), tt.setup); err != nil {
 					t.Fatal(err)
 				}
 			}

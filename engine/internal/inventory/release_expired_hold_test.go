@@ -24,7 +24,8 @@ func placeExpired(t *testing.T, svc *Service, pool *pgxpool.Pool) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = pool.Exec(t.Context(), `UPDATE hold
+	// As the owner: the engine may change only a hold's status.
+	_, err = testdb.Owner(t, pool).Exec(t.Context(), `UPDATE hold
 		SET created_at = now() - interval '20 minutes', expires_at = now() - interval '5 minutes'
 		WHERE id = $1`, hold.GetId())
 	if err != nil {

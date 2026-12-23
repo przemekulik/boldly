@@ -85,8 +85,8 @@ func TestHoldStatus(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if tt.setup != "" {
-				if _, err := pool.Exec(t.Context(), tt.setup); err != nil {
+			if tt.setup != "" { // as the owner: the engine may change only a hold's status
+				if _, err := testdb.Owner(t, pool).Exec(t.Context(), tt.setup); err != nil {
 					t.Fatal(err)
 				}
 			}
