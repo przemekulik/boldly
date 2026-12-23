@@ -77,7 +77,7 @@ func (s *Service) placeHold(ctx context.Context, c caller.Caller, in holdInput) 
 		TtlSeconds:     s.holdTTL.Seconds(),
 	})
 	if errors.Is(err, pgx.ErrNoRows) { // the key was used before (InsertHold in engine/queries/inventory.sql)
-		return s.replay(ctx, q, c, in)
+		return s.replay(ctx, tx, c, in)
 	}
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23503" {
 		// 23503, foreign_key_violation: the voyage exists, so it is the customer who doesn't.
@@ -226,8 +226,9 @@ func voyageDeparted(v db.GetVoyageForHoldRow) bool {
 }
 
 // replay answers a retry: the hold this customer's key made before, as it is now, if the request is the same as
-// then. It writes nothing (the transaction is rolled back), so a retry leaves no second audit record or event.
-func (s *Service) replay(ctx context.Context, q *db.Queries, c caller.Caller, in holdInput) (*inventoryv1.Hold, error) {
+// then. It changes nothing and adds no event, but the answer shows personal data, so it is recorded as a read.
+func (s *Service) replay(ctx context.Context, tx pgx.Tx, c caller.Caller, in holdInput) (*inventoryv1.Hold, error) {
+	q := s.q.WithTx(tx)
 	first, err := q.GetHoldByKey(ctx, db.GetHoldByKeyParams{CustomerID: c.CustomerID, IdempotencyKey: in.key})
 	if err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("get hold by key: %w", err))
@@ -244,6 +245,9 @@ func (s *Service) replay(ctx context.Context, q *db.Queries, c caller.Caller, in
 	if first.VoyageID != in.voyageID || first.Currency != in.currency || !sameCabins || !sameTreks {
 		return nil, connect.NewError(connect.CodeAlreadyExists,
 			errors.New("idempotency_key was already used for a different request"))
+	}
+	if err := s.recordRead(ctx, tx, c, first.ID); err != nil {
+		return nil, err
 	}
 	status := visibleStatus(first.Status, first.Expired)
 	return toHold(first.ID, first.VoyageID, holds, first.ExpiresAt, status), nil

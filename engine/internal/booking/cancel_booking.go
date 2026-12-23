@@ -64,8 +64,9 @@ func (s *Service) cancelBooking(ctx context.Context, c caller.Caller, reference 
 	}
 
 	// Before asking inventory, which refuses after departure: the second answer is the same as the first even then.
+	// Nothing changes, but the answer shows personal data, so it is recorded as a read.
 	if row.Status == "cancelled" {
-		return toBooking(row, covers), nil
+		return s.showBooking(ctx, tx, c, row, covers)
 	}
 
 	err = inventory.ReturnBooked(ctx, q, row.VoyageID, covers.cabins, covers.treks)

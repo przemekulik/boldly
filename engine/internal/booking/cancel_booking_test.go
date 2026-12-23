@@ -204,6 +204,9 @@ func TestCancelBookingAgainGivesTheSameAnswer(t *testing.T) {
 			if s := readCancelState(t, pool); s != cancelledOnce {
 				t.Errorf("got %+v, want %+v: the second request changes nothing", s, cancelledOnce)
 			}
+			if got := reads(t, pool); len(got) != 1 {
+				t.Errorf("got records %q, want 1: the second answer is a read", got)
+			}
 		})
 	}
 }

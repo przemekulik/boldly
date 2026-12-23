@@ -1,6 +1,7 @@
 # 0018: Cancelling a booking
 
-- Status: accepted (amended 2026-12-23: fees and refunds wait for payments, not prices; ADR 0020)
+- Status: accepted (amended 2026-12-23: fees and refunds wait for payments, not prices, ADR 0020;
+  a repeat is recorded as a read)
 - Date: 2026-12-23
 
 ## Context
@@ -17,8 +18,9 @@ There are no prices or payments yet, so there is nothing to charge or refund.
    customer only gives something back.
 2. **A cancelled booking is kept,** with the status `cancelled` and the time. It keeps its reference, cabins and
    travellers, so a guest who asks about it gets an answer. Its hold stays `confirmed`, so it can't be booked again.
-3. **Cancelling again gives the same answer as the first time** and writes nothing: no second audit record or event,
-   and no cabins given back twice. This holds after departure too. So cancelling needs no idempotency key, unlike
+3. **Cancelling again gives the same answer as the first time** and changes nothing: no second `booking.cancel`
+   record or event, and no cabins given back twice. The answer shows personal data, so it is recorded as a read
+   (`booking.read`, ADR 0007). This holds after departure too. So cancelling needs no idempotency key, unlike
    the actions that create something (ADR 0012 rule 3): a booking is either cancelled or it isn't.
 4. **In REST it is `PUT /v1/bookings/{reference}/cancellation`,** without a body, answered with 200 and the booking.
    The address names a thing, the glossary's cancellation. HTTP defines `PUT` as safe to repeat, so clients and

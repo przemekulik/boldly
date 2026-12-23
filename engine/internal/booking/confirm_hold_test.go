@@ -225,8 +225,8 @@ func TestConfirmHoldRefusals(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc, pool, hold := newBookingService(t)
-			if tt.setup != "" {
-				if _, err := pool.Exec(t.Context(), tt.setup); err != nil {
+			if tt.setup != "" { // as the owner: the engine may change only a hold's status
+				if _, err := testdb.Owner(t, pool).Exec(t.Context(), tt.setup); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -298,6 +298,13 @@ func TestConfirmHoldAgain(t *testing.T) {
 			}
 			if s := readState(t, pool); s != confirmed {
 				t.Errorf("got %+v, want %+v: the second request changes nothing", s, confirmed)
+			}
+			wantReads := 0 // a refusal shows nothing
+			if tt.wantCode == 0 {
+				wantReads = 1
+			}
+			if got := reads(t, pool); len(got) != wantReads {
+				t.Errorf("got records %q, want %d", got, wantReads)
 			}
 		})
 	}

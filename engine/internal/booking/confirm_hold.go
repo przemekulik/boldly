@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/przemekulik/boldly/engine/internal/audit"
@@ -59,7 +60,7 @@ func (s *Service) confirmHold(ctx context.Context, c caller.Caller, in confirmIn
 	hold, err := inventory.ConfirmHold(ctx, q, c.CustomerID, in.holdID)
 	switch {
 	case errors.Is(err, inventory.ErrHoldConfirmed):
-		return s.replay(ctx, q, in) // perhaps by an earlier try of this same request
+		return s.replay(ctx, tx, c, in) // perhaps by an earlier try of this same request
 	case errors.Is(err, inventory.ErrHoldNotFound):
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("hold %q not found", in.holdID))
 	case errors.Is(err, inventory.ErrHoldExpired), errors.Is(err, inventory.ErrVoyageClosed):
@@ -139,9 +140,13 @@ func (s *Service) confirmHold(ctx context.Context, c caller.Caller, in confirmIn
 }
 
 // replay answers a request for a hold that is already confirmed. If an earlier try of the same request did it, the
-// client gets that booking again, as it is now. It writes nothing (the transaction is rolled back), so a retry leaves
-// no second audit record or event.
-func (s *Service) replay(ctx context.Context, q *db.Queries, in confirmInput) (*bookingv1.Booking, error) {
+// client gets that booking again, as it is now. It changes nothing and adds no event, but the answer shows personal
+// data, so it is recorded as a read. tx is still clean: inventory.ConfirmHold refuses a confirmed hold before it
+// changes anything.
+func (s *Service) replay(
+	ctx context.Context, tx pgx.Tx, c caller.Caller, in confirmInput,
+) (*bookingv1.Booking, error) {
+	q := db.New(tx)
 	first, err := q.GetBookingByHold(ctx, in.holdID)
 	if err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("get booking by hold: %w", err))
@@ -158,7 +163,7 @@ func (s *Service) replay(ctx context.Context, q *db.Queries, in confirmInput) (*
 		return nil, errKeyReused()
 	}
 
-	return toBooking(first, covers), nil
+	return s.showBooking(ctx, tx, c, first, covers)
 }
 
 // errKeyReused is the answer to a key that belongs to an earlier, different request (ADR 0012 rule 3).

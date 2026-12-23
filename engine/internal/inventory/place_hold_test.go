@@ -140,8 +140,14 @@ func TestPlaceHoldRetryGivesFirstHoldAndChangesNothing(t *testing.T) {
 	if b := cabinsLeft(t, svc, berth); b != 28 {
 		t.Errorf("got %d Berths left, want 28: a retry must not claim again", b)
 	}
-	if n := count(t, pool, "SELECT count(*) FROM audit_record"); n != 1 {
-		t.Errorf("got %d audit records, want 1: a retry changes nothing", n)
+	if n := count(t, pool, "SELECT count(*) FROM audit_record WHERE action = 'hold.place'"); n != 1 {
+		t.Errorf("got %d records of placing, want 1: a retry changes nothing", n)
+	}
+	if n := holdReads(t, pool, first.GetId()); n != 1 {
+		t.Errorf("got %d records of reading, want 1: the second answer is a read", n)
+	}
+	if n := count(t, pool, "SELECT count(*) FROM outbox"); n != 1 {
+		t.Errorf("got %d events, want 1", n)
 	}
 }
 

@@ -60,7 +60,16 @@ func (s *Service) getBooking(ctx context.Context, c caller.Caller, reference str
 		return nil, s.errs.Hide(ctx, err)
 	}
 
-	if err := audit.Write(ctx, q, c, "booking.read", "booking:"+row.Reference); err != nil {
+	return s.showBooking(ctx, tx, c, row, covers)
+}
+
+// showBooking records that the customer read the booking, ends the transaction, and returns the booking. Everything
+// that shows a booking without changing it goes through here: GetBooking, and requests repeated after the change was
+// made. Every error it returns is ready for the client.
+func (s *Service) showBooking(
+	ctx context.Context, tx pgx.Tx, c caller.Caller, row db.Booking, covers contents,
+) (*bookingv1.Booking, error) {
+	if err := audit.Write(ctx, db.New(tx), c, "booking.read", "booking:"+row.Reference); err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
 	if err := tx.Commit(ctx); err != nil {

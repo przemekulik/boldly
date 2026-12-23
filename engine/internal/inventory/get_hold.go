@@ -62,11 +62,20 @@ func (s *Service) getHold(ctx context.Context, c caller.Caller, id string) (*inv
 		return nil, s.errs.Hide(ctx, err)
 	}
 
-	if err := audit.Write(ctx, q, c, "hold.read", "hold:"+row.ID); err != nil {
-		return nil, s.errs.Hide(ctx, err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return nil, s.errs.Hide(ctx, fmt.Errorf("commit: %w", err))
+	if err := s.recordRead(ctx, tx, c, row.ID); err != nil {
+		return nil, err
 	}
 	return toHold(row.ID, row.VoyageID, holds, row.ExpiresAt, visibleStatus(row.Status, row.Expired)), nil
+}
+
+// recordRead writes the audit record of a customer reading their hold and commits the transaction. The caller shows
+// the hold only if this succeeds. Every error it returns is ready for the client.
+func (s *Service) recordRead(ctx context.Context, tx pgx.Tx, c caller.Caller, holdID string) error {
+	if err := audit.Write(ctx, s.q.WithTx(tx), c, "hold.read", "hold:"+holdID); err != nil {
+		return s.errs.Hide(ctx, err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return s.errs.Hide(ctx, fmt.Errorf("commit: %w", err))
+	}
+	return nil
 }

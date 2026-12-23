@@ -1,6 +1,6 @@
 // Package audit writes audit records (ADR 0007): one per business action, saying who did what, through which
-// adapter, in which request, or that the engine did it by itself. It is the one place where the caller of an engine call becomes the record's actor and
-// authorized_by, so when real identities arrive (phase 6) only this file changes.
+// adapter, in which request, or that the engine did it by itself. It is the one place where the caller of an engine
+// call becomes the record's actor and authorized_by, so when real identities arrive (phase 6) only this file changes.
 package audit
 
 import (
