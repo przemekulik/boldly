@@ -1,5 +1,5 @@
-// Integration tests for the booking tables (migration 00006): the rules Postgres itself keeps, whatever the Go code
-// does.
+// Integration tests for the booking tables (migrations 00006 and 00007): the rules Postgres itself keeps, whatever
+// the Go code does.
 
 package booking
 
@@ -158,11 +158,47 @@ func TestBookingLines(t *testing.T) {
 	}
 }
 
-// Nothing changes a booking yet, so the engine's user may not (42501: insufficient_privilege).
+// Each case changes a new booking, which starts as confirmed without a cancelled_at.
+func TestBookingStatus(t *testing.T) {
+	tests := []struct {
+		name     string
+		set      string // the SET part of the UPDATE
+		wantCode string // Postgres error code; "" for accepted
+	}{
+		{name: "cancelled with a time is accepted", set: "status = 'cancelled', cancelled_at = now()"},
+		{name: "cancelled without a time is refused", set: "status = 'cancelled'", wantCode: "23514"},
+		{name: "confirmed with a time is refused", set: "cancelled_at = now()", wantCode: "23514"},
+		{name: "unknown status is refused", set: "status = 'lost'", wantCode: "23514"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pool := testdb.New(t, testdb.Seeded)
+			id, err := insertBookingRow(t, pool, "BLD-7Q4K2", elena, insertHold(t, pool, elena, "hold-1"), "key-1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var isNew bool
+			err = pool.QueryRow(t.Context(),
+				"SELECT status = 'confirmed' AND cancelled_at IS NULL FROM booking WHERE id = $1", id).Scan(&isNew)
+			if err != nil || !isNew {
+				t.Fatalf("got %t, %v; want a new booking confirmed, without a cancelled_at", isNew, err)
+			}
+
+			_, err = pool.Exec(t.Context(), "UPDATE booking SET "+tt.set+" WHERE id = $1", id)
+			if got := pgCode(err); got != tt.wantCode || (err != nil && got == "") {
+				t.Errorf("got %v, want code %q", err, tt.wantCode)
+			}
+		})
+	}
+}
+
+// The engine's user may cancel a booking (TestBookingStatus), but change or delete nothing else about it (42501:
+// insufficient_privilege).
 func TestEngineUserCannotChangeOrDeleteBookings(t *testing.T) {
 	pool := testdb.New(t, testdb.Seeded)
 	for _, stmt := range []string{
-		"UPDATE booking SET reference = 'BLD-00000'", "DELETE FROM booking",
+		"UPDATE booking SET reference = 'BLD-00000'", "UPDATE booking SET customer_id = '" + dask + "'",
+		"UPDATE booking SET status = 'confirmed', confirmed_at = now()", "DELETE FROM booking",
 		"UPDATE booking_cabin SET cabins = 9", "DELETE FROM booking_cabin",
 		"UPDATE traveller SET given_name = 'Nobody'", "DELETE FROM traveller",
 	} {

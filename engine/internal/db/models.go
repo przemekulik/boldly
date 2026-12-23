@@ -29,6 +29,8 @@ type Booking struct {
 	HoldID         string
 	IdempotencyKey string
 	ConfirmedAt    time.Time
+	Status         string
+	CancelledAt    pgtype.Timestamptz
 }
 
 type BookingCabin struct {
