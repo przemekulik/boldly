@@ -5,8 +5,11 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -70,7 +73,27 @@ func checkRequests(next http.Handler) http.Handler {
 			}
 		},
 	})
-	return noStoreForCustomers(router, check(next))
+	return noStoreForCustomers(router, refuseBrokenText(check(next)))
+}
+
+// refuseBrokenText answers 400 to a request whose Idempotency-Key or query isn't valid UTF-8, the encoding of all text
+// in the API, before next sees it. openapi.yaml has no rule for it, and the engine client can't send such text: without
+// this check, the client's mistake would become our 500. Bodies need no check: the JSON decoder replaces broken
+// characters, and everything in an address has a stricter format.
+func refuseBrokenText(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !utf8.ValidString(r.Header.Get("Idempotency-Key")) {
+			writeProblem(w, http.StatusBadRequest, "Idempotency-Key is not valid UTF-8 text")
+			return
+		}
+		for name, values := range r.URL.Query() {
+			if slices.ContainsFunc(values, func(v string) bool { return !utf8.ValidString(v) }) {
+				writeProblem(w, http.StatusBadRequest, fmt.Sprintf("%q is not valid UTF-8 text", name))
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // loadOpenAPI reads openapi.yaml, which is built into the program (rest.OpenAPI).
