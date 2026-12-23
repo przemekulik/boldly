@@ -22,8 +22,14 @@ service InventoryService {
   // Claims cabins on one voyage until expires_at, all or nothing (ADR 0012). The customer comes from the metadata.
   // Fails with INVALID_ARGUMENT (bad input), UNAUTHENTICATED (no or unknown customer), NOT_FOUND (unknown voyage),
   // FAILED_PRECONDITION (no room, or the voyage can't be booked) and ALREADY_EXISTS (idempotency key reused with a
-  // different request). The same key with the same request returns the first hold again.
+  // different request). The same key with the same request returns the first hold again, as it is now: it may have
+  // expired since.
   rpc PlaceHold(PlaceHoldRequest) returns (PlaceHoldResponse);
+
+  // Gives the customer's hold, whatever its status. Fails with INVALID_ARGUMENT (the id is not a UUID),
+  // UNAUTHENTICATED (no customer) and NOT_FOUND (unknown hold, or another customer's). Not marked NO_SIDE_EFFECTS,
+  // because every read of personal data is audited and never cached (ADR 0005).
+  rpc GetHold(GetHoldRequest) returns (GetHoldResponse);
 }
 
 message GetVoyageAvailabilityRequest {
@@ -54,6 +60,14 @@ message PlaceHoldResponse {
   Hold hold = 1;
 }
 
+message GetHoldRequest {
+  string id = 1;
+}
+
+message GetHoldResponse {
+  Hold hold = 1;
+}
+
 // A temporary claim on cabins, released when it expires (glossary: hold).
 message Hold {
   string id = 1;
@@ -62,6 +76,17 @@ message Hold {
   google.protobuf.Timestamp expires_at = 4;
   // expires_at as a Galactic Standard Date.
   string expires_at_gsd = 5;
+  HoldStatus status = 6;
+}
+
+enum HoldStatus {
+  HOLD_STATUS_UNSPECIFIED = 0;
+  // The cabins are kept until expires_at.
+  HOLD_STATUS_ACTIVE = 1;
+  // The time is up, so it can't be confirmed any more. Its cabins may take a moment longer to be on sale again.
+  HOLD_STATUS_EXPIRED = 2;
+  // It became a booking.
+  HOLD_STATUS_CONFIRMED = 3;
 }
 
 // Some cabins of one class.

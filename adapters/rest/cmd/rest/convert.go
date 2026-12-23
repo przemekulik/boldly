@@ -102,8 +102,8 @@ func enumWord(name, prefix string) string {
 	return strings.ToLower(strings.TrimPrefix(name, prefix))
 }
 
-// toHold turns a hold from the engine into the REST shape. Like toVoyage, it fails only if the engine sent an ID
-// that isn't a UUID: our fault, not the client's.
+// toHold turns a hold from the engine into the REST shape. Like toVoyage, it fails only if the engine sent something the
+// REST API can't show (an ID that isn't a UUID, an unknown status): our fault, not the client's.
 func toHold(h *inventoryv1.Hold) (api.Hold, error) {
 	id, err := uuid.Parse(h.GetId())
 	if err != nil {
@@ -112,6 +112,10 @@ func toHold(h *inventoryv1.Hold) (api.Hold, error) {
 	voyageID, err := uuid.Parse(h.GetVoyageId())
 	if err != nil {
 		return api.Hold{}, fmt.Errorf("voyage id %q: %w", h.GetVoyageId(), err)
+	}
+	status := api.HoldStatus(enumWord(h.GetStatus().String(), "HOLD_STATUS_"))
+	if !status.Valid() {
+		return api.Hold{}, fmt.Errorf("hold %s has status %s, which the REST API doesn't know", id, h.GetStatus())
 	}
 	cabins := make([]api.CabinClaim, len(h.GetCabins()))
 	for i, c := range h.GetCabins() {
@@ -123,6 +127,7 @@ func toHold(h *inventoryv1.Hold) (api.Hold, error) {
 	}
 	return api.Hold{
 		Id:           id,
+		Status:       status,
 		VoyageId:     voyageID,
 		Cabins:       cabins,
 		ExpiresAt:    h.GetExpiresAt().AsTime(),

@@ -13,8 +13,8 @@ import (
 	bookingv1 "github.com/przemekulik/boldly/gen/go/boldly/booking/v1"
 )
 
-// GetBooking answers GET /v1/bookings/{reference}: it passes the reference to the engine and
-// translates the answer. callerHeaders adds the customer to the engine call, as for PlaceHold.
+// GetBooking answers GET /v1/bookings/{reference}: it passes the reference to the engine and translates the answer.
+// callerHeaders adds the customer to the engine call, as for PlaceHold.
 func (s server) GetBooking(ctx context.Context, req api.GetBookingRequestObject) (api.GetBookingResponseObject, error) {
 	resp, err := s.engine.GetBooking(ctx, connect.NewRequest(&bookingv1.GetBookingRequest{Reference: req.Reference}))
 	if err != nil {

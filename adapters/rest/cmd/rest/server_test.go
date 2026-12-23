@@ -25,12 +25,13 @@ type fakeEngine struct {
 	voyages       []*catalogv1.Voyage              // the page ListVoyages answers with
 	nextPageToken string                           // ListVoyages' next_page_token; "" on the last page
 	availability  []*inventoryv1.CabinAvailability // the cabins left GetVoyageAvailability answers with
-	hold          *inventoryv1.Hold                // the hold PlaceHold answers with
+	hold          *inventoryv1.Hold                // the hold PlaceHold and GetHold answer with
 	booking       *bookingv1.Booking               // the booking every booking call answers with
 	err           error                            // if set, every call fails with it
 
 	gotList    *catalogv1.ListVoyagesRequest   // what ListVoyages was asked, for the test to check
 	gotHold    *inventoryv1.PlaceHoldRequest   // what PlaceHold was asked, for the test to check
+	gotGetHold *inventoryv1.GetHoldRequest     // what GetHold was asked, for the test to check
 	gotConfirm *bookingv1.ConfirmHoldRequest   // what ConfirmHold was asked, for the test to check
 	gotCancel  *bookingv1.CancelBookingRequest // what CancelBooking was asked, for the test to check
 	gotGet     *bookingv1.GetBookingRequest    // what GetBooking was asked, for the test to check
@@ -64,6 +65,14 @@ func (f *fakeEngine) PlaceHold(_ context.Context, req *connect.Request[inventory
 		return nil, f.err
 	}
 	return connect.NewResponse(&inventoryv1.PlaceHoldResponse{Hold: f.hold}), nil
+}
+
+func (f *fakeEngine) GetHold(_ context.Context, req *connect.Request[inventoryv1.GetHoldRequest]) (*connect.Response[inventoryv1.GetHoldResponse], error) {
+	f.gotGetHold = req.Msg
+	if f.err != nil {
+		return nil, f.err
+	}
+	return connect.NewResponse(&inventoryv1.GetHoldResponse{Hold: f.hold}), nil
 }
 
 func (f *fakeEngine) ConfirmHold(_ context.Context, req *connect.Request[bookingv1.ConfirmHoldRequest]) (*connect.Response[bookingv1.ConfirmHoldResponse], error) {

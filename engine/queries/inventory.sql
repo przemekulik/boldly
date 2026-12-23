@@ -36,8 +36,14 @@ RETURNING id, expires_at;
 
 -- name: GetHoldByKey :one
 -- The hold an earlier try with this key made, to compare it with a retry.
-SELECT id, voyage_id, expires_at FROM hold
+SELECT id, voyage_id, status, expires_at, (expires_at <= now())::bool AS expired FROM hold
 WHERE customer_id = sqlc.arg(customer_id) AND idempotency_key = sqlc.arg(idempotency_key);
+
+-- name: GetHold :one
+-- One hold of one customer. Another customer's hold gives no row, like one that doesn't exist. expired says whether its
+-- time is up, which the status shows only after the hold-expiry loop released it.
+SELECT id, voyage_id, status, expires_at, (expires_at <= now())::bool AS expired FROM hold
+WHERE id = sqlc.arg(id) AND customer_id = sqlc.arg(customer_id);
 
 -- name: ListHoldCabins :many
 -- The cabins a hold claims, one row per cabin class.

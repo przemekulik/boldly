@@ -16,6 +16,7 @@ request it asks the engine and translates the answer ([How Boldly works](../../d
 | `GET /v1/voyages/{id}` | One voyage, with its starship's cabin classes |
 | `GET /v1/voyages/{id}/availability` | Cabins left per cabin class, by cabin class ID (names are in the voyage) |
 | `POST /v1/holds` | Holds cabins for the customer for a while (201); needs `Boldly-Customer-Id` and `Idempotency-Key` |
+| `GET /v1/holds/{id}` | One hold of the customer, with its status (active, expired, confirmed); needs `Boldly-Customer-Id` |
 | `POST /v1/bookings` | Confirms a hold: makes a booking for the named travellers (201); needs the same two headers |
 | `GET /v1/bookings/{reference}` | One booking of the customer, also a cancelled one; needs `Boldly-Customer-Id` |
 | `PUT /v1/bookings/{reference}/cancellation` | Cancels a booking and puts its cabins back on sale (200); needs `Boldly-Customer-Id` |

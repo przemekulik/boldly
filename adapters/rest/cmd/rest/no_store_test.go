@@ -22,6 +22,7 @@ func TestOnlyAnswersForCustomersForbidCaching(t *testing.T) {
 		want       string // the Cache-Control header; "" for none
 	}{
 		{"booking gives no-store", &fakeEngine{booking: engineBooking()}, "/v1/bookings/BLD-7Q4K2", 200, "no-store"},
+		{"hold gives no-store", &fakeEngine{hold: engineHold()}, "/v1/holds/" + holdID, 200, "no-store"},
 		{"booking not found gives no-store", &fakeEngine{err: notFound}, "/v1/bookings/BLD-7Q4K2", 404, "no-store"},
 		{"malformed reference gives no-store", &fakeEngine{}, "/v1/bookings/x", 400, "no-store"},
 		{"voyage, which is public, stays cacheable", &fakeEngine{voyage: engineVoyage()}, "/v1/voyages/" + voyageID, 200, ""},

@@ -41,6 +41,9 @@ const (
 	// InventoryServicePlaceHoldProcedure is the fully-qualified name of the InventoryService's
 	// PlaceHold RPC.
 	InventoryServicePlaceHoldProcedure = "/boldly.inventory.v1.InventoryService/PlaceHold"
+	// InventoryServiceGetHoldProcedure is the fully-qualified name of the InventoryService's GetHold
+	// RPC.
+	InventoryServiceGetHoldProcedure = "/boldly.inventory.v1.InventoryService/GetHold"
 )
 
 // InventoryServiceClient is a client for the boldly.inventory.v1.InventoryService service.
@@ -50,8 +53,13 @@ type InventoryServiceClient interface {
 	// Claims cabins on one voyage until expires_at, all or nothing (ADR 0012). The customer comes from the metadata.
 	// Fails with INVALID_ARGUMENT (bad input), UNAUTHENTICATED (no or unknown customer), NOT_FOUND (unknown voyage),
 	// FAILED_PRECONDITION (no room, or the voyage can't be booked) and ALREADY_EXISTS (idempotency key reused with a
-	// different request). The same key with the same request returns the first hold again.
+	// different request). The same key with the same request returns the first hold again, as it is now: it may have
+	// expired since.
 	PlaceHold(context.Context, *connect.Request[v1.PlaceHoldRequest]) (*connect.Response[v1.PlaceHoldResponse], error)
+	// Gives the customer's hold, whatever its status. Fails with INVALID_ARGUMENT (the id is not a UUID),
+	// UNAUTHENTICATED (no customer) and NOT_FOUND (unknown hold, or another customer's). Not marked NO_SIDE_EFFECTS,
+	// because every read of personal data is audited and never cached (ADR 0005).
+	GetHold(context.Context, *connect.Request[v1.GetHoldRequest]) (*connect.Response[v1.GetHoldResponse], error)
 }
 
 // NewInventoryServiceClient constructs a client for the boldly.inventory.v1.InventoryService
@@ -78,6 +86,12 @@ func NewInventoryServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(inventoryServiceMethods.ByName("PlaceHold")),
 			connect.WithClientOptions(opts...),
 		),
+		getHold: connect.NewClient[v1.GetHoldRequest, v1.GetHoldResponse](
+			httpClient,
+			baseURL+InventoryServiceGetHoldProcedure,
+			connect.WithSchema(inventoryServiceMethods.ByName("GetHold")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -85,6 +99,7 @@ func NewInventoryServiceClient(httpClient connect.HTTPClient, baseURL string, op
 type inventoryServiceClient struct {
 	getVoyageAvailability *connect.Client[v1.GetVoyageAvailabilityRequest, v1.GetVoyageAvailabilityResponse]
 	placeHold             *connect.Client[v1.PlaceHoldRequest, v1.PlaceHoldResponse]
+	getHold               *connect.Client[v1.GetHoldRequest, v1.GetHoldResponse]
 }
 
 // GetVoyageAvailability calls boldly.inventory.v1.InventoryService.GetVoyageAvailability.
@@ -97,6 +112,11 @@ func (c *inventoryServiceClient) PlaceHold(ctx context.Context, req *connect.Req
 	return c.placeHold.CallUnary(ctx, req)
 }
 
+// GetHold calls boldly.inventory.v1.InventoryService.GetHold.
+func (c *inventoryServiceClient) GetHold(ctx context.Context, req *connect.Request[v1.GetHoldRequest]) (*connect.Response[v1.GetHoldResponse], error) {
+	return c.getHold.CallUnary(ctx, req)
+}
+
 // InventoryServiceHandler is an implementation of the boldly.inventory.v1.InventoryService service.
 type InventoryServiceHandler interface {
 	// Cabins left per cabin class of one voyage. Fails with NOT_FOUND if the voyage doesn't exist.
@@ -104,8 +124,13 @@ type InventoryServiceHandler interface {
 	// Claims cabins on one voyage until expires_at, all or nothing (ADR 0012). The customer comes from the metadata.
 	// Fails with INVALID_ARGUMENT (bad input), UNAUTHENTICATED (no or unknown customer), NOT_FOUND (unknown voyage),
 	// FAILED_PRECONDITION (no room, or the voyage can't be booked) and ALREADY_EXISTS (idempotency key reused with a
-	// different request). The same key with the same request returns the first hold again.
+	// different request). The same key with the same request returns the first hold again, as it is now: it may have
+	// expired since.
 	PlaceHold(context.Context, *connect.Request[v1.PlaceHoldRequest]) (*connect.Response[v1.PlaceHoldResponse], error)
+	// Gives the customer's hold, whatever its status. Fails with INVALID_ARGUMENT (the id is not a UUID),
+	// UNAUTHENTICATED (no customer) and NOT_FOUND (unknown hold, or another customer's). Not marked NO_SIDE_EFFECTS,
+	// because every read of personal data is audited and never cached (ADR 0005).
+	GetHold(context.Context, *connect.Request[v1.GetHoldRequest]) (*connect.Response[v1.GetHoldResponse], error)
 }
 
 // NewInventoryServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -128,12 +153,20 @@ func NewInventoryServiceHandler(svc InventoryServiceHandler, opts ...connect.Han
 		connect.WithSchema(inventoryServiceMethods.ByName("PlaceHold")),
 		connect.WithHandlerOptions(opts...),
 	)
+	inventoryServiceGetHoldHandler := connect.NewUnaryHandler(
+		InventoryServiceGetHoldProcedure,
+		svc.GetHold,
+		connect.WithSchema(inventoryServiceMethods.ByName("GetHold")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/boldly.inventory.v1.InventoryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case InventoryServiceGetVoyageAvailabilityProcedure:
 			inventoryServiceGetVoyageAvailabilityHandler.ServeHTTP(w, r)
 		case InventoryServicePlaceHoldProcedure:
 			inventoryServicePlaceHoldHandler.ServeHTTP(w, r)
+		case InventoryServiceGetHoldProcedure:
+			inventoryServiceGetHoldHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -149,4 +182,8 @@ func (UnimplementedInventoryServiceHandler) GetVoyageAvailability(context.Contex
 
 func (UnimplementedInventoryServiceHandler) PlaceHold(context.Context, *connect.Request[v1.PlaceHoldRequest]) (*connect.Response[v1.PlaceHoldResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("boldly.inventory.v1.InventoryService.PlaceHold is not implemented"))
+}
+
+func (UnimplementedInventoryServiceHandler) GetHold(context.Context, *connect.Request[v1.GetHoldRequest]) (*connect.Response[v1.GetHoldResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("boldly.inventory.v1.InventoryService.GetHold is not implemented"))
 }

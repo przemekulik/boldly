@@ -9,12 +9,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
-	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 	"github.com/przemekulik/boldly/internal/caller"
 )
 
@@ -37,20 +34,14 @@ func postHold(engine *fakeEngine, key string) *httptest.ResponseRecorder {
 }
 
 func TestPlaceHoldGives201WithHoldAndPassesRequestOn(t *testing.T) {
-	engine := &fakeEngine{hold: &inventoryv1.Hold{
-		Id:       "0193f6a1-0000-7000-8000-000000000001",
-		VoyageId: "00000003-0000-7000-8000-000000000002",
-		Cabins: []*inventoryv1.CabinClaim{
-			{CabinClassId: "00000004-0000-7000-8000-000000000001", Cabins: 2},
-			{CabinClassId: "00000004-0000-7000-8000-000000000003", Cabins: 1},
-		},
-		ExpiresAt:    timestamppb.New(time.Now().Add(15 * time.Minute)),
-		ExpiresAtGsd: "3026.882",
-	}}
+	engine := &fakeEngine{hold: engineHold()}
 	w := postHold(engine, "key-1")
 
 	if w.Code != http.StatusCreated || !strings.Contains(w.Body.String(), `"id":"0193f6a1-0000-7000-8000-000000000001"`) {
 		t.Errorf("got %d %s, want 201 with the hold", w.Code, w.Body)
+	}
+	if got := w.Header().Get("Location"); got != "/v1/holds/0193f6a1-0000-7000-8000-000000000001" {
+		t.Errorf("got Location %q, want the hold's address", got)
 	}
 	got := engine.gotHold
 	if got.GetVoyageId() != "00000003-0000-7000-8000-000000000002" || len(got.GetCabins()) != 2 || got.GetIdempotencyKey() != "key-1" {

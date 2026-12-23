@@ -72,8 +72,41 @@ func (q *Queries) CountVoyageCabinClasses(ctx context.Context, arg CountVoyageCa
 	return column_1, err
 }
 
+const getHold = `-- name: GetHold :one
+SELECT id, voyage_id, status, expires_at, (expires_at <= now())::bool AS expired FROM hold
+WHERE id = $1 AND customer_id = $2
+`
+
+type GetHoldParams struct {
+	ID         string
+	CustomerID string
+}
+
+type GetHoldRow struct {
+	ID        string
+	VoyageID  string
+	Status    string
+	ExpiresAt time.Time
+	Expired   bool
+}
+
+// One hold of one customer. Another customer's hold gives no row, like one that doesn't exist. expired says whether its
+// time is up, which the status shows only after the hold-expiry loop released it.
+func (q *Queries) GetHold(ctx context.Context, arg GetHoldParams) (GetHoldRow, error) {
+	row := q.db.QueryRow(ctx, getHold, arg.ID, arg.CustomerID)
+	var i GetHoldRow
+	err := row.Scan(
+		&i.ID,
+		&i.VoyageID,
+		&i.Status,
+		&i.ExpiresAt,
+		&i.Expired,
+	)
+	return i, err
+}
+
 const getHoldByKey = `-- name: GetHoldByKey :one
-SELECT id, voyage_id, expires_at FROM hold
+SELECT id, voyage_id, status, expires_at, (expires_at <= now())::bool AS expired FROM hold
 WHERE customer_id = $1 AND idempotency_key = $2
 `
 
@@ -85,14 +118,22 @@ type GetHoldByKeyParams struct {
 type GetHoldByKeyRow struct {
 	ID        string
 	VoyageID  string
+	Status    string
 	ExpiresAt time.Time
+	Expired   bool
 }
 
 // The hold an earlier try with this key made, to compare it with a retry.
 func (q *Queries) GetHoldByKey(ctx context.Context, arg GetHoldByKeyParams) (GetHoldByKeyRow, error) {
 	row := q.db.QueryRow(ctx, getHoldByKey, arg.CustomerID, arg.IdempotencyKey)
 	var i GetHoldByKeyRow
-	err := row.Scan(&i.ID, &i.VoyageID, &i.ExpiresAt)
+	err := row.Scan(
+		&i.ID,
+		&i.VoyageID,
+		&i.Status,
+		&i.ExpiresAt,
+		&i.Expired,
+	)
 	return i, err
 }
 

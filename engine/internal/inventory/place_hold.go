@@ -12,11 +12,9 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/przemekulik/boldly/engine/internal/audit"
 	"github.com/przemekulik/boldly/engine/internal/db"
-	"github.com/przemekulik/boldly/engine/internal/gsd"
 	"github.com/przemekulik/boldly/engine/internal/outbox"
 	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 	"github.com/przemekulik/boldly/internal/caller"
@@ -134,7 +132,7 @@ func (s *Service) placeHold(ctx context.Context, c caller.Caller, in holdInput) 
 	if err := tx.Commit(ctx); err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("commit: %w", err))
 	}
-	return toHold(row.ID, in.voyageID, in.claims, row.ExpiresAt), nil
+	return toHold(row.ID, in.voyageID, in.claims, row.ExpiresAt, inventoryv1.HoldStatus_HOLD_STATUS_ACTIVE), nil
 }
 
 // voyageClosed says whether a voyage can no longer be held or booked: Boldly cancelled it, or it has departed.
@@ -148,20 +146,16 @@ func voyageDeparted(v db.GetVoyageForHoldRow) bool {
 	return v.Status == "completed" || !v.DepartsAt.After(time.Now())
 }
 
-// replay answers a retry: the hold this customer's key made before, if the request is the same as then. It writes
-// nothing (the transaction is rolled back), so a retry leaves no second audit record or event.
+// replay answers a retry: the hold this customer's key made before, as it is now, if the request is the same as
+// then. It writes nothing (the transaction is rolled back), so a retry leaves no second audit record or event.
 func (s *Service) replay(ctx context.Context, q *db.Queries, c caller.Caller, in holdInput) (*inventoryv1.Hold, error) {
 	first, err := q.GetHoldByKey(ctx, db.GetHoldByKeyParams{CustomerID: c.CustomerID, IdempotencyKey: in.key})
 	if err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("get hold by key: %w", err))
 	}
-	rows, err := q.ListHoldCabins(ctx, first.ID)
+	claims, err := readClaims(ctx, q, first.ID)
 	if err != nil {
-		return nil, s.errs.Hide(ctx, fmt.Errorf("list hold cabins: %w", err))
-	}
-	claims := make([]claim, len(rows))
-	for i, r := range rows {
-		claims[i] = claim{cabinClassID: r.CabinClassID, cabins: r.Cabins}
+		return nil, s.errs.Hide(ctx, err)
 	}
 
 	// Both lists are sorted by class ID (readPlaceHold and the query's ORDER BY), so equal requests give equal lists.
@@ -169,22 +163,7 @@ func (s *Service) replay(ctx context.Context, q *db.Queries, c caller.Caller, in
 		return nil, connect.NewError(connect.CodeAlreadyExists,
 			errors.New("idempotency_key was already used for a different request"))
 	}
-	return toHold(first.ID, first.VoyageID, claims, first.ExpiresAt), nil
-}
-
-// toHold builds the hold as the contract describes it.
-func toHold(id, voyageID string, claims []claim, expiresAt time.Time) *inventoryv1.Hold {
-	cabins := make([]*inventoryv1.CabinClaim, len(claims))
-	for i, cl := range claims {
-		cabins[i] = &inventoryv1.CabinClaim{CabinClassId: cl.cabinClassID, Cabins: cl.cabins}
-	}
-	return &inventoryv1.Hold{
-		Id:           id,
-		VoyageId:     voyageID,
-		Cabins:       cabins,
-		ExpiresAt:    timestamppb.New(expiresAt),
-		ExpiresAtGsd: gsd.Format(expiresAt),
-	}
+	return toHold(first.ID, first.VoyageID, claims, first.ExpiresAt, visibleStatus(first.Status, first.Expired)), nil
 }
 
 // holdPlaced is the content of a hold.placed event as the outbox stores it. The outbox is the engine's own record;

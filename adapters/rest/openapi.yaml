@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: Boldly REST API
-  version: 1.5.0
+  version: 1.6.0
   description: |
     Boldly runs expedition cruises to the frontier of space. This API lists its voyages and the cabins still free
     on each, holds cabins for a customer while they fill in the details, turns the hold into a booking, and
@@ -165,6 +165,13 @@ paths:
       responses:
         "201":
           description: The hold, placed now or, for a retry, by the first request with this key.
+          headers:
+            Location:
+              description: The hold's address.
+              required: true
+              schema:
+                type: string
+              example: /v1/holds/0193f6a1-0000-7000-8000-000000000001
           content:
             application/json:
               schema:
@@ -179,6 +186,45 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/KeyReused"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /v1/holds/{id}:
+    get:
+      operationId: getHold
+      tags: [holds]
+      summary: Get a hold
+      description: |
+        Returns one of the customer's holds, whatever its status. It is personal data, so the answer says
+        Cache-Control: no-store, and no cache may keep it.
+      security:
+        - customer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The hold's ID, from the answer to POST /v1/holds.
+          schema:
+            type: string
+            format: uuid
+          example: 0193f6a1-0000-7000-8000-000000000001
+      responses:
+        "200":
+          description: The hold.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hold"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalError"
         "503":
@@ -515,11 +561,17 @@ components:
     Hold:
       description: Cabins kept for a customer until expiresAt.
       type: object
-      required: [id, voyageId, cabins, expiresAt, expiresAtGsd]
+      required: [id, status, voyageId, cabins, expiresAt, expiresAtGsd]
       properties:
         id:
           type: string
           format: uuid
+        status:
+          type: string
+          enum: [active, expired, confirmed]
+          description: |
+            active: the cabins are kept until expiresAt. expired: the time is up, so the hold can't be confirmed any
+            more; its cabins are back on sale within a minute. confirmed: it became a booking.
         voyageId:
           type: string
           format: uuid

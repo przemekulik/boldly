@@ -35,8 +35,10 @@ func (s server) PlaceHold(ctx context.Context, req api.PlaceHoldRequestObject) (
 		return nil, err // our fault, as in GetVoyage
 	}
 	// For a retry the engine gives the first hold again, and the client gets the same 201 as the first time.
-	// shortcut: no Location header until GET /v1/holds/{id} exists (#21).
-	return api.PlaceHold201JSONResponse(hold), nil
+	return api.PlaceHold201JSONResponse{
+		Body:    hold,
+		Headers: api.PlaceHold201ResponseHeaders{Location: "/v1/holds/" + hold.Id.String()},
+	}, nil
 }
 
 // placeHoldProblem turns an error from the engine into one of the answers openapi.yaml lists for POST /v1/holds;
