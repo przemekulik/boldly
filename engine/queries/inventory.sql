@@ -54,3 +54,27 @@ WHERE voyage_id = sqlc.arg(voyage_id) AND cabin_class_id = sqlc.arg(cabin_class_
 -- name: InsertHoldCabin :exec
 INSERT INTO hold_cabin (hold_id, cabin_class_id, cabins)
 VALUES (sqlc.arg(hold_id), sqlc.arg(cabin_class_id), sqlc.arg(cabins));
+
+-- Releasing expired holds (ADR 0012 rule 2). The hold-expiry loop runs these in one transaction per hold, in this
+-- order, with ListHoldCabins between the first two.
+
+-- name: LockExpiredHold :one
+-- One active hold whose time is up, the longest-expired first, locked until the transaction ends. A hold another
+-- transaction has locked (a second engine copy releasing it, or a customer confirming it) is skipped, not waited
+-- for. No row: nothing left to release.
+SELECT id, customer_id, voyage_id FROM hold
+WHERE status = 'active' AND expires_at <= now()
+ORDER BY expires_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED;
+
+-- name: ReleaseCabins :execrows
+-- Gives n held cabins of one class back. Returns 1, or 0 if the counter row is missing. The table's CHECK refuses
+-- going below 0 held.
+UPDATE cabin_inventory SET held = held - sqlc.arg(n)::int
+WHERE voyage_id = sqlc.arg(voyage_id) AND cabin_class_id = sqlc.arg(cabin_class_id);
+
+-- name: ReleaseHold :execrows
+-- Marks an active hold released. Returns 1, or 0 if it was no longer active.
+UPDATE hold SET status = 'released'
+WHERE id = sqlc.arg(id) AND status = 'active';

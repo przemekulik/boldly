@@ -212,6 +212,68 @@ func (q *Queries) ListVoyageAvailability(ctx context.Context, voyageID string) (
 	return items, nil
 }
 
+const lockExpiredHold = `-- name: LockExpiredHold :one
+
+SELECT id, customer_id, voyage_id FROM hold
+WHERE status = 'active' AND expires_at <= now()
+ORDER BY expires_at
+LIMIT 1
+FOR UPDATE SKIP LOCKED
+`
+
+type LockExpiredHoldRow struct {
+	ID         string
+	CustomerID string
+	VoyageID   string
+}
+
+// Releasing expired holds (ADR 0012 rule 2). The hold-expiry loop runs these in one transaction per hold, in this
+// order, with ListHoldCabins between the first two.
+// One active hold whose time is up, the longest-expired first, locked until the transaction ends. A hold another
+// transaction has locked (a second engine copy releasing it, or a customer confirming it) is skipped, not waited
+// for. No row: nothing left to release.
+func (q *Queries) LockExpiredHold(ctx context.Context) (LockExpiredHoldRow, error) {
+	row := q.db.QueryRow(ctx, lockExpiredHold)
+	var i LockExpiredHoldRow
+	err := row.Scan(&i.ID, &i.CustomerID, &i.VoyageID)
+	return i, err
+}
+
+const releaseCabins = `-- name: ReleaseCabins :execrows
+UPDATE cabin_inventory SET held = held - $1::int
+WHERE voyage_id = $2 AND cabin_class_id = $3
+`
+
+type ReleaseCabinsParams struct {
+	N            int32
+	VoyageID     string
+	CabinClassID string
+}
+
+// Gives n held cabins of one class back. Returns 1, or 0 if the counter row is missing. The table's CHECK refuses
+// going below 0 held.
+func (q *Queries) ReleaseCabins(ctx context.Context, arg ReleaseCabinsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, releaseCabins, arg.N, arg.VoyageID, arg.CabinClassID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const releaseHold = `-- name: ReleaseHold :execrows
+UPDATE hold SET status = 'released'
+WHERE id = $1 AND status = 'active'
+`
+
+// Marks an active hold released. Returns 1, or 0 if it was no longer active.
+func (q *Queries) ReleaseHold(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, releaseHold, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const voyageExists = `-- name: VoyageExists :one
 SELECT EXISTS (SELECT 1 FROM voyage WHERE id = $1)
 `
