@@ -21,8 +21,8 @@ import (
 // SQL that makes the ship leave.
 const depart = "UPDATE voyage SET departs_at = now() - interval '1 second'"
 
-// newBooked returns a service on a fresh seeded database, that database's pool, and Elena's booking of 1 Flag Suite,
-// confirmed with key-1.
+// newBooked returns a service on a fresh seeded database, that database's pool, and Elena's booking of 1 Flag Suite
+// and 2 places on the spacewalk, confirmed with key-1.
 func newBooked(t *testing.T) (svc *Service, pool *pgxpool.Pool, booking *bookingv1.Booking) {
 	t.Helper()
 	svc, pool, hold := newBookingService(t)
@@ -55,10 +55,10 @@ func execSQL(t *testing.T, pool *pgxpool.Pool, statement string) {
 }
 
 // cancelState is what is in the database: what cancelling changes, and a refusal must not.
-type cancelState struct{ Booked, Cancelled, Audits, Events int }
+type cancelState struct{ Booked, PlacesBooked, Cancelled, Audits, Events int }
 
 var (
-	stillBooked   = cancelState{Booked: 1}
+	stillBooked   = cancelState{Booked: 1, PlacesBooked: 2}
 	cancelledOnce = cancelState{Cancelled: 1, Audits: 1, Events: 1}
 )
 
@@ -67,11 +67,11 @@ func readCancelState(t *testing.T, pool *pgxpool.Pool) cancelState {
 	var s cancelState
 	// As the owner, who may also read audit records and events.
 	err := testdb.Owner(t, pool).QueryRow(t.Context(), `SELECT
-		(SELECT sum(booked) FROM cabin_inventory),
+		(SELECT sum(booked) FROM cabin_inventory), (SELECT sum(booked) FROM trek_inventory),
 		(SELECT count(*) FROM booking WHERE status = 'cancelled'),
 		(SELECT count(*) FROM audit_record WHERE action = 'booking.cancel'),
 		(SELECT count(*) FROM outbox WHERE type = 'booking.cancelled')`).
-		Scan(&s.Booked, &s.Cancelled, &s.Audits, &s.Events)
+		Scan(&s.Booked, &s.PlacesBooked, &s.Cancelled, &s.Audits, &s.Events)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestCancelBookingGivesCancelledBookingAndWritesEverythingOnce(t *testing.T)
 		t.Fatal(err)
 	}
 
-	// The same booking, cabins and travellers included, but for the status and the time.
+	// The same booking, cabins, treks and travellers included, but for the status and the time.
 	want := proto.CloneOf(booked)
 	want.Status = bookingv1.BookingStatus_BOOKING_STATUS_CANCELLED
 	ignore := protocmp.IgnoreFields(&bookingv1.Booking{}, "cancelled_at", "cancelled_at_gsd")
@@ -124,6 +124,7 @@ func TestCancelBookingGivesCancelledBookingAndWritesEverythingOnce(t *testing.T)
 	wantEvent := map[string]any{
 		"reference": booked.GetReference(), "customerId": elena, "voyageId": tauCeti,
 		"cabins": []any{map[string]any{"cabinClassId": flagSuite, "cabins": 1.0}}, // JSON numbers become float64
+		"treks":  []any{map[string]any{"trekId": spacewalk, "places": 2.0}},
 	}
 	if diff := cmp.Diff(wantEvent, event); diff != "" {
 		t.Errorf("event (-want +got):\n%s", diff)
@@ -208,7 +209,7 @@ func TestCancelBookingAgainGivesTheSameAnswer(t *testing.T) {
 }
 
 // Two requests for the same booking at the same moment, each in its own goroutine.
-func TestCancelBookingTwiceAtOnceReturnsTheCabinsOnce(t *testing.T) {
+func TestCancelBookingTwiceAtOnceReturnsEverythingOnce(t *testing.T) {
 	svc, pool, booked := newBooked(t)
 
 	var wg sync.WaitGroup

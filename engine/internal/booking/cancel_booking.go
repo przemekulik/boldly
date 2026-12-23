@@ -39,7 +39,7 @@ func (s *Service) CancelBooking(
 	return connect.NewResponse(&bookingv1.CancelBookingResponse{Booking: booking}), nil
 }
 
-// cancelBooking does all the database work of CancelBooking in one transaction: the booking, the cabin counters, the
+// cancelBooking does all the database work of CancelBooking in one transaction: the booking, inventory's counters, the
 // audit record and the event change together or not at all. Every error it returns is ready for the client.
 func (s *Service) cancelBooking(ctx context.Context, c caller.Caller, reference string) (*bookingv1.Booking, error) {
 	tx, err := s.pool.Begin(ctx)
@@ -58,17 +58,17 @@ func (s *Service) cancelBooking(ctx context.Context, c caller.Caller, reference 
 	if err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("lock booking: %w", err))
 	}
-	cabins, travellers, err := readContents(ctx, q, row.ID)
+	covers, err := readContents(ctx, q, row.ID)
 	if err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
 
 	// Before asking inventory, which refuses after departure: the second answer is the same as the first even then.
 	if row.Status == "cancelled" {
-		return toBooking(row, cabins, travellers), nil
+		return toBooking(row, covers), nil
 	}
 
-	err = inventory.ReturnCabins(ctx, q, row.VoyageID, cabins)
+	err = inventory.ReturnBooked(ctx, q, row.VoyageID, covers.cabins, covers.treks)
 	if errors.Is(err, inventory.ErrVoyageDeparted) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
@@ -76,7 +76,7 @@ func (s *Service) cancelBooking(ctx context.Context, c caller.Caller, reference 
 		return nil, s.errs.Hide(ctx, err)
 	}
 	row, err = q.MarkBookingCancelled(ctx, row.ID)
-	if err != nil { // "no rows" too: it can't happen while the lock works, and must not return the cabins twice
+	if err != nil { // "no rows" too: it can't happen while the lock works, and must not return anything twice
 		return nil, s.errs.Hide(ctx, fmt.Errorf("mark booking cancelled: %w", err))
 	}
 
@@ -86,7 +86,8 @@ func (s *Service) cancelBooking(ctx context.Context, c caller.Caller, reference 
 		return nil, s.errs.Hide(ctx, err)
 	}
 	event := bookingCancelled{
-		Reference: row.Reference, CustomerID: c.CustomerID, VoyageID: row.VoyageID, Cabins: toEventCabins(cabins),
+		Reference: row.Reference, CustomerID: c.CustomerID, VoyageID: row.VoyageID,
+		Cabins: toEventCabins(covers.cabins), Treks: toEventTreks(covers.treks),
 	}
 	if err := outbox.Add(ctx, q, "booking.cancelled", subject, event); err != nil {
 		return nil, s.errs.Hide(ctx, err)
@@ -95,5 +96,5 @@ func (s *Service) cancelBooking(ctx context.Context, c caller.Caller, reference 
 	if err := tx.Commit(ctx); err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("commit: %w", err))
 	}
-	return toBooking(row, cabins, travellers), nil
+	return toBooking(row, covers), nil
 }

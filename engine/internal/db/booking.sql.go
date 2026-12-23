@@ -131,6 +131,22 @@ func (q *Queries) InsertBookingCabin(ctx context.Context, arg InsertBookingCabin
 	return err
 }
 
+const insertBookingTrek = `-- name: InsertBookingTrek :exec
+INSERT INTO booking_trek (booking_id, trek_id, places)
+VALUES ($1, $2, $3)
+`
+
+type InsertBookingTrekParams struct {
+	BookingID string
+	TrekID    string
+	Places    int32
+}
+
+func (q *Queries) InsertBookingTrek(ctx context.Context, arg InsertBookingTrekParams) error {
+	_, err := q.db.Exec(ctx, insertBookingTrek, arg.BookingID, arg.TrekID, arg.Places)
+	return err
+}
+
 const insertTraveller = `-- name: InsertTraveller :exec
 INSERT INTO traveller (booking_id, seq, given_name, family_name)
 VALUES ($1, $2, $3, nullif($4::text, ''))
@@ -174,6 +190,36 @@ func (q *Queries) ListBookingCabins(ctx context.Context, bookingID string) ([]Li
 	for rows.Next() {
 		var i ListBookingCabinsRow
 		if err := rows.Scan(&i.CabinClassID, &i.Cabins); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBookingTreks = `-- name: ListBookingTreks :many
+SELECT trek_id, places FROM booking_trek WHERE booking_id = $1 ORDER BY trek_id
+`
+
+type ListBookingTreksRow struct {
+	TrekID string
+	Places int32
+}
+
+// One row per trek, in trek ID order.
+func (q *Queries) ListBookingTreks(ctx context.Context, bookingID string) ([]ListBookingTreksRow, error) {
+	rows, err := q.db.Query(ctx, listBookingTreks, bookingID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListBookingTreksRow
+	for rows.Next() {
+		var i ListBookingTreksRow
+		if err := rows.Scan(&i.TrekID, &i.Places); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

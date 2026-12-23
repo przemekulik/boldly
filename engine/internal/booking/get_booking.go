@@ -55,7 +55,7 @@ func (s *Service) getBooking(ctx context.Context, c caller.Caller, reference str
 	if err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("get booking: %w", err))
 	}
-	cabins, travellers, err := readContents(ctx, q, row.ID)
+	covers, err := readContents(ctx, q, row.ID)
 	if err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
@@ -66,5 +66,5 @@ func (s *Service) getBooking(ctx context.Context, c caller.Caller, reference str
 	if err := tx.Commit(ctx); err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("commit: %w", err))
 	}
-	return toBooking(row, cabins, travellers), nil
+	return toBooking(row, covers), nil
 }

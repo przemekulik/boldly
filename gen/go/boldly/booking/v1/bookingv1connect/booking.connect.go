@@ -3,7 +3,7 @@
 // Source: boldly/booking/v1/booking.proto
 
 // Booking: turning a hold into a sale, and ending one. Terms follow docs/glossary.md. Things of other
-// contexts (holds, voyages, cabin classes) are referred to by ID only.
+// contexts (holds, voyages, cabin classes, treks) are referred to by ID only.
 package bookingv1connect
 
 import (
@@ -48,16 +48,17 @@ const (
 
 // BookingServiceClient is a client for the boldly.booking.v1.BookingService service.
 type BookingServiceClient interface {
-	// Turns the customer's active hold into a booking (ADR 0017). Fails with INVALID_ARGUMENT (bad input, or more
-	// travellers than the cabins have room for), UNAUTHENTICATED (no customer), NOT_FOUND (unknown hold, or another
-	// customer's), FAILED_PRECONDITION (the hold has expired or is already confirmed, or the voyage can no longer be
-	// booked) and ALREADY_EXISTS (idempotency key reused with a different request). The same key with the same request
-	// returns the first booking again, as it is now: it may have been cancelled since.
+	// Turns the customer's active hold into a booking (ADR 0017). Fails with INVALID_ARGUMENT (bad input, more
+	// travellers than the cabins have room for, or fewer than the places held on one trek), UNAUTHENTICATED (no
+	// customer), NOT_FOUND (unknown hold, or another customer's), FAILED_PRECONDITION (the hold has expired or is already
+	// confirmed, or the voyage can no longer be booked) and ALREADY_EXISTS (idempotency key reused with a different
+	// request). After a refusal the hold is as it was. The same key with the same request returns the first booking
+	// again, as it is now: it may have been cancelled since.
 	ConfirmHold(context.Context, *connect.Request[v1.ConfirmHoldRequest]) (*connect.Response[v1.ConfirmHoldResponse], error)
-	// Cancels the customer's booking and puts its cabins back on sale (ADR 0018). Fails with INVALID_ARGUMENT (not a
-	// booking reference), UNAUTHENTICATED (no customer), NOT_FOUND (unknown booking, or another customer's) and
-	// FAILED_PRECONDITION (the voyage has departed). Safe to repeat: a booking that is already cancelled is returned as
-	// it is, also after departure.
+	// Cancels the customer's booking and puts its cabins and trek places back on sale (ADR 0018). Fails with
+	// INVALID_ARGUMENT (not a booking reference), UNAUTHENTICATED (no customer), NOT_FOUND (unknown booking, or another
+	// customer's) and FAILED_PRECONDITION (the voyage has departed). Safe to repeat: a booking that is already cancelled
+	// is returned as it is, also after departure.
 	CancelBooking(context.Context, *connect.Request[v1.CancelBookingRequest]) (*connect.Response[v1.CancelBookingResponse], error)
 	// Gives the customer's booking, also a cancelled one. Fails with INVALID_ARGUMENT (not a booking reference),
 	// UNAUTHENTICATED (no customer) and NOT_FOUND (unknown booking, or another customer's). Not marked
@@ -121,16 +122,17 @@ func (c *bookingServiceClient) GetBooking(ctx context.Context, req *connect.Requ
 
 // BookingServiceHandler is an implementation of the boldly.booking.v1.BookingService service.
 type BookingServiceHandler interface {
-	// Turns the customer's active hold into a booking (ADR 0017). Fails with INVALID_ARGUMENT (bad input, or more
-	// travellers than the cabins have room for), UNAUTHENTICATED (no customer), NOT_FOUND (unknown hold, or another
-	// customer's), FAILED_PRECONDITION (the hold has expired or is already confirmed, or the voyage can no longer be
-	// booked) and ALREADY_EXISTS (idempotency key reused with a different request). The same key with the same request
-	// returns the first booking again, as it is now: it may have been cancelled since.
+	// Turns the customer's active hold into a booking (ADR 0017). Fails with INVALID_ARGUMENT (bad input, more
+	// travellers than the cabins have room for, or fewer than the places held on one trek), UNAUTHENTICATED (no
+	// customer), NOT_FOUND (unknown hold, or another customer's), FAILED_PRECONDITION (the hold has expired or is already
+	// confirmed, or the voyage can no longer be booked) and ALREADY_EXISTS (idempotency key reused with a different
+	// request). After a refusal the hold is as it was. The same key with the same request returns the first booking
+	// again, as it is now: it may have been cancelled since.
 	ConfirmHold(context.Context, *connect.Request[v1.ConfirmHoldRequest]) (*connect.Response[v1.ConfirmHoldResponse], error)
-	// Cancels the customer's booking and puts its cabins back on sale (ADR 0018). Fails with INVALID_ARGUMENT (not a
-	// booking reference), UNAUTHENTICATED (no customer), NOT_FOUND (unknown booking, or another customer's) and
-	// FAILED_PRECONDITION (the voyage has departed). Safe to repeat: a booking that is already cancelled is returned as
-	// it is, also after departure.
+	// Cancels the customer's booking and puts its cabins and trek places back on sale (ADR 0018). Fails with
+	// INVALID_ARGUMENT (not a booking reference), UNAUTHENTICATED (no customer), NOT_FOUND (unknown booking, or another
+	// customer's) and FAILED_PRECONDITION (the voyage has departed). Safe to repeat: a booking that is already cancelled
+	// is returned as it is, also after departure.
 	CancelBooking(context.Context, *connect.Request[v1.CancelBookingRequest]) (*connect.Response[v1.CancelBookingResponse], error)
 	// Gives the customer's booking, also a cancelled one. Fails with INVALID_ARGUMENT (not a booking reference),
 	// UNAUTHENTICATED (no customer) and NOT_FOUND (unknown booking, or another customer's). Not marked

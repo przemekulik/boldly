@@ -43,8 +43,8 @@ func (s *Service) ConfirmHold(
 }
 
 // confirmHold does all the database work of ConfirmHold in one transaction: either everything it writes is saved
-// (inventory's changes, the booking with its cabins and travellers, the audit record and the event) or nothing is.
-// Every error it returns is ready for the client.
+// (inventory's changes, the booking with its cabins, treks and travellers, the audit record and the event) or nothing
+// is. Every error it returns is ready for the client.
 func (s *Service) confirmHold(ctx context.Context, c caller.Caller, in confirmInput) (*bookingv1.Booking, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -62,8 +62,7 @@ func (s *Service) confirmHold(ctx context.Context, c caller.Caller, in confirmIn
 		return s.replay(ctx, q, in) // perhaps by an earlier try of this same request
 	case errors.Is(err, inventory.ErrHoldNotFound):
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("hold %q not found", in.holdID))
-	case errors.Is(err, inventory.ErrHoldExpired), errors.Is(err, inventory.ErrVoyageClosed),
-		errors.Is(err, inventory.ErrHoldHasTreks):
+	case errors.Is(err, inventory.ErrHoldExpired), errors.Is(err, inventory.ErrVoyageClosed):
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	case err != nil:
 		return nil, s.errs.Hide(ctx, err)
@@ -98,6 +97,17 @@ func (s *Service) confirmHold(ctx context.Context, c caller.Caller, in confirmIn
 		err := errors.New("more travellers than the cabins have room for")
 		return nil, s.errs.Reject(ctx, err.Error(), err)
 	}
+	for _, t := range hold.Treks {
+		// Only now is it known how many people really come; the hold's limit was the cabins' room (ADR 0019 rule 5).
+		if int(t.Places) > len(in.travellers) {
+			err := errors.New("fewer travellers than places on a trek")
+			return nil, s.errs.Reject(ctx, err.Error(), err)
+		}
+		err := q.InsertBookingTrek(ctx, db.InsertBookingTrekParams{BookingID: row.ID, TrekID: t.TrekID, Places: t.Places})
+		if err != nil {
+			return nil, s.errs.Hide(ctx, fmt.Errorf("insert booking trek: %w", err))
+		}
+	}
 	for i, t := range in.travellers {
 		err := q.InsertTraveller(ctx, db.InsertTravellerParams{
 			BookingID: row.ID, Seq: int32(i + 1), GivenName: t.givenName, FamilyName: t.familyName,
@@ -114,7 +124,7 @@ func (s *Service) confirmHold(ctx context.Context, c caller.Caller, in confirmIn
 	}
 	event := bookingConfirmed{
 		Reference: row.Reference, CustomerID: c.CustomerID, VoyageID: hold.VoyageID, HoldID: in.holdID,
-		Cabins: toEventCabins(hold.Cabins),
+		Cabins: toEventCabins(hold.Cabins), Treks: toEventTreks(hold.Treks),
 	}
 	if err := outbox.Add(ctx, q, "booking.confirmed", subject, event); err != nil {
 		return nil, s.errs.Hide(ctx, err)
@@ -123,7 +133,7 @@ func (s *Service) confirmHold(ctx context.Context, c caller.Caller, in confirmIn
 	if err := tx.Commit(ctx); err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("commit: %w", err))
 	}
-	return toBooking(row, hold.Cabins, in.travellers), nil
+	return toBooking(row, contents{cabins: hold.Cabins, treks: hold.Treks, travellers: in.travellers}), nil
 }
 
 // replay answers a request for a hold that is already confirmed. If an earlier try of the same request did it, the
@@ -138,15 +148,15 @@ func (s *Service) replay(ctx context.Context, q *db.Queries, in confirmInput) (*
 		return nil, connect.NewError(connect.CodeFailedPrecondition, inventory.ErrHoldConfirmed)
 	}
 
-	cabins, travellers, err := readContents(ctx, q, first.ID)
+	covers, err := readContents(ctx, q, first.ID)
 	if err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
-	if !slices.Equal(travellers, in.travellers) {
+	if !slices.Equal(covers.travellers, in.travellers) {
 		return nil, errKeyReused()
 	}
 
-	return toBooking(first, cabins, travellers), nil
+	return toBooking(first, covers), nil
 }
 
 // errKeyReused is the answer to a key that belongs to an earlier, different request (ADR 0012 rule 3).

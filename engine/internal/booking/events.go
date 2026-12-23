@@ -13,14 +13,17 @@ type bookingConfirmed struct {
 	VoyageID   string        `json:"voyageId"`
 	HoldID     string        `json:"holdId"`
 	Cabins     []eventCabins `json:"cabins"`
+	Treks      []eventTrek   `json:"treks"` // [] if none
 }
 
-// bookingCancelled is the content of a booking.cancelled event. The cabins are the ones back on sale.
+// bookingCancelled is the content of a booking.cancelled event. The cabins and trek places are the ones back on
+// sale.
 type bookingCancelled struct {
 	Reference  string        `json:"reference"`
 	CustomerID string        `json:"customerId"`
 	VoyageID   string        `json:"voyageId"`
 	Cabins     []eventCabins `json:"cabins"`
+	Treks      []eventTrek   `json:"treks"` // [] if none
 }
 
 // eventCabins is a number of cabins of one class.
@@ -33,6 +36,20 @@ func toEventCabins(cabins []inventory.BookedCabins) []eventCabins {
 	out := make([]eventCabins, len(cabins))
 	for i, c := range cabins {
 		out[i] = eventCabins{CabinClassID: c.CabinClassID, Cabins: c.Cabins}
+	}
+	return out
+}
+
+// eventTrek is a number of places on one trek.
+type eventTrek struct {
+	TrekID string `json:"trekId"`
+	Places int32  `json:"places"`
+}
+
+func toEventTreks(treks []inventory.BookedTrek) []eventTrek {
+	out := make([]eventTrek, len(treks))
+	for i, t := range treks {
+		out[i] = eventTrek{TrekID: t.TrekID, Places: t.Places}
 	}
 	return out
 }

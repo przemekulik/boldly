@@ -25,6 +25,9 @@ import (
 // flagSuite has 2 cabins on the Tau Ceti voyage, for 2 guests each.
 const flagSuite = "00000004-0000-7000-8000-000000000003"
 
+// spacewalk is the Frontier spacewalk, a trek on the Tau Ceti voyage with 4 places.
+const spacewalk = "00000006-0000-7000-8000-000000000002"
+
 // withCaller wraps msg in a request from customer (no header when ""), through the REST door.
 func withCaller[T any](customer string, msg *T) *connect.Request[T] {
 	r := connect.NewRequest(msg)
@@ -35,12 +38,14 @@ func withCaller[T any](customer string, msg *T) *connect.Request[T] {
 	return r
 }
 
-// placeHold places Elena's hold on 1 Flag Suite, room for 2 guests, the way a client does, and returns its ID.
+// placeHold places Elena's hold on 1 Flag Suite, room for 2 guests, and 2 places on the spacewalk, the way a client
+// does, and returns its ID.
 func placeHold(t *testing.T, pool *pgxpool.Pool, key string) string {
 	t.Helper()
 	svc := inventory.NewService(pool, 15*time.Minute, slog.New(slog.DiscardHandler))
 	res, err := svc.PlaceHold(t.Context(), withCaller(elena, &inventoryv1.PlaceHoldRequest{
-		VoyageId: tauCeti, Cabins: []*inventoryv1.CabinClaim{{CabinClassId: flagSuite, Cabins: 1}}, IdempotencyKey: key,
+		VoyageId: tauCeti, Cabins: []*inventoryv1.CabinClaim{{CabinClassId: flagSuite, Cabins: 1}},
+		Treks: []*inventoryv1.TrekClaim{{TrekId: spacewalk, Places: 2}}, IdempotencyKey: key,
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -75,11 +80,11 @@ func confirm(
 }
 
 // state is what is in the database: what a confirmed hold changes, and a refused one must not.
-type state struct{ Held, Booked, Bookings, Travellers, Audits, Events int }
+type state struct{ Held, Booked, PlacesHeld, PlacesBooked, Bookings, Travellers, Audits, Events int }
 
 var (
-	onlyHeld  = state{Held: 1}
-	confirmed = state{Booked: 1, Bookings: 1, Travellers: 2, Audits: 1, Events: 1}
+	onlyHeld  = state{Held: 1, PlacesHeld: 2}
+	confirmed = state{Booked: 1, PlacesBooked: 2, Bookings: 1, Travellers: 2, Audits: 1, Events: 1}
 )
 
 func readState(t *testing.T, pool *pgxpool.Pool) state {
@@ -88,10 +93,11 @@ func readState(t *testing.T, pool *pgxpool.Pool) state {
 	// As the owner, who may also read audit records and events.
 	err := testdb.Owner(t, pool).QueryRow(t.Context(), `SELECT
 		(SELECT sum(held) FROM cabin_inventory), (SELECT sum(booked) FROM cabin_inventory),
+		(SELECT sum(held) FROM trek_inventory), (SELECT sum(booked) FROM trek_inventory),
 		(SELECT count(*) FROM booking), (SELECT count(*) FROM traveller),
 		(SELECT count(*) FROM audit_record WHERE action = 'booking.confirm'),
 		(SELECT count(*) FROM outbox WHERE type = 'booking.confirmed')`).
-		Scan(&s.Held, &s.Booked, &s.Bookings, &s.Travellers, &s.Audits, &s.Events)
+		Scan(&s.Held, &s.Booked, &s.PlacesHeld, &s.PlacesBooked, &s.Bookings, &s.Travellers, &s.Audits, &s.Events)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,6 +115,7 @@ func TestConfirmHoldGivesBookingAndWritesEverythingOnce(t *testing.T) {
 	want := &bookingv1.Booking{
 		VoyageId:   tauCeti,
 		Cabins:     []*bookingv1.BookedCabins{{CabinClassId: flagSuite, Cabins: 1}},
+		Treks:      []*bookingv1.BookedTrek{{TrekId: spacewalk, Places: 2}},
 		Travellers: []*bookingv1.Traveller{person("Elena", "Marsh"), person("Oru")},
 		Status:     bookingv1.BookingStatus_BOOKING_STATUS_CONFIRMED,
 	}
@@ -145,6 +152,7 @@ func TestConfirmHoldGivesBookingAndWritesEverythingOnce(t *testing.T) {
 	wantEvent := map[string]any{
 		"reference": got.GetReference(), "customerId": elena, "voyageId": tauCeti, "holdId": hold,
 		"cabins": []any{map[string]any{"cabinClassId": flagSuite, "cabins": 1.0}}, // JSON numbers become float64
+		"treks":  []any{map[string]any{"trekId": spacewalk, "places": 2.0}},
 	}
 	if diff := cmp.Diff(wantEvent, event); diff != "" {
 		t.Errorf("event (-want +got):\n%s", diff)
@@ -164,6 +172,9 @@ func TestConfirmHoldRefusals(t *testing.T) {
 			change: func(r *bookingv1.ConfirmHoldRequest) { r.Travellers = nil }},
 		{name: "3 travellers in a cabin for 2 gives invalid argument", customer: elena, wantCode: connect.CodeInvalidArgument,
 			change: func(r *bookingv1.ConfirmHoldRequest) { r.Travellers = append(r.Travellers, person("Dask", "Pell")) }},
+		{name: "1 traveller for 2 places on a trek gives invalid argument", customer: elena,
+			wantCode: connect.CodeInvalidArgument,
+			change:   func(r *bookingv1.ConfirmHoldRequest) { r.Travellers = r.Travellers[:1] }},
 		{name: "unknown hold gives not found", customer: elena, wantCode: connect.CodeNotFound,
 			change: func(r *bookingv1.ConfirmHoldRequest) { r.HoldId = someHold }},
 		{name: "another customer's hold gives not found", customer: dask, wantCode: connect.CodeNotFound},
@@ -171,9 +182,6 @@ func TestConfirmHoldRefusals(t *testing.T) {
 			setup: "UPDATE hold SET created_at = now() - interval '20 minutes', expires_at = now() - interval '1 second'"},
 		{name: "cancelled voyage gives failed precondition", customer: elena, wantCode: connect.CodeFailedPrecondition,
 			setup: "UPDATE voyage SET status = 'cancelled'"},
-		{name: "hold with treks gives failed precondition, for now", customer: elena,
-			wantCode: connect.CodeFailedPrecondition,
-			setup:    "INSERT INTO hold_trek SELECT id, '00000006-0000-7000-8000-000000000002', 1 FROM hold"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -195,6 +203,23 @@ func TestConfirmHoldRefusals(t *testing.T) {
 				t.Errorf("got %+v, want %+v: a refusal changes nothing", s, onlyHeld)
 			}
 		})
+	}
+}
+
+// A refusal leaves the hold active, so the customer can name everyone and try again, even with the same key.
+func TestConfirmHoldAfterTooFewTravellersWorksWithAllOfThem(t *testing.T) {
+	svc, pool, hold := newBookingService(t)
+	tooFew := confirmRequest(hold, "key-1")
+	tooFew.Travellers = tooFew.Travellers[:1]
+	if _, err := confirm(t, svc, elena, tooFew); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("got %v, want invalid argument", err)
+	}
+
+	if _, err := confirm(t, svc, elena, confirmRequest(hold, "key-1")); err != nil {
+		t.Errorf("got %v, want the booking", err)
+	}
+	if s := readState(t, pool); s != confirmed {
+		t.Errorf("got %+v, want %+v", s, confirmed)
 	}
 }
 
@@ -250,7 +275,7 @@ func TestConfirmHoldWithKeyOfAnotherHoldGivesAlreadyExists(t *testing.T) {
 		t.Errorf("got %v, want already exists", err)
 	}
 	want := confirmed
-	want.Held = 1 // the other hold is still active
+	want.Held, want.PlacesHeld = 1, 2 // the other hold is still active
 	if s := readState(t, pool); s != want {
 		t.Errorf("got %+v, want %+v", s, want)
 	}

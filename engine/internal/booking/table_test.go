@@ -1,5 +1,5 @@
-// Integration tests for the booking tables (migrations 00006 and 00007): the rules Postgres itself keeps, whatever
-// the Go code does.
+// Integration tests for the booking tables (migrations 00006, 00007 and 00010): the rules Postgres itself keeps,
+// whatever the Go code does.
 
 package booking
 
@@ -123,6 +123,7 @@ func TestReferenceInWrongFormatIsRefused(t *testing.T) {
 func TestBookingLines(t *testing.T) {
 	const (
 		cabins     = "INSERT INTO booking_cabin (booking_id, cabin_class_id, cabins) VALUES "
+		treks      = "INSERT INTO booking_trek (booking_id, trek_id, places) VALUES "
 		travellers = "INSERT INTO traveller (booking_id, seq, given_name, family_name) VALUES "
 	)
 	tests := []struct {
@@ -134,6 +135,10 @@ func TestBookingLines(t *testing.T) {
 		{name: "the same class twice is refused", wantCode: "23505",
 			stmt: cabins + "($1, '" + berth + "', 1), ($1, '" + berth + "', 1)"},
 		{name: "0 cabins is refused", stmt: cabins + "($1, '" + berth + "', 0)", wantCode: "23514"},
+		{name: "one trek is accepted", stmt: treks + "($1, '" + spacewalk + "', 2)"},
+		{name: "the same trek twice is refused", wantCode: "23505",
+			stmt: treks + "($1, '" + spacewalk + "', 1), ($1, '" + spacewalk + "', 1)"},
+		{name: "0 places is refused", stmt: treks + "($1, '" + spacewalk + "', 0)", wantCode: "23514"},
 		{name: "two travellers, one without a family name, are accepted",
 			stmt: travellers + "($1, 1, 'Elena', 'Marsh'), ($1, 2, 'Oru', NULL)"},
 		{name: "two people with the same name are accepted",
@@ -200,6 +205,7 @@ func TestEngineUserCannotChangeOrDeleteBookings(t *testing.T) {
 		"UPDATE booking SET reference = 'BLD-00000'", "UPDATE booking SET customer_id = '" + dask + "'",
 		"UPDATE booking SET status = 'confirmed', confirmed_at = now()", "DELETE FROM booking",
 		"UPDATE booking_cabin SET cabins = 9", "DELETE FROM booking_cabin",
+		"UPDATE booking_trek SET places = 9", "DELETE FROM booking_trek",
 		"UPDATE traveller SET given_name = 'Nobody'", "DELETE FROM traveller",
 	} {
 		if _, err := pool.Exec(t.Context(), stmt); pgCode(err) != "42501" {

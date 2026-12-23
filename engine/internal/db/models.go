@@ -39,6 +39,12 @@ type BookingCabin struct {
 	Cabins       int32
 }
 
+type BookingTrek struct {
+	BookingID string
+	TrekID    string
+	Places    int32
+}
+
 type CabinClass struct {
 	ID             string
 	StarshipID     string

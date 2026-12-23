@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/przemekulik/boldly/engine/internal/db"
+	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 )
 
 // confirm runs ConfirmHold in a transaction of its own, as the booking module will: commit on success, else rollback.
@@ -42,6 +43,16 @@ func counters(t *testing.T, pool *pgxpool.Pool) (held, booked int) {
 	t.Helper()
 	err := pool.QueryRow(t.Context(), "SELECT sum(held), sum(booked) FROM cabin_inventory WHERE voyage_id = $1", tauCeti).
 		Scan(&held, &booked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return held, booked
+}
+
+// trekCounters gives held and booked, summed over all treks.
+func trekCounters(t *testing.T, pool *pgxpool.Pool) (held, booked int) {
+	t.Helper()
+	err := pool.QueryRow(t.Context(), "SELECT sum(held), sum(booked) FROM trek_inventory").Scan(&held, &booked)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,21 +169,28 @@ func TestConfirmHoldWaitsForWhoeverHasTheHold(t *testing.T) {
 	}
 }
 
-// Temporary, like the refusal it checks: it goes when a booking can keep the hold's treks.
-func TestConfirmHoldWithTreksIsRefusedAndStaysActive(t *testing.T) {
+func TestConfirmHoldMovesTrekPlacesFromHeldToBooked(t *testing.T) {
 	svc, pool := newHoldService(t)
-	hold, err := place(t, svc, elena, suiteAndTrek(spacewalk, 2))
+	req := suiteAndTrek(spacewalk, 2)
+	req.Treks = append(req.Treks, &inventoryv1.TrekClaim{TrekId: observatory, Places: 1})
+	hold, err := place(t, svc, elena, req)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := confirm(t, pool, elena, hold.GetId()); !errors.Is(err, ErrHoldHasTreks) {
-		t.Errorf("got %v, want %v", err, ErrHoldHasTreks)
+	got, err := confirm(t, pool, elena, hold.GetId())
+	if err != nil {
+		t.Fatal(err)
 	}
-	if s := holdStatus(t, pool, hold.GetId()); s != "active" {
-		t.Errorf("got status %s, want active", s)
+
+	want := []BookedTrek{{TrekID: spacewalk, Places: 2}, {TrekID: observatory, Places: 1}}
+	if !slices.Equal(got.Treks, want) {
+		t.Errorf("got treks %+v, want %+v", got.Treks, want)
+	}
+	if held, booked := trekCounters(t, pool); held != 0 || booked != 3 {
+		t.Errorf("got %d places held and %d booked, want 0 and 3", held, booked)
 	}
 	if s := placesLeft(t, svc, spacewalk); s != 2 {
-		t.Errorf("got %d spacewalk places left, want 2: still held", s)
+		t.Errorf("got %d spacewalk places left, want 2: the same as while held", s)
 	}
 }

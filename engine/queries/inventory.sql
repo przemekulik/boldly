@@ -129,7 +129,7 @@ UPDATE hold SET status = 'released'
 WHERE id = sqlc.arg(id) AND status = 'active';
 
 -- Confirming a hold (ADR 0017). inventory.ConfirmHold runs these in the booking module's transaction, in this order,
--- with GetVoyageForHold, ListHoldTreks and ListHoldCabins after the first.
+-- with GetVoyageForHold, ListHoldCabins and ListHoldTreks after the first.
 
 -- name: LockHold :one
 -- One hold of one customer, locked until the transaction ends. Another customer's hold gives no row, like one that
@@ -145,12 +145,17 @@ FOR UPDATE;
 UPDATE cabin_inventory SET held = held - sqlc.arg(n)::int, booked = booked + sqlc.arg(n)::int
 WHERE voyage_id = sqlc.arg(voyage_id) AND cabin_class_id = sqlc.arg(cabin_class_id);
 
+-- name: BookHeldTrekPlaces :execrows
+-- Moves n places on one trek from held to booked, like BookHeldCabins.
+UPDATE trek_inventory SET held = held - sqlc.arg(n)::int, booked = booked + sqlc.arg(n)::int
+WHERE trek_id = sqlc.arg(trek_id);
+
 -- name: MarkHoldConfirmed :execrows
 -- Marks an active hold confirmed. Returns 1, or 0 if it was no longer active.
 UPDATE hold SET status = 'confirmed'
 WHERE id = sqlc.arg(id) AND status = 'active';
 
--- Returning the cabins of a cancelled booking (ADR 0018). inventory.ReturnCabins runs this in the booking module's
+-- Returning what a cancelled booking had (ADR 0018). inventory.ReturnBooked runs these in the booking module's
 -- transaction, after GetVoyageForHold.
 
 -- name: ReturnBookedCabins :execrows
@@ -158,3 +163,8 @@ WHERE id = sqlc.arg(id) AND status = 'active';
 -- refuses going below 0 booked.
 UPDATE cabin_inventory SET booked = booked - sqlc.arg(n)::int
 WHERE voyage_id = sqlc.arg(voyage_id) AND cabin_class_id = sqlc.arg(cabin_class_id);
+
+-- name: ReturnBookedTrekPlaces :execrows
+-- Puts n booked places on one trek back on sale, like ReturnBookedCabins.
+UPDATE trek_inventory SET booked = booked - sqlc.arg(n)::int
+WHERE trek_id = sqlc.arg(trek_id);

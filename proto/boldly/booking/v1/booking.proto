@@ -1,7 +1,7 @@
 syntax = "proto3";
 
 // Booking: turning a hold into a sale, and ending one. Terms follow docs/glossary.md. Things of other
-// contexts (holds, voyages, cabin classes) are referred to by ID only.
+// contexts (holds, voyages, cabin classes, treks) are referred to by ID only.
 package boldly.booking.v1;
 
 import "google/protobuf/timestamp.proto";
@@ -11,17 +11,18 @@ import "google/protobuf/timestamp.proto";
 // Every call acts for a customer, read from the metadata entries Boldly-Customer-Id and Boldly-Via as described at
 // InventoryService (boldly/inventory/v1/inventory.proto).
 service BookingService {
-  // Turns the customer's active hold into a booking (ADR 0017). Fails with INVALID_ARGUMENT (bad input, or more
-  // travellers than the cabins have room for), UNAUTHENTICATED (no customer), NOT_FOUND (unknown hold, or another
-  // customer's), FAILED_PRECONDITION (the hold has expired or is already confirmed, or the voyage can no longer be
-  // booked) and ALREADY_EXISTS (idempotency key reused with a different request). The same key with the same request
-  // returns the first booking again, as it is now: it may have been cancelled since.
+  // Turns the customer's active hold into a booking (ADR 0017). Fails with INVALID_ARGUMENT (bad input, more
+  // travellers than the cabins have room for, or fewer than the places held on one trek), UNAUTHENTICATED (no
+  // customer), NOT_FOUND (unknown hold, or another customer's), FAILED_PRECONDITION (the hold has expired or is already
+  // confirmed, or the voyage can no longer be booked) and ALREADY_EXISTS (idempotency key reused with a different
+  // request). After a refusal the hold is as it was. The same key with the same request returns the first booking
+  // again, as it is now: it may have been cancelled since.
   rpc ConfirmHold(ConfirmHoldRequest) returns (ConfirmHoldResponse);
 
-  // Cancels the customer's booking and puts its cabins back on sale (ADR 0018). Fails with INVALID_ARGUMENT (not a
-  // booking reference), UNAUTHENTICATED (no customer), NOT_FOUND (unknown booking, or another customer's) and
-  // FAILED_PRECONDITION (the voyage has departed). Safe to repeat: a booking that is already cancelled is returned as
-  // it is, also after departure.
+  // Cancels the customer's booking and puts its cabins and trek places back on sale (ADR 0018). Fails with
+  // INVALID_ARGUMENT (not a booking reference), UNAUTHENTICATED (no customer), NOT_FOUND (unknown booking, or another
+  // customer's) and FAILED_PRECONDITION (the voyage has departed). Safe to repeat: a booking that is already cancelled
+  // is returned as it is, also after departure.
   rpc CancelBooking(CancelBookingRequest) returns (CancelBookingResponse);
 
   // Gives the customer's booking, also a cancelled one. Fails with INVALID_ARGUMENT (not a booking reference),
@@ -33,8 +34,8 @@ service BookingService {
 message ConfirmHoldRequest {
   // A Hold id from the inventory.
   string hold_id = 1;
-  // Everyone on board, at least one and no more than the hold's cabins have room for. The customer is included only
-  // if they travel too.
+  // Everyone on board: at least one, no more than the hold's cabins have room for, and no fewer than the places held on
+  // one trek (ADR 0019 rule 5). The customer is included only if they travel too.
   repeated Traveller travellers = 2;
   // Required: made by the client, the same on every retry of this action (ADR 0012), at most 255 characters.
   string idempotency_key = 3;
@@ -62,7 +63,7 @@ message GetBookingResponse {
   Booking booking = 1;
 }
 
-// A purchase (glossary: booking). A cancelled one is kept, with its cabins and travellers.
+// A purchase (glossary: booking). A cancelled one is kept, with its cabins, treks and travellers.
 message Booking {
   // The booking's only ID outside the engine, e.g. BLD-7Q4K2. It never changes. Knowing it gives no access.
   string reference = 1;
@@ -79,6 +80,8 @@ message Booking {
   google.protobuf.Timestamp cancelled_at = 8;
   // cancelled_at as a Galactic Standard Date; left out together with it.
   optional string cancelled_at_gsd = 9;
+  // One entry per trek; empty if there are none.
+  repeated BookedTrek treks = 10;
 }
 
 enum BookingStatus {
@@ -92,6 +95,13 @@ message BookedCabins {
   // A CabinClass id from the catalog.
   string cabin_class_id = 1;
   int32 cabins = 2;
+}
+
+// Some places on one trek. Which travellers use them is not recorded (ADR 0019 rule 4).
+message BookedTrek {
+  // A Trek id from the catalog.
+  string trek_id = 1;
+  int32 places = 2;
 }
 
 // A person on board (glossary: traveller). Each name has at most 100 characters.

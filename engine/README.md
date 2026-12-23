@@ -14,7 +14,7 @@ Today:
   cabin class and places left per trek), `PlaceHold` (claims cabins and trek places for a customer for a while) and
   `GetHold` (shows a hold to its customer);
 - [booking](../proto/boldly/booking/v1/booking.proto): `ConfirmHold` (turns a hold into a booking),
-  `CancelBooking` (ends one and puts its cabins back on sale) and `GetBooking` (shows one to its customer).
+  `CancelBooking` (ends one and puts what it had back on sale) and `GetBooking` (shows one to its customer).
 
 In the background, it releases expired holds every 30 seconds
 ([ADR 0012](../docs/adr/0012-booking-core.md)).

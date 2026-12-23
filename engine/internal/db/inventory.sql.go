@@ -31,6 +31,25 @@ func (q *Queries) BookHeldCabins(ctx context.Context, arg BookHeldCabinsParams) 
 	return result.RowsAffected(), nil
 }
 
+const bookHeldTrekPlaces = `-- name: BookHeldTrekPlaces :execrows
+UPDATE trek_inventory SET held = held - $1::int, booked = booked + $1::int
+WHERE trek_id = $2
+`
+
+type BookHeldTrekPlacesParams struct {
+	N      int32
+	TrekID string
+}
+
+// Moves n places on one trek from held to booked, like BookHeldCabins.
+func (q *Queries) BookHeldTrekPlaces(ctx context.Context, arg BookHeldTrekPlacesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bookHeldTrekPlaces, arg.N, arg.TrekID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const claimCabins = `-- name: ClaimCabins :execrows
 UPDATE cabin_inventory SET held = held + $1::int
 WHERE voyage_id = $2 AND cabin_class_id = $3
@@ -456,7 +475,7 @@ type LockHoldRow struct {
 }
 
 // Confirming a hold (ADR 0017). inventory.ConfirmHold runs these in the booking module's transaction, in this order,
-// with GetVoyageForHold, ListHoldTreks and ListHoldCabins after the first.
+// with GetVoyageForHold, ListHoldCabins and ListHoldTreks after the first.
 // One hold of one customer, locked until the transaction ends. Another customer's hold gives no row, like one that
 // doesn't exist. If another transaction has the row locked (the hold-expiry loop, or a second confirm), this waits
 // for it and gives the row as that transaction left it.
@@ -548,12 +567,31 @@ type ReturnBookedCabinsParams struct {
 	CabinClassID string
 }
 
-// Returning the cabins of a cancelled booking (ADR 0018). inventory.ReturnCabins runs this in the booking module's
+// Returning what a cancelled booking had (ADR 0018). inventory.ReturnBooked runs these in the booking module's
 // transaction, after GetVoyageForHold.
 // Puts n booked cabins of one class back on sale. Returns 1, or 0 if the counter row is missing. The table's CHECK
 // refuses going below 0 booked.
 func (q *Queries) ReturnBookedCabins(ctx context.Context, arg ReturnBookedCabinsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, returnBookedCabins, arg.N, arg.VoyageID, arg.CabinClassID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const returnBookedTrekPlaces = `-- name: ReturnBookedTrekPlaces :execrows
+UPDATE trek_inventory SET booked = booked - $1::int
+WHERE trek_id = $2
+`
+
+type ReturnBookedTrekPlacesParams struct {
+	N      int32
+	TrekID string
+}
+
+// Puts n booked places on one trek back on sale, like ReturnBookedCabins.
+func (q *Queries) ReturnBookedTrekPlaces(ctx context.Context, arg ReturnBookedTrekPlacesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, returnBookedTrekPlaces, arg.N, arg.TrekID)
 	if err != nil {
 		return 0, err
 	}

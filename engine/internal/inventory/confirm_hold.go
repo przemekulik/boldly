@@ -19,14 +19,13 @@ var (
 	ErrHoldExpired   = errors.New("hold has expired")
 	ErrHoldConfirmed = errors.New("hold is already confirmed")
 	ErrVoyageClosed  = errors.New("voyage can no longer be booked") // cancelled, completed or departed
-	// Temporary: refused until a booking can keep the treks (ADR 0019), because confirming now would lose them.
-	ErrHoldHasTreks = errors.New("holds with treks can't be confirmed yet")
 )
 
 // ConfirmedHold is what a confirmed hold covered: the booking module writes its booking from it.
 type ConfirmedHold struct {
 	VoyageID string
 	Cabins   []BookedCabins // one entry per cabin class, in class ID order
+	Treks    []BookedTrek   // one entry per trek, in trek ID order; empty if none
 }
 
 // BookedCabins is a number of cabins of one class.
@@ -35,8 +34,14 @@ type BookedCabins struct {
 	Cabins       int32
 }
 
-// ConfirmHold moves the cabins of the customer's active hold from held to booked, marks the hold confirmed, and
-// returns what it covered.
+// BookedTrek is a number of places on one trek.
+type BookedTrek struct {
+	TrekID string
+	Places int32
+}
+
+// ConfirmHold moves the cabins and trek places of the customer's active hold from held to booked, marks the hold
+// confirmed, and returns what it covered.
 //
 // It runs inside the caller's transaction: q must be bound to it (q.WithTx(tx)), and the caller commits after writing
 // the booking. After any error the caller must roll back, because part of the changes may have been made. Both IDs
@@ -65,15 +70,7 @@ func ConfirmHold(ctx context.Context, q *db.Queries, customerID, holdID string) 
 		return ConfirmedHold{}, ErrVoyageClosed
 	}
 
-	treks, err := q.ListHoldTreks(ctx, holdID)
-	if err != nil {
-		return ConfirmedHold{}, fmt.Errorf("list treks of hold %s: %w", holdID, err)
-	}
-	if len(treks) > 0 {
-		return ConfirmedHold{}, ErrHoldHasTreks
-	}
-
-	// The counters, in class ID order like everywhere (placeHold says why).
+	// The counters: cabins in class ID order, then treks in trek ID order, like everywhere (placeHold says why).
 	rows, err := q.ListHoldCabins(ctx, holdID)
 	if err != nil {
 		return ConfirmedHold{}, fmt.Errorf("list cabins of hold %s: %w", holdID, err)
@@ -92,11 +89,27 @@ func ConfirmHold(ctx context.Context, q *db.Queries, customerID, holdID string) 
 		confirmed.Cabins[i] = BookedCabins{CabinClassID: r.CabinClassID, Cabins: r.Cabins}
 	}
 
+	trekRows, err := q.ListHoldTreks(ctx, holdID)
+	if err != nil {
+		return ConfirmedHold{}, fmt.Errorf("list treks of hold %s: %w", holdID, err)
+	}
+	confirmed.Treks = make([]BookedTrek, len(trekRows))
+	for i, r := range trekRows {
+		changed, err := q.BookHeldTrekPlaces(ctx, db.BookHeldTrekPlacesParams{N: r.Places, TrekID: r.TrekID})
+		if err != nil {
+			return ConfirmedHold{}, fmt.Errorf("book trek places of hold %s: %w", holdID, err)
+		}
+		if changed != 1 {
+			return ConfirmedHold{}, fmt.Errorf("book trek places of hold %s: no counter for trek %s", holdID, r.TrekID)
+		}
+		confirmed.Treks[i] = BookedTrek{TrekID: r.TrekID, Places: r.Places}
+	}
+
 	changed, err := q.MarkHoldConfirmed(ctx, holdID)
 	if err != nil {
 		return ConfirmedHold{}, fmt.Errorf("confirm hold %s: %w", holdID, err)
 	}
-	if changed != 1 { // can't happen while LockHold's lock works; if it does, don't book the cabins twice
+	if changed != 1 { // can't happen while LockHold's lock works; if it does, don't book anything twice
 		return ConfirmedHold{}, fmt.Errorf("confirm hold %s: no longer active", holdID)
 	}
 	return confirmed, nil
