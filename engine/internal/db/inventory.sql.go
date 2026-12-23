@@ -10,6 +10,27 @@ import (
 	"time"
 )
 
+const bookHeldCabins = `-- name: BookHeldCabins :execrows
+UPDATE cabin_inventory SET held = held - $1::int, booked = booked + $1::int
+WHERE voyage_id = $2 AND cabin_class_id = $3
+`
+
+type BookHeldCabinsParams struct {
+	N            int32
+	VoyageID     string
+	CabinClassID string
+}
+
+// Moves n cabins of one class from held to booked; the cabins left stay the same. Returns 1, or 0 if the counter row
+// is missing.
+func (q *Queries) BookHeldCabins(ctx context.Context, arg BookHeldCabinsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bookHeldCabins, arg.N, arg.VoyageID, arg.CabinClassID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const claimCabins = `-- name: ClaimCabins :execrows
 UPDATE cabin_inventory SET held = held + $1::int
 WHERE voyage_id = $2 AND cabin_class_id = $3
@@ -239,6 +260,50 @@ func (q *Queries) LockExpiredHold(ctx context.Context, skip []string) (LockExpir
 	var i LockExpiredHoldRow
 	err := row.Scan(&i.ID, &i.CustomerID, &i.VoyageID)
 	return i, err
+}
+
+const lockHold = `-- name: LockHold :one
+
+SELECT voyage_id, status, (expires_at <= now())::bool AS expired FROM hold
+WHERE id = $1 AND customer_id = $2
+FOR UPDATE
+`
+
+type LockHoldParams struct {
+	ID         string
+	CustomerID string
+}
+
+type LockHoldRow struct {
+	VoyageID string
+	Status   string
+	Expired  bool
+}
+
+// Confirming a hold (ADR 0017). inventory.ConfirmHold runs these in the booking module's transaction, in this order,
+// with GetVoyageForHold and ListHoldCabins after the first.
+// One hold of one customer, locked until the transaction ends. Another customer's hold gives no row, like one that
+// doesn't exist. If another transaction has the row locked (the hold-expiry loop, or a second confirm), this waits
+// for it and gives the row as that transaction left it.
+func (q *Queries) LockHold(ctx context.Context, arg LockHoldParams) (LockHoldRow, error) {
+	row := q.db.QueryRow(ctx, lockHold, arg.ID, arg.CustomerID)
+	var i LockHoldRow
+	err := row.Scan(&i.VoyageID, &i.Status, &i.Expired)
+	return i, err
+}
+
+const markHoldConfirmed = `-- name: MarkHoldConfirmed :execrows
+UPDATE hold SET status = 'confirmed'
+WHERE id = $1 AND status = 'active'
+`
+
+// Marks an active hold confirmed. Returns 1, or 0 if it was no longer active.
+func (q *Queries) MarkHoldConfirmed(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, markHoldConfirmed, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const releaseCabins = `-- name: ReleaseCabins :execrows

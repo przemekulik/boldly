@@ -25,6 +25,15 @@ func waitUntil(t *testing.T, what string, cond func() bool) {
 	t.Fatalf("waited 10 s for: %s", what)
 }
 
+// waitUntilBlocked waits until one transaction in the test's database waits for a lock another one holds.
+func waitUntilBlocked(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	waitUntil(t, "a transaction to wait for a lock", func() bool {
+		return count(t, pool, `SELECT count(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock'`) == 1
+	})
+}
+
 // setHeldSuites sets the Tau Ceti voyage's counter of held Flag Suites, to break it and to repair it.
 func setHeldSuites(t *testing.T, pool *pgxpool.Pool, held int) {
 	t.Helper()
@@ -147,10 +156,7 @@ func TestReleaseExpiredHoldsStoppedMidwayFinishesTheHold(t *testing.T) {
 		defer close(done)
 		releaseExpiredHolds(ctx, pool, slog.New(slog.DiscardHandler))
 	}()
-	waitUntil(t, "the release to wait for the counters", func() bool {
-		return count(t, pool, `SELECT count(*) FROM pg_stat_activity
-			WHERE datname = current_database() AND wait_event_type = 'Lock'`) == 1
-	})
+	waitUntilBlocked(t, pool)
 
 	stop()                                              // stop arrives while the release is stuck
 	if err := other.Rollback(t.Context()); err != nil { // the counters are free again

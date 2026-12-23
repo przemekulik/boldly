@@ -86,8 +86,7 @@ func (s *Service) placeHold(ctx context.Context, c caller.Caller, in holdInput) 
 		return nil, s.errs.Hide(ctx, fmt.Errorf("insert hold: %w", err))
 	}
 
-	// Can this voyage still be held? Nothing changes the status when a ship leaves, so the departure time counts too.
-	if voyage.Status == "cancelled" || voyage.Status == "completed" || !voyage.DepartsAt.After(time.Now()) {
+	if voyageClosed(voyage) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
 			fmt.Errorf("voyage %q can no longer be held", in.voyageID))
 	}
@@ -136,6 +135,12 @@ func (s *Service) placeHold(ctx context.Context, c caller.Caller, in holdInput) 
 		return nil, s.errs.Hide(ctx, fmt.Errorf("commit: %w", err))
 	}
 	return toHold(row.ID, in.voyageID, in.claims, row.ExpiresAt), nil
+}
+
+// voyageClosed says whether a voyage can no longer be held or booked. Nothing changes the status when a ship leaves,
+// so the departure time counts too.
+func voyageClosed(v db.GetVoyageForHoldRow) bool {
+	return v.Status == "cancelled" || v.Status == "completed" || !v.DepartsAt.After(time.Now())
 }
 
 // replay answers a retry: the hold this customer's key made before, if the request is the same as then. It writes
