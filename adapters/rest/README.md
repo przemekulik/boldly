@@ -18,8 +18,8 @@ request it asks the engine and translates the answer ([How Boldly works](../../d
 | `GET /v1/voyages/{id}/prices` | What each cabin class and trek costs, in CRD, EUR and USD; amounts are in hundredths |
 | `POST /v1/holds` | Holds cabins, and places on treks, for the customer for a while, at today's prices in the asked `currency` (201); needs `Boldly-Customer-Id` and `Idempotency-Key` |
 | `GET /v1/holds/{id}` | One hold of the customer, with its status (active, expired, confirmed); needs `Boldly-Customer-Id` |
-| `POST /v1/bookings` | Confirms a hold: makes a booking for the named travellers (201); needs the same two headers |
-| `GET /v1/bookings/{reference}` | One booking of the customer, also a cancelled one; needs `Boldly-Customer-Id` |
+| `POST /v1/bookings` | Confirms a hold: makes a booking for the named travellers, at the hold's prices (201); needs the same two headers |
+| `GET /v1/bookings/{reference}` | One booking of the customer, also a cancelled one, with its prices and total; needs `Boldly-Customer-Id` |
 | `PUT /v1/bookings/{reference}/cancellation` | Cancels a booking and puts its cabins and trek places back on sale (200); needs `Boldly-Customer-Id` |
 
 Until sign-in exists, the customer is whatever `Boldly-Customer-Id` says, unchecked

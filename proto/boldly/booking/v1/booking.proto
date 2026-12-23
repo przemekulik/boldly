@@ -4,6 +4,7 @@ syntax = "proto3";
 // contexts (holds, voyages, cabin classes, treks) are referred to by ID only.
 package boldly.booking.v1;
 
+import "boldly/pricing/v1/pricing.proto";
 import "google/protobuf/timestamp.proto";
 
 // Public: a customer's bookings (ADR 0005: no suffix for public services).
@@ -63,7 +64,7 @@ message GetBookingResponse {
   Booking booking = 1;
 }
 
-// A purchase (glossary: booking). A cancelled one is kept, with its cabins, treks and travellers.
+// A purchase (glossary: booking). A cancelled one is kept, with its cabins, treks, travellers and prices.
 message Booking {
   // The booking's only ID outside the engine, e.g. BLD-7Q4K2. It never changes. Knowing it gives no access.
   string reference = 1;
@@ -82,6 +83,9 @@ message Booking {
   optional string cancelled_at_gsd = 9;
   // One entry per trek; empty if there are none.
   repeated BookedTrek treks = 10;
+  // What everything booked costs together: the total of the hold it was made from. A cancelled booking keeps it, as a
+  // record of what was agreed, not as an amount owed.
+  boldly.pricing.v1.Money total = 11;
 }
 
 enum BookingStatus {
@@ -95,6 +99,8 @@ message BookedCabins {
   // A CabinClass id from the catalog.
   string cabin_class_id = 1;
   int32 cabins = 2;
+  // The price of one cabin, copied from the hold (ADR 0020 rule 3).
+  boldly.pricing.v1.Money price = 3;
 }
 
 // Some places on one trek. Which travellers use them is not recorded (ADR 0019 rule 4).
@@ -102,6 +108,8 @@ message BookedTrek {
   // A Trek id from the catalog.
   string trek_id = 1;
   int32 places = 2;
+  // The price of one place, copied from the hold.
+  boldly.pricing.v1.Money price = 3;
 }
 
 // A person on board (glossary: traveller). Each name has at most 100 characters.

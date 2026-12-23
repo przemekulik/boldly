@@ -58,7 +58,7 @@ func (s *Service) cancelBooking(ctx context.Context, c caller.Caller, reference 
 	if err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("lock booking: %w", err))
 	}
-	covers, err := readContents(ctx, q, row.ID)
+	covers, err := readContents(ctx, q, row.ID, row.Currency)
 	if err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}

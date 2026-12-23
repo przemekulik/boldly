@@ -35,6 +35,7 @@ func TestInsertBookingWithTakenReferenceDrawsAgain(t *testing.T) {
 	}
 	params := db.InsertBookingParams{
 		CustomerID: elena, VoyageID: tauCeti, HoldID: insertHold(t, pool, elena, "hold-1"), IdempotencyKey: "key-1",
+		Currency: "EUR",
 	}
 
 	// In one transaction, as when confirming: it must still work after the taken reference.
@@ -73,6 +74,7 @@ func TestInsertBookingWithEveryReferenceTakenGivesUp(t *testing.T) {
 	}
 	params := db.InsertBookingParams{
 		CustomerID: elena, VoyageID: tauCeti, HoldID: insertHold(t, pool, elena, "hold-1"), IdempotencyKey: "key-1",
+		Currency: "EUR",
 	}
 
 	draws := 0

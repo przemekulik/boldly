@@ -21,23 +21,27 @@ var (
 	ErrVoyageClosed  = errors.New("voyage can no longer be booked") // cancelled, completed or departed
 )
 
-// ConfirmedHold is what a confirmed hold covered: the booking module writes its booking from it.
+// ConfirmedHold is what a confirmed hold covered, with the prices fixed when it was placed (ADR 0020 rule 3): the
+// booking module writes its booking from it.
 type ConfirmedHold struct {
 	VoyageID string
+	Currency string         // of every price below: CRD, EUR or USD
 	Cabins   []BookedCabins // one entry per cabin class, in class ID order
 	Treks    []BookedTrek   // one entry per trek, in trek ID order; empty if none
 }
 
-// BookedCabins is a number of cabins of one class.
+// BookedCabins is a number of cabins of one class, with the price of one cabin in hundredths.
 type BookedCabins struct {
 	CabinClassID string
 	Cabins       int32
+	Price        int64
 }
 
-// BookedTrek is a number of places on one trek.
+// BookedTrek is a number of places on one trek, with the price of one place in hundredths.
 type BookedTrek struct {
 	TrekID string
 	Places int32
+	Price  int64
 }
 
 // ConfirmHold moves the cabins and trek places of the customer's active hold from held to booked, marks the hold
@@ -75,7 +79,9 @@ func ConfirmHold(ctx context.Context, q *db.Queries, customerID, holdID string) 
 	if err != nil {
 		return ConfirmedHold{}, fmt.Errorf("list cabins of hold %s: %w", holdID, err)
 	}
-	confirmed := ConfirmedHold{VoyageID: hold.VoyageID, Cabins: make([]BookedCabins, len(rows))}
+	confirmed := ConfirmedHold{
+		VoyageID: hold.VoyageID, Currency: hold.Currency, Cabins: make([]BookedCabins, len(rows)),
+	}
 	for i, r := range rows {
 		changed, err := q.BookHeldCabins(ctx, db.BookHeldCabinsParams{
 			N: r.Cabins, VoyageID: hold.VoyageID, CabinClassID: r.CabinClassID,
@@ -86,7 +92,7 @@ func ConfirmHold(ctx context.Context, q *db.Queries, customerID, holdID string) 
 		if changed != 1 {
 			return ConfirmedHold{}, fmt.Errorf("book cabins of hold %s: no counter for cabin class %s", holdID, r.CabinClassID)
 		}
-		confirmed.Cabins[i] = BookedCabins{CabinClassID: r.CabinClassID, Cabins: r.Cabins}
+		confirmed.Cabins[i] = BookedCabins{CabinClassID: r.CabinClassID, Cabins: r.Cabins, Price: r.Price}
 	}
 
 	trekRows, err := q.ListHoldTreks(ctx, holdID)
@@ -102,7 +108,7 @@ func ConfirmHold(ctx context.Context, q *db.Queries, customerID, holdID string) 
 		if changed != 1 {
 			return ConfirmedHold{}, fmt.Errorf("book trek places of hold %s: no counter for trek %s", holdID, r.TrekID)
 		}
-		confirmed.Treks[i] = BookedTrek{TrekID: r.TrekID, Places: r.Places}
+		confirmed.Treks[i] = BookedTrek{TrekID: r.TrekID, Places: r.Places, Price: r.Price}
 	}
 
 	changed, err := q.MarkHoldConfirmed(ctx, holdID)

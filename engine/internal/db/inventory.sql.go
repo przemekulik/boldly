@@ -480,7 +480,7 @@ func (q *Queries) LockExpiredHold(ctx context.Context, skip []string) (LockExpir
 
 const lockHold = `-- name: LockHold :one
 
-SELECT voyage_id, status, (expires_at <= now())::bool AS expired FROM hold
+SELECT voyage_id, currency, status, (expires_at <= now())::bool AS expired FROM hold
 WHERE id = $1 AND customer_id = $2
 FOR UPDATE
 `
@@ -492,6 +492,7 @@ type LockHoldParams struct {
 
 type LockHoldRow struct {
 	VoyageID string
+	Currency string
 	Status   string
 	Expired  bool
 }
@@ -504,7 +505,12 @@ type LockHoldRow struct {
 func (q *Queries) LockHold(ctx context.Context, arg LockHoldParams) (LockHoldRow, error) {
 	row := q.db.QueryRow(ctx, lockHold, arg.ID, arg.CustomerID)
 	var i LockHoldRow
-	err := row.Scan(&i.VoyageID, &i.Status, &i.Expired)
+	err := row.Scan(
+		&i.VoyageID,
+		&i.Currency,
+		&i.Status,
+		&i.Expired,
+	)
 	return i, err
 }
 

@@ -33,7 +33,8 @@ func TestCancelBookingGives200WithBookingAndPassesReferenceOn(t *testing.T) {
 	engine := &fakeEngine{booking: &bookingv1.Booking{
 		Reference:      "BLD-7Q4K2",
 		VoyageId:       voyageID,
-		Cabins:         []*bookingv1.BookedCabins{{CabinClassId: cabinClassID, Cabins: 1}},
+		Cabins:         []*bookingv1.BookedCabins{{CabinClassId: cabinClassID, Cabins: 1, Price: euros(7500)}},
+		Total:          euros(7500),
 		Travellers:     []*bookingv1.Traveller{{GivenName: "Oru"}},
 		ConfirmedAt:    timestamppb.New(time.Date(2026, 12, 23, 11, 45, 0, 0, time.UTC)),
 		ConfirmedAtGsd: "3026.976",
@@ -44,11 +45,13 @@ func TestCancelBookingGives200WithBookingAndPassesReferenceOn(t *testing.T) {
 
 	w := putCancellation(engine, "BLD-7Q4K2")
 
-	// The whole answer, so a field that goes missing shows up. No treks gives an empty list, not null.
-	want := `{"cabins":[{"cabinClassId":"` + cabinClassID + `","cabins":1}],` +
+	// The whole answer, so a field that goes missing shows up. No treks gives an empty list, not null, and the
+	// prices stay.
+	want := `{"cabins":[{"cabinClassId":"` + cabinClassID + `","cabins":1,"price":{"amount":750000,"currency":"EUR"}}],` +
 		`"cancelledAt":"2026-12-23T18:30:00Z","cancelledAtGsd":"3026.977",` +
 		`"confirmedAt":"2026-12-23T11:45:00Z","confirmedAtGsd":"3026.976","reference":"BLD-7Q4K2",` +
-		`"status":"cancelled","travellers":[{"givenName":"Oru"}],"treks":[],"voyageId":"` + voyageID + `"}`
+		`"status":"cancelled","total":{"amount":750000,"currency":"EUR"},` +
+		`"travellers":[{"givenName":"Oru"}],"treks":[],"voyageId":"` + voyageID + `"}`
 	if got := strings.TrimSpace(w.Body.String()); w.Code != http.StatusOK || got != want {
 		t.Errorf("got %d %s, want 200 %s", w.Code, got, want)
 	}

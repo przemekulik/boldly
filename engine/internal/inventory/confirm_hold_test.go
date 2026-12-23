@@ -68,9 +68,11 @@ func TestConfirmHoldMovesCabinsFromHeldToBooked(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantCabins := []BookedCabins{{CabinClassID: berth, Cabins: 2}, {CabinClassID: flagSuite, Cabins: 1}}
-	if got.VoyageID != tauCeti || !slices.Equal(got.Cabins, wantCabins) {
-		t.Errorf("got %+v, want voyage %s and %+v", got, tauCeti, wantCabins)
+	wantCabins := []BookedCabins{
+		{CabinClassID: berth, Cabins: 2, Price: 1200_00}, {CabinClassID: flagSuite, Cabins: 1, Price: 7500_00},
+	}
+	if got.VoyageID != tauCeti || got.Currency != "EUR" || !slices.Equal(got.Cabins, wantCabins) {
+		t.Errorf("got %+v, want voyage %s, EUR and %+v", got, tauCeti, wantCabins)
 	}
 	if s := holdStatus(t, pool, id); s != "confirmed" {
 		t.Errorf("got status %s, want confirmed", s)
@@ -183,7 +185,7 @@ func TestConfirmHoldMovesTrekPlacesFromHeldToBooked(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []BookedTrek{{TrekID: spacewalk, Places: 2}, {TrekID: observatory, Places: 1}}
+	want := []BookedTrek{{TrekID: spacewalk, Places: 2, Price: 300_00}, {TrekID: observatory, Places: 1, Price: 80_00}}
 	if !slices.Equal(got.Treks, want) {
 		t.Errorf("got treks %+v, want %+v", got.Treks, want)
 	}

@@ -3,18 +3,19 @@
 -- name: InsertBooking :one
 -- Adds a booking. If the reference is already taken, adds nothing and returns no row, so the caller can try another
 -- one: an error instead would make Postgres refuse everything else in the transaction.
-INSERT INTO booking (reference, customer_id, voyage_id, hold_id, idempotency_key)
-VALUES (sqlc.arg(reference), sqlc.arg(customer_id), sqlc.arg(voyage_id), sqlc.arg(hold_id), sqlc.arg(idempotency_key))
+INSERT INTO booking (reference, customer_id, voyage_id, hold_id, idempotency_key, currency)
+VALUES (sqlc.arg(reference), sqlc.arg(customer_id), sqlc.arg(voyage_id), sqlc.arg(hold_id), sqlc.arg(idempotency_key),
+    sqlc.arg(currency))
 ON CONFLICT (reference) DO NOTHING
 RETURNING *;
 
 -- name: InsertBookingCabin :exec
-INSERT INTO booking_cabin (booking_id, cabin_class_id, cabins)
-VALUES (sqlc.arg(booking_id), sqlc.arg(cabin_class_id), sqlc.arg(cabins));
+INSERT INTO booking_cabin (booking_id, cabin_class_id, cabins, price)
+VALUES (sqlc.arg(booking_id), sqlc.arg(cabin_class_id), sqlc.arg(cabins), sqlc.arg(price));
 
 -- name: InsertBookingTrek :exec
-INSERT INTO booking_trek (booking_id, trek_id, places)
-VALUES (sqlc.arg(booking_id), sqlc.arg(trek_id), sqlc.arg(places));
+INSERT INTO booking_trek (booking_id, trek_id, places, price)
+VALUES (sqlc.arg(booking_id), sqlc.arg(trek_id), sqlc.arg(places), sqlc.arg(price));
 
 -- name: InsertTraveller :exec
 -- An empty family name means none, which the table stores as NULL.
@@ -51,11 +52,12 @@ RETURNING *;
 
 -- name: ListBookingCabins :many
 -- One row per cabin class, in class ID order.
-SELECT cabin_class_id, cabins FROM booking_cabin WHERE booking_id = sqlc.arg(booking_id) ORDER BY cabin_class_id;
+SELECT cabin_class_id, cabins, price FROM booking_cabin
+WHERE booking_id = sqlc.arg(booking_id) ORDER BY cabin_class_id;
 
 -- name: ListBookingTreks :many
 -- One row per trek, in trek ID order.
-SELECT trek_id, places FROM booking_trek WHERE booking_id = sqlc.arg(booking_id) ORDER BY trek_id;
+SELECT trek_id, places, price FROM booking_trek WHERE booking_id = sqlc.arg(booking_id) ORDER BY trek_id;
 
 -- name: ListTravellers :many
 -- In the order the customer gave them. No family name comes back as ''.

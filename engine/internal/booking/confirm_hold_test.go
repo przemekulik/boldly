@@ -29,6 +29,11 @@ const flagSuite = "00000004-0000-7000-8000-000000000003"
 // spacewalk is the Frontier spacewalk, a trek on the Tau Ceti voyage with 4 places.
 const spacewalk = "00000006-0000-7000-8000-000000000002"
 
+// euros is an amount in the contract's form, given in whole euros.
+func euros(whole int64) *pricingv1.Money {
+	return &pricingv1.Money{Currency: pricingv1.Currency_CURRENCY_EUR, Amount: whole * 100}
+}
+
 // withCaller wraps msg in a request from customer (no header when ""), through the REST door.
 func withCaller[T any](customer string, msg *T) *connect.Request[T] {
 	r := connect.NewRequest(msg)
@@ -116,8 +121,9 @@ func TestConfirmHoldGivesBookingAndWritesEverythingOnce(t *testing.T) {
 
 	want := &bookingv1.Booking{
 		VoyageId:   tauCeti,
-		Cabins:     []*bookingv1.BookedCabins{{CabinClassId: flagSuite, Cabins: 1}},
-		Treks:      []*bookingv1.BookedTrek{{TrekId: spacewalk, Places: 2}},
+		Cabins:     []*bookingv1.BookedCabins{{CabinClassId: flagSuite, Cabins: 1, Price: euros(7500)}},
+		Treks:      []*bookingv1.BookedTrek{{TrekId: spacewalk, Places: 2, Price: euros(300)}},
+		Total:      euros(8100),
 		Travellers: []*bookingv1.Traveller{person("Elena", "Marsh"), person("Oru")},
 		Status:     bookingv1.BookingStatus_BOOKING_STATUS_CONFIRMED,
 	}
@@ -152,12 +158,43 @@ func TestConfirmHoldGivesBookingAndWritesEverythingOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantEvent := map[string]any{
-		"reference": got.GetReference(), "customerId": elena, "voyageId": tauCeti, "holdId": hold,
-		"cabins": []any{map[string]any{"cabinClassId": flagSuite, "cabins": 1.0}}, // JSON numbers become float64
-		"treks":  []any{map[string]any{"trekId": spacewalk, "places": 2.0}},
+		"reference": got.GetReference(), "customerId": elena, "voyageId": tauCeti, "holdId": hold, "currency": "EUR",
+		// JSON numbers become float64.
+		"cabins": []any{map[string]any{"cabinClassId": flagSuite, "cabins": 1.0, "price": 7500_00.0}},
+		"treks":  []any{map[string]any{"trekId": spacewalk, "places": 2.0, "price": 300_00.0}},
 	}
 	if diff := cmp.Diff(wantEvent, event); diff != "" {
 		t.Errorf("event (-want +got):\n%s", diff)
+	}
+}
+
+// Every price doubles twice: during the hold, and again after confirming.
+func TestBookingKeepsThePricesOfTheHold(t *testing.T) {
+	svc, pool, hold := newBookingService(t)
+	doublePrices := func() {
+		t.Helper()
+		// As the owner: the engine may not change prices.
+		owner := testdb.Owner(t, pool)
+		for _, stmt := range []string{"UPDATE fare SET amount = amount * 2", "UPDATE trek_price SET amount = amount * 2"} {
+			if _, err := owner.Exec(t.Context(), stmt); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	doublePrices()
+	booked, err := confirm(t, svc, elena, confirmRequest(hold, "key-1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !proto.Equal(booked.GetTotal(), euros(8100)) {
+		t.Errorf("got total %v after confirming, want the hold's €8,100", booked.GetTotal())
+	}
+
+	doublePrices()
+	later, err := get(t, svc, elena, booked.GetReference())
+	if err != nil || !proto.Equal(later, booked) {
+		t.Errorf("got %v, %v; want the booking as confirmed: %v", later, err, booked)
 	}
 }
 

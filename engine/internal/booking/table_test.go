@@ -1,5 +1,5 @@
-// Integration tests for the booking tables (migrations 00006, 00007 and 00010): the rules Postgres itself keeps,
-// whatever the Go code does.
+// Integration tests for the booking tables (migrations 00006, 00007, 00010 and 00013): the rules Postgres itself
+// keeps, whatever the Go code does.
 
 package booking
 
@@ -37,8 +37,9 @@ func insertHold(t *testing.T, pool *pgxpool.Pool, customer, key string) string {
 func insertBookingRow(t *testing.T, pool *pgxpool.Pool, reference, customer, hold, key string) (string, error) {
 	t.Helper()
 	var id string
-	err := pool.QueryRow(t.Context(), `INSERT INTO booking (reference, customer_id, voyage_id, hold_id, idempotency_key)
-		VALUES ($1, $2, $3, $4, $5) RETURNING id`, reference, customer, tauCeti, hold, key).Scan(&id)
+	err := pool.QueryRow(t.Context(), `INSERT INTO booking
+		(reference, customer_id, voyage_id, hold_id, idempotency_key, currency)
+		VALUES ($1, $2, $3, $4, $5, 'EUR') RETURNING id`, reference, customer, tauCeti, hold, key).Scan(&id)
 	return id, err
 }
 
@@ -122,8 +123,8 @@ func TestReferenceInWrongFormatIsRefused(t *testing.T) {
 
 func TestBookingLines(t *testing.T) {
 	const (
-		cabins     = "INSERT INTO booking_cabin (booking_id, cabin_class_id, cabins) VALUES "
-		treks      = "INSERT INTO booking_trek (booking_id, trek_id, places) VALUES "
+		cabins     = "INSERT INTO booking_cabin (booking_id, cabin_class_id, cabins, price) VALUES "
+		treks      = "INSERT INTO booking_trek (booking_id, trek_id, places, price) VALUES "
 		travellers = "INSERT INTO traveller (booking_id, seq, given_name, family_name) VALUES "
 	)
 	tests := []struct {
@@ -131,14 +132,18 @@ func TestBookingLines(t *testing.T) {
 		stmt     string // $1 is the booking's ID
 		wantCode string // Postgres error code; "" for accepted
 	}{
-		{name: "one class is accepted", stmt: cabins + "($1, '" + berth + "', 2)"},
+		{name: "one class is accepted", stmt: cabins + "($1, '" + berth + "', 2, 120000)"},
 		{name: "the same class twice is refused", wantCode: "23505",
-			stmt: cabins + "($1, '" + berth + "', 1), ($1, '" + berth + "', 1)"},
-		{name: "0 cabins is refused", stmt: cabins + "($1, '" + berth + "', 0)", wantCode: "23514"},
-		{name: "one trek is accepted", stmt: treks + "($1, '" + spacewalk + "', 2)"},
+			stmt: cabins + "($1, '" + berth + "', 1, 120000), ($1, '" + berth + "', 1, 120000)"},
+		{name: "0 cabins is refused", stmt: cabins + "($1, '" + berth + "', 0, 120000)", wantCode: "23514"},
+		{name: "a cabin for free is refused", stmt: cabins + "($1, '" + berth + "', 1, 0)", wantCode: "23514"},
+		{name: "a cabin without a price is refused", stmt: cabins + "($1, '" + berth + "', 1, NULL)", wantCode: "23502"},
+		{name: "one trek is accepted", stmt: treks + "($1, '" + spacewalk + "', 2, 30000)"},
 		{name: "the same trek twice is refused", wantCode: "23505",
-			stmt: treks + "($1, '" + spacewalk + "', 1), ($1, '" + spacewalk + "', 1)"},
-		{name: "0 places is refused", stmt: treks + "($1, '" + spacewalk + "', 0)", wantCode: "23514"},
+			stmt: treks + "($1, '" + spacewalk + "', 1, 30000), ($1, '" + spacewalk + "', 1, 30000)"},
+		{name: "0 places is refused", stmt: treks + "($1, '" + spacewalk + "', 0, 30000)", wantCode: "23514"},
+		{name: "a place for free is refused", stmt: treks + "($1, '" + spacewalk + "', 1, 0)", wantCode: "23514"},
+		{name: "a place without a price is refused", stmt: treks + "($1, '" + spacewalk + "', 1, NULL)", wantCode: "23502"},
 		{name: "two travellers, one without a family name, are accepted",
 			stmt: travellers + "($1, 1, 'Elena', 'Marsh'), ($1, 2, 'Oru', NULL)"},
 		{name: "two people with the same name are accepted",
@@ -203,9 +208,10 @@ func TestEngineUserCannotChangeOrDeleteBookings(t *testing.T) {
 	pool := testdb.New(t, testdb.Seeded)
 	for _, stmt := range []string{
 		"UPDATE booking SET reference = 'BLD-00000'", "UPDATE booking SET customer_id = '" + dask + "'",
-		"UPDATE booking SET status = 'confirmed', confirmed_at = now()", "DELETE FROM booking",
-		"UPDATE booking_cabin SET cabins = 9", "DELETE FROM booking_cabin",
-		"UPDATE booking_trek SET places = 9", "DELETE FROM booking_trek",
+		"UPDATE booking SET status = 'confirmed', confirmed_at = now()", "UPDATE booking SET currency = 'USD'",
+		"DELETE FROM booking",
+		"UPDATE booking_cabin SET cabins = 9", "UPDATE booking_cabin SET price = 1", "DELETE FROM booking_cabin",
+		"UPDATE booking_trek SET places = 9", "UPDATE booking_trek SET price = 1", "DELETE FROM booking_trek",
 		"UPDATE traveller SET given_name = 'Nobody'", "DELETE FROM traveller",
 	} {
 		if _, err := pool.Exec(t.Context(), stmt); pgCode(err) != "42501" {

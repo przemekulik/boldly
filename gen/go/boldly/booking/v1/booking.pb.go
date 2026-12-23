@@ -10,6 +10,7 @@
 package bookingv1
 
 import (
+	v1 "github.com/przemekulik/boldly/gen/go/boldly/pricing/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -360,7 +361,7 @@ func (x *GetBookingResponse) GetBooking() *Booking {
 	return nil
 }
 
-// A purchase (glossary: booking). A cancelled one is kept, with its cabins, treks and travellers.
+// A purchase (glossary: booking). A cancelled one is kept, with its cabins, treks, travellers and prices.
 type Booking struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The booking's only ID outside the engine, e.g. BLD-7Q4K2. It never changes. Knowing it gives no access.
@@ -379,7 +380,10 @@ type Booking struct {
 	// cancelled_at as a Galactic Standard Date; left out together with it.
 	CancelledAtGsd *string `protobuf:"bytes,9,opt,name=cancelled_at_gsd,json=cancelledAtGsd,proto3,oneof" json:"cancelled_at_gsd,omitempty"`
 	// One entry per trek; empty if there are none.
-	Treks         []*BookedTrek `protobuf:"bytes,10,rep,name=treks,proto3" json:"treks,omitempty"`
+	Treks []*BookedTrek `protobuf:"bytes,10,rep,name=treks,proto3" json:"treks,omitempty"`
+	// What everything booked costs together: the total of the hold it was made from. A cancelled booking keeps it, as a
+	// record of what was agreed, not as an amount owed.
+	Total         *v1.Money `protobuf:"bytes,11,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -484,12 +488,21 @@ func (x *Booking) GetTreks() []*BookedTrek {
 	return nil
 }
 
+func (x *Booking) GetTotal() *v1.Money {
+	if x != nil {
+		return x.Total
+	}
+	return nil
+}
+
 // Some cabins of one class.
 type BookedCabins struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// A CabinClass id from the catalog.
-	CabinClassId  string `protobuf:"bytes,1,opt,name=cabin_class_id,json=cabinClassId,proto3" json:"cabin_class_id,omitempty"`
-	Cabins        int32  `protobuf:"varint,2,opt,name=cabins,proto3" json:"cabins,omitempty"`
+	CabinClassId string `protobuf:"bytes,1,opt,name=cabin_class_id,json=cabinClassId,proto3" json:"cabin_class_id,omitempty"`
+	Cabins       int32  `protobuf:"varint,2,opt,name=cabins,proto3" json:"cabins,omitempty"`
+	// The price of one cabin, copied from the hold (ADR 0020 rule 3).
+	Price         *v1.Money `protobuf:"bytes,3,opt,name=price,proto3" json:"price,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -538,12 +551,21 @@ func (x *BookedCabins) GetCabins() int32 {
 	return 0
 }
 
+func (x *BookedCabins) GetPrice() *v1.Money {
+	if x != nil {
+		return x.Price
+	}
+	return nil
+}
+
 // Some places on one trek. Which travellers use them is not recorded (ADR 0019 rule 4).
 type BookedTrek struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// A Trek id from the catalog.
-	TrekId        string `protobuf:"bytes,1,opt,name=trek_id,json=trekId,proto3" json:"trek_id,omitempty"`
-	Places        int32  `protobuf:"varint,2,opt,name=places,proto3" json:"places,omitempty"`
+	TrekId string `protobuf:"bytes,1,opt,name=trek_id,json=trekId,proto3" json:"trek_id,omitempty"`
+	Places int32  `protobuf:"varint,2,opt,name=places,proto3" json:"places,omitempty"`
+	// The price of one place, copied from the hold.
+	Price         *v1.Money `protobuf:"bytes,3,opt,name=price,proto3" json:"price,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -590,6 +612,13 @@ func (x *BookedTrek) GetPlaces() int32 {
 		return x.Places
 	}
 	return 0
+}
+
+func (x *BookedTrek) GetPrice() *v1.Money {
+	if x != nil {
+		return x.Price
+	}
+	return nil
 }
 
 // A person on board (glossary: traveller). Each name has at most 100 characters.
@@ -650,7 +679,7 @@ var File_boldly_booking_v1_booking_proto protoreflect.FileDescriptor
 
 const file_boldly_booking_v1_booking_proto_rawDesc = "" +
 	"\n" +
-	"\x1fboldly/booking/v1/booking.proto\x12\x11boldly.booking.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x94\x01\n" +
+	"\x1fboldly/booking/v1/booking.proto\x12\x11boldly.booking.v1\x1a\x1fboldly/pricing/v1/pricing.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x94\x01\n" +
 	"\x12ConfirmHoldRequest\x12\x17\n" +
 	"\ahold_id\x18\x01 \x01(\tR\x06holdId\x12<\n" +
 	"\n" +
@@ -666,7 +695,7 @@ const file_boldly_booking_v1_booking_proto_rawDesc = "" +
 	"\x11GetBookingRequest\x12\x1c\n" +
 	"\treference\x18\x01 \x01(\tR\treference\"J\n" +
 	"\x12GetBookingResponse\x124\n" +
-	"\abooking\x18\x01 \x01(\v2\x1a.boldly.booking.v1.BookingR\abooking\"\x96\x04\n" +
+	"\abooking\x18\x01 \x01(\v2\x1a.boldly.booking.v1.BookingR\abooking\"\xc6\x04\n" +
 	"\aBooking\x12\x1c\n" +
 	"\treference\x18\x01 \x01(\tR\treference\x12\x1b\n" +
 	"\tvoyage_id\x18\x02 \x01(\tR\bvoyageId\x127\n" +
@@ -680,15 +709,18 @@ const file_boldly_booking_v1_booking_proto_rawDesc = "" +
 	"\fcancelled_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\vcancelledAt\x12-\n" +
 	"\x10cancelled_at_gsd\x18\t \x01(\tH\x00R\x0ecancelledAtGsd\x88\x01\x01\x123\n" +
 	"\x05treks\x18\n" +
-	" \x03(\v2\x1d.boldly.booking.v1.BookedTrekR\x05treksB\x13\n" +
-	"\x11_cancelled_at_gsd\"L\n" +
+	" \x03(\v2\x1d.boldly.booking.v1.BookedTrekR\x05treks\x12.\n" +
+	"\x05total\x18\v \x01(\v2\x18.boldly.pricing.v1.MoneyR\x05totalB\x13\n" +
+	"\x11_cancelled_at_gsd\"|\n" +
 	"\fBookedCabins\x12$\n" +
 	"\x0ecabin_class_id\x18\x01 \x01(\tR\fcabinClassId\x12\x16\n" +
-	"\x06cabins\x18\x02 \x01(\x05R\x06cabins\"=\n" +
+	"\x06cabins\x18\x02 \x01(\x05R\x06cabins\x12.\n" +
+	"\x05price\x18\x03 \x01(\v2\x18.boldly.pricing.v1.MoneyR\x05price\"m\n" +
 	"\n" +
 	"BookedTrek\x12\x17\n" +
 	"\atrek_id\x18\x01 \x01(\tR\x06trekId\x12\x16\n" +
-	"\x06places\x18\x02 \x01(\x05R\x06places\"`\n" +
+	"\x06places\x18\x02 \x01(\x05R\x06places\x12.\n" +
+	"\x05price\x18\x03 \x01(\v2\x18.boldly.pricing.v1.MoneyR\x05price\"`\n" +
 	"\tTraveller\x12\x1d\n" +
 	"\n" +
 	"given_name\x18\x01 \x01(\tR\tgivenName\x12$\n" +
@@ -733,6 +765,7 @@ var file_boldly_booking_v1_booking_proto_goTypes = []any{
 	(*BookedTrek)(nil),            // 9: boldly.booking.v1.BookedTrek
 	(*Traveller)(nil),             // 10: boldly.booking.v1.Traveller
 	(*timestamppb.Timestamp)(nil), // 11: google.protobuf.Timestamp
+	(*v1.Money)(nil),              // 12: boldly.pricing.v1.Money
 }
 var file_boldly_booking_v1_booking_proto_depIdxs = []int32{
 	10, // 0: boldly.booking.v1.ConfirmHoldRequest.travellers:type_name -> boldly.booking.v1.Traveller
@@ -745,17 +778,20 @@ var file_boldly_booking_v1_booking_proto_depIdxs = []int32{
 	0,  // 7: boldly.booking.v1.Booking.status:type_name -> boldly.booking.v1.BookingStatus
 	11, // 8: boldly.booking.v1.Booking.cancelled_at:type_name -> google.protobuf.Timestamp
 	9,  // 9: boldly.booking.v1.Booking.treks:type_name -> boldly.booking.v1.BookedTrek
-	1,  // 10: boldly.booking.v1.BookingService.ConfirmHold:input_type -> boldly.booking.v1.ConfirmHoldRequest
-	3,  // 11: boldly.booking.v1.BookingService.CancelBooking:input_type -> boldly.booking.v1.CancelBookingRequest
-	5,  // 12: boldly.booking.v1.BookingService.GetBooking:input_type -> boldly.booking.v1.GetBookingRequest
-	2,  // 13: boldly.booking.v1.BookingService.ConfirmHold:output_type -> boldly.booking.v1.ConfirmHoldResponse
-	4,  // 14: boldly.booking.v1.BookingService.CancelBooking:output_type -> boldly.booking.v1.CancelBookingResponse
-	6,  // 15: boldly.booking.v1.BookingService.GetBooking:output_type -> boldly.booking.v1.GetBookingResponse
-	13, // [13:16] is the sub-list for method output_type
-	10, // [10:13] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	12, // 10: boldly.booking.v1.Booking.total:type_name -> boldly.pricing.v1.Money
+	12, // 11: boldly.booking.v1.BookedCabins.price:type_name -> boldly.pricing.v1.Money
+	12, // 12: boldly.booking.v1.BookedTrek.price:type_name -> boldly.pricing.v1.Money
+	1,  // 13: boldly.booking.v1.BookingService.ConfirmHold:input_type -> boldly.booking.v1.ConfirmHoldRequest
+	3,  // 14: boldly.booking.v1.BookingService.CancelBooking:input_type -> boldly.booking.v1.CancelBookingRequest
+	5,  // 15: boldly.booking.v1.BookingService.GetBooking:input_type -> boldly.booking.v1.GetBookingRequest
+	2,  // 16: boldly.booking.v1.BookingService.ConfirmHold:output_type -> boldly.booking.v1.ConfirmHoldResponse
+	4,  // 17: boldly.booking.v1.BookingService.CancelBooking:output_type -> boldly.booking.v1.CancelBookingResponse
+	6,  // 18: boldly.booking.v1.BookingService.GetBooking:output_type -> boldly.booking.v1.GetBookingResponse
+	16, // [16:19] is the sub-list for method output_type
+	13, // [13:16] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_boldly_booking_v1_booking_proto_init() }

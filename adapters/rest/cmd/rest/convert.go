@@ -1,5 +1,5 @@
-// toVoyage, toAvailability, toHold, toBooking and their helpers: turning the engine's answers (protobuf messages) into the
-// REST API's shapes.
+// toVoyage, toAvailability, toHold, toBooking and their helpers: turning the engine's answers (protobuf messages) into
+// the REST API's shapes.
 
 package main
 
@@ -128,8 +128,8 @@ func enumWord(name, prefix string) string {
 	return strings.ToLower(strings.TrimPrefix(name, prefix))
 }
 
-// toHold turns a hold from the engine into the REST shape. Like toVoyage, it fails only if the engine sent something the
-// REST API can't show (an ID that isn't a UUID, an unknown status): our fault, not the client's.
+// toHold turns a hold from the engine into the REST shape. Like toVoyage, it fails only if the engine sent something
+// the REST API can't show (an ID that isn't a UUID, an unknown status or currency): our fault, not the client's.
 func toHold(h *inventoryv1.Hold) (api.Hold, error) {
 	id, err := uuid.Parse(h.GetId())
 	if err != nil {
@@ -184,7 +184,8 @@ func toHold(h *inventoryv1.Hold) (api.Hold, error) {
 }
 
 // toBooking turns a booking from the engine into the REST shape. Like toVoyage, it fails only if the engine sent
-// something the REST API can't show (an ID that isn't a UUID, an unknown status): our fault, not the client's.
+// something the REST API can't show (an ID that isn't a UUID, an unknown status or currency): our fault, not the
+// client's.
 func toBooking(b *bookingv1.Booking) (api.Booking, error) {
 	voyageID, err := uuid.Parse(b.GetVoyageId())
 	if err != nil {
@@ -199,21 +200,33 @@ func toBooking(b *bookingv1.Booking) (api.Booking, error) {
 	if b.GetCancelledAt() != nil {
 		cancelledAt = new(b.GetCancelledAt().AsTime())
 	}
-	cabins := make([]api.CabinClaim, len(b.GetCabins()))
+	cabins := make([]api.BookedCabins, len(b.GetCabins()))
 	for i, c := range b.GetCabins() {
 		classID, err := uuid.Parse(c.GetCabinClassId())
 		if err != nil {
 			return api.Booking{}, fmt.Errorf("cabin class id %q: %w", c.GetCabinClassId(), err)
 		}
-		cabins[i] = api.CabinClaim{CabinClassId: classID, Cabins: c.GetCabins()}
+		price, err := toMoney(c.GetPrice())
+		if err != nil {
+			return api.Booking{}, fmt.Errorf("price of cabin class %s: %w", classID, err)
+		}
+		cabins[i] = api.BookedCabins{CabinClassId: classID, Cabins: c.GetCabins(), Price: price}
 	}
-	treks := make([]api.TrekClaim, len(b.GetTreks())) // never nil, so none gives [] in the JSON, not null
+	treks := make([]api.BookedTrek, len(b.GetTreks())) // never nil, so none gives [] in the JSON, not null
 	for i, t := range b.GetTreks() {
 		trekID, err := uuid.Parse(t.GetTrekId())
 		if err != nil {
 			return api.Booking{}, fmt.Errorf("trek id %q: %w", t.GetTrekId(), err)
 		}
-		treks[i] = api.TrekClaim{TrekId: trekID, Places: t.GetPlaces()}
+		price, err := toMoney(t.GetPrice())
+		if err != nil {
+			return api.Booking{}, fmt.Errorf("price of trek %s: %w", trekID, err)
+		}
+		treks[i] = api.BookedTrek{TrekId: trekID, Places: t.GetPlaces(), Price: price}
+	}
+	total, err := toMoney(b.GetTotal())
+	if err != nil {
+		return api.Booking{}, fmt.Errorf("total of booking %s: %w", b.GetReference(), err)
 	}
 	travellers := make([]api.Traveller, len(b.GetTravellers()))
 	for i, t := range b.GetTravellers() {
@@ -226,6 +239,7 @@ func toBooking(b *bookingv1.Booking) (api.Booking, error) {
 		VoyageId:       voyageID,
 		Cabins:         cabins,
 		Treks:          treks,
+		Total:          total,
 		Travellers:     travellers,
 		ConfirmedAt:    b.GetConfirmedAt().AsTime(),
 		ConfirmedAtGsd: b.GetConfirmedAtGsd(),

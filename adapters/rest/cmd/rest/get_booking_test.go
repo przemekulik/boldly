@@ -24,8 +24,9 @@ func engineBooking() *bookingv1.Booking {
 	return &bookingv1.Booking{
 		Reference:      "BLD-7Q4K2",
 		VoyageId:       voyageID,
-		Cabins:         []*bookingv1.BookedCabins{{CabinClassId: cabinClassID, Cabins: 1}},
-		Treks:          []*bookingv1.BookedTrek{{TrekId: trekID, Places: 1}},
+		Cabins:         []*bookingv1.BookedCabins{{CabinClassId: cabinClassID, Cabins: 1, Price: euros(7500)}},
+		Treks:          []*bookingv1.BookedTrek{{TrekId: trekID, Places: 1, Price: euros(300)}},
+		Total:          euros(7800),
 		Travellers:     []*bookingv1.Traveller{{GivenName: "Oru"}},
 		ConfirmedAt:    timestamppb.New(time.Date(2026, 12, 23, 11, 45, 0, 0, time.UTC)),
 		ConfirmedAtGsd: "3026.976",
@@ -48,10 +49,11 @@ func TestGetBookingGives200WithBookingAndPassesReferenceOn(t *testing.T) {
 	w := getBooking(engine, "BLD-7Q4K2")
 
 	// The whole answer, so a field that goes missing shows up.
-	want := `{"cabins":[{"cabinClassId":"` + cabinClassID + `","cabins":1}],` +
+	want := `{"cabins":[{"cabinClassId":"` + cabinClassID + `","cabins":1,"price":{"amount":750000,"currency":"EUR"}}],` +
 		`"confirmedAt":"2026-12-23T11:45:00Z","confirmedAtGsd":"3026.976","reference":"BLD-7Q4K2",` +
-		`"status":"confirmed","travellers":[{"givenName":"Oru"}],` +
-		`"treks":[{"places":1,"trekId":"` + trekID + `"}],"voyageId":"` + voyageID + `"}`
+		`"status":"confirmed","total":{"amount":780000,"currency":"EUR"},"travellers":[{"givenName":"Oru"}],` +
+		`"treks":[{"places":1,"price":{"amount":30000,"currency":"EUR"},"trekId":"` + trekID + `"}],` +
+		`"voyageId":"` + voyageID + `"}`
 	if got := strings.TrimSpace(w.Body.String()); w.Code != http.StatusOK || got != want {
 		t.Errorf("got %d %s, want 200 %s", w.Code, got, want)
 	}
@@ -60,11 +62,25 @@ func TestGetBookingGives200WithBookingAndPassesReferenceOn(t *testing.T) {
 	}
 }
 
-func TestGetBookingWithBrokenTrekIDGives500(t *testing.T) {
-	booking := engineBooking()
-	booking.Treks[0].TrekId = "spacewalk"
-	if w := getBooking(&fakeEngine{booking: booking}, "BLD-7Q4K2"); w.Code != http.StatusInternalServerError {
-		t.Errorf("got %d %s, want 500", w.Code, w.Body)
+// What the engine sent can't be shown: a price without a currency would be a wrong price.
+func TestGetBookingWithBrokenAnswerGives500(t *testing.T) {
+	tests := []struct {
+		name  string
+		spoil func(*bookingv1.Booking)
+	}{
+		{"trek id that isn't a UUID", func(b *bookingv1.Booking) { b.Treks[0].TrekId = "spacewalk" }},
+		{"cabins without a price", func(b *bookingv1.Booking) { b.Cabins[0].Price = nil }},
+		{"trek without a price", func(b *bookingv1.Booking) { b.Treks[0].Price = nil }},
+		{"no total", func(b *bookingv1.Booking) { b.Total = nil }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			booking := engineBooking()
+			tt.spoil(booking)
+			if w := getBooking(&fakeEngine{booking: booking}, "BLD-7Q4K2"); w.Code != http.StatusInternalServerError {
+				t.Errorf("got %d %s, want 500", w.Code, w.Body)
+			}
+		})
 	}
 }
 

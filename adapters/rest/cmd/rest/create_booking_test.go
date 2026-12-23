@@ -45,8 +45,9 @@ func TestCreateBookingGives201WithBookingAndPassesRequestOn(t *testing.T) {
 	engine := &fakeEngine{booking: &bookingv1.Booking{
 		Reference:      "BLD-7Q4K2",
 		VoyageId:       voyageID,
-		Cabins:         []*bookingv1.BookedCabins{{CabinClassId: cabinClassID, Cabins: 1}},
-		Treks:          []*bookingv1.BookedTrek{{TrekId: trekID, Places: 2}},
+		Cabins:         []*bookingv1.BookedCabins{{CabinClassId: cabinClassID, Cabins: 1, Price: euros(7500)}},
+		Treks:          []*bookingv1.BookedTrek{{TrekId: trekID, Places: 2, Price: euros(300)}},
+		Total:          euros(8100),
 		Travellers:     travellers,
 		ConfirmedAt:    timestamppb.New(time.Date(2026, 12, 23, 11, 45, 0, 0, time.UTC)),
 		ConfirmedAtGsd: "3026.976",
@@ -57,10 +58,12 @@ func TestCreateBookingGives201WithBookingAndPassesRequestOn(t *testing.T) {
 
 	// The whole answer, so a field that goes missing shows up. Oru has no familyName, not an empty one, and a
 	// confirmed booking no cancelledAt.
-	want := `{"cabins":[{"cabinClassId":"` + cabinClassID + `","cabins":1}],` +
+	want := `{"cabins":[{"cabinClassId":"` + cabinClassID + `","cabins":1,"price":{"amount":750000,"currency":"EUR"}}],` +
 		`"confirmedAt":"2026-12-23T11:45:00Z","confirmedAtGsd":"3026.976","reference":"BLD-7Q4K2","status":"confirmed",` +
+		`"total":{"amount":810000,"currency":"EUR"},` +
 		`"travellers":[{"familyName":"Marsh","givenName":"Elena"},{"givenName":"Oru"}],` +
-		`"treks":[{"places":2,"trekId":"` + trekID + `"}],"voyageId":"` + voyageID + `"}`
+		`"treks":[{"places":2,"price":{"amount":30000,"currency":"EUR"},"trekId":"` + trekID + `"}],` +
+		`"voyageId":"` + voyageID + `"}`
 	if got := strings.TrimSpace(w.Body.String()); w.Code != http.StatusCreated || got != want {
 		t.Errorf("got %d %s, want 201 %s", w.Code, got, want)
 	}

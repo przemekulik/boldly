@@ -55,7 +55,7 @@ func (s *Service) getBooking(ctx context.Context, c caller.Caller, reference str
 	if err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("get booking: %w", err))
 	}
-	covers, err := readContents(ctx, q, row.ID)
+	covers, err := readContents(ctx, q, row.ID, row.Currency)
 	if err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}

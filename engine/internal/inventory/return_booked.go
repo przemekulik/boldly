@@ -19,7 +19,7 @@ var ErrVoyageDeparted = errors.New("voyage has departed")
 // It runs inside the caller's transaction: q must be bound to it (q.WithTx(tx)), and after any error the caller must
 // roll back, because some of it may have been returned already. The caller also makes sure that a booking is returned
 // only once, by locking it. cabins must be in class ID order and treks in trek ID order, the order every transaction
-// locks the counters in (placeHold says why).
+// locks the counters in (placeHold says why). Their prices are not used: nothing is paid back yet (ADR 0020).
 func ReturnBooked(
 	ctx context.Context, q *db.Queries, voyageID string, cabins []BookedCabins, treks []BookedTrek,
 ) error {

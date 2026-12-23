@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: Boldly REST API
-  version: 1.10.0
+  version: 1.11.0
   description: |
     Boldly runs expedition cruises to the frontier of space. This API lists its voyages with their treks (shore
     excursions), what is still free on each and what it costs, holds cabins and trek places for a customer while they
@@ -862,9 +862,9 @@ components:
           example: Marsh
 
     Booking:
-      description: A purchase on one voyage. A cancelled one is kept, with its cabins, treks and travellers.
+      description: A purchase on one voyage. A cancelled one is kept, with its cabins, treks, travellers and prices.
       type: object
-      required: [reference, status, voyageId, cabins, treks, travellers, confirmedAt, confirmedAtGsd]
+      required: [reference, status, voyageId, cabins, treks, total, travellers, confirmedAt, confirmedAtGsd]
       properties:
         reference:
           type: string
@@ -883,14 +883,20 @@ components:
           type: array
           description: The cabins booked, ordered by cabin class ID.
           items:
-            $ref: "#/components/schemas/CabinClaim"
+            $ref: "#/components/schemas/BookedCabins"
         treks:
           type: array
           description: |
             The trek places booked, ordered by trek ID; empty if there are none. Which travellers use them is not
             recorded.
           items:
-            $ref: "#/components/schemas/TrekClaim"
+            $ref: "#/components/schemas/BookedTrek"
+        total:
+          description: |
+            What everything booked costs together, the same as the total of the hold it was made from. On a cancelled
+            booking it is a record of what was agreed, not an amount owed.
+          allOf:
+            - $ref: "#/components/schemas/Money"
         travellers:
           type: array
           description: In the order they were given.
@@ -911,6 +917,42 @@ components:
           type: string
           description: cancelledAt as a Galactic Standard Date; only on a cancelled booking.
           example: "3026.976"
+
+    BookedCabins:
+      description: Booked cabins of one cabin class, with the price of one cabin, copied from the hold.
+      type: object
+      required: [cabinClassId, cabins, price]
+      properties:
+        cabinClassId:
+          type: string
+          format: uuid
+          description: A cabinClasses id from the voyage's starship.
+          example: "00000004-0000-7000-8000-000000000003"
+        cabins:
+          type: integer
+          format: int32
+          minimum: 1
+          example: 1
+        price:
+          $ref: "#/components/schemas/Money"
+
+    BookedTrek:
+      description: Booked places on one trek, with the price of one place, copied from the hold.
+      type: object
+      required: [trekId, places, price]
+      properties:
+        trekId:
+          type: string
+          format: uuid
+          description: A treks id from the voyage's itinerary.
+          example: "00000006-0000-7000-8000-000000000002"
+        places:
+          type: integer
+          format: int32
+          minimum: 1
+          example: 2
+        price:
+          $ref: "#/components/schemas/Money"
 
     PortCall:
       description: One stop of a voyage at a destination.

@@ -25,7 +25,7 @@ func (q *Queries) CountBookingGuestRoom(ctx context.Context, bookingID string) (
 }
 
 const getBooking = `-- name: GetBooking :one
-SELECT id, reference, customer_id, voyage_id, hold_id, idempotency_key, confirmed_at, status, cancelled_at FROM booking WHERE reference = $1 AND customer_id = $2
+SELECT id, reference, customer_id, voyage_id, hold_id, idempotency_key, confirmed_at, status, cancelled_at, currency FROM booking WHERE reference = $1 AND customer_id = $2
 `
 
 type GetBookingParams struct {
@@ -47,12 +47,13 @@ func (q *Queries) GetBooking(ctx context.Context, arg GetBookingParams) (Booking
 		&i.ConfirmedAt,
 		&i.Status,
 		&i.CancelledAt,
+		&i.Currency,
 	)
 	return i, err
 }
 
 const getBookingByHold = `-- name: GetBookingByHold :one
-SELECT id, reference, customer_id, voyage_id, hold_id, idempotency_key, confirmed_at, status, cancelled_at FROM booking WHERE hold_id = $1
+SELECT id, reference, customer_id, voyage_id, hold_id, idempotency_key, confirmed_at, status, cancelled_at, currency FROM booking WHERE hold_id = $1
 `
 
 // The booking a hold became, to compare it with a retry.
@@ -69,16 +70,18 @@ func (q *Queries) GetBookingByHold(ctx context.Context, holdID string) (Booking,
 		&i.ConfirmedAt,
 		&i.Status,
 		&i.CancelledAt,
+		&i.Currency,
 	)
 	return i, err
 }
 
 const insertBooking = `-- name: InsertBooking :one
 
-INSERT INTO booking (reference, customer_id, voyage_id, hold_id, idempotency_key)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO booking (reference, customer_id, voyage_id, hold_id, idempotency_key, currency)
+VALUES ($1, $2, $3, $4, $5,
+    $6)
 ON CONFLICT (reference) DO NOTHING
-RETURNING id, reference, customer_id, voyage_id, hold_id, idempotency_key, confirmed_at, status, cancelled_at
+RETURNING id, reference, customer_id, voyage_id, hold_id, idempotency_key, confirmed_at, status, cancelled_at, currency
 `
 
 type InsertBookingParams struct {
@@ -87,6 +90,7 @@ type InsertBookingParams struct {
 	VoyageID       string
 	HoldID         string
 	IdempotencyKey string
+	Currency       string
 }
 
 // Booking queries. sqlc turns each "-- name:" block into a Go function in engine/internal/db.
@@ -99,6 +103,7 @@ func (q *Queries) InsertBooking(ctx context.Context, arg InsertBookingParams) (B
 		arg.VoyageID,
 		arg.HoldID,
 		arg.IdempotencyKey,
+		arg.Currency,
 	)
 	var i Booking
 	err := row.Scan(
@@ -111,39 +116,52 @@ func (q *Queries) InsertBooking(ctx context.Context, arg InsertBookingParams) (B
 		&i.ConfirmedAt,
 		&i.Status,
 		&i.CancelledAt,
+		&i.Currency,
 	)
 	return i, err
 }
 
 const insertBookingCabin = `-- name: InsertBookingCabin :exec
-INSERT INTO booking_cabin (booking_id, cabin_class_id, cabins)
-VALUES ($1, $2, $3)
+INSERT INTO booking_cabin (booking_id, cabin_class_id, cabins, price)
+VALUES ($1, $2, $3, $4)
 `
 
 type InsertBookingCabinParams struct {
 	BookingID    string
 	CabinClassID string
 	Cabins       int32
+	Price        int64
 }
 
 func (q *Queries) InsertBookingCabin(ctx context.Context, arg InsertBookingCabinParams) error {
-	_, err := q.db.Exec(ctx, insertBookingCabin, arg.BookingID, arg.CabinClassID, arg.Cabins)
+	_, err := q.db.Exec(ctx, insertBookingCabin,
+		arg.BookingID,
+		arg.CabinClassID,
+		arg.Cabins,
+		arg.Price,
+	)
 	return err
 }
 
 const insertBookingTrek = `-- name: InsertBookingTrek :exec
-INSERT INTO booking_trek (booking_id, trek_id, places)
-VALUES ($1, $2, $3)
+INSERT INTO booking_trek (booking_id, trek_id, places, price)
+VALUES ($1, $2, $3, $4)
 `
 
 type InsertBookingTrekParams struct {
 	BookingID string
 	TrekID    string
 	Places    int32
+	Price     int64
 }
 
 func (q *Queries) InsertBookingTrek(ctx context.Context, arg InsertBookingTrekParams) error {
-	_, err := q.db.Exec(ctx, insertBookingTrek, arg.BookingID, arg.TrekID, arg.Places)
+	_, err := q.db.Exec(ctx, insertBookingTrek,
+		arg.BookingID,
+		arg.TrekID,
+		arg.Places,
+		arg.Price,
+	)
 	return err
 }
 
@@ -171,12 +189,14 @@ func (q *Queries) InsertTraveller(ctx context.Context, arg InsertTravellerParams
 }
 
 const listBookingCabins = `-- name: ListBookingCabins :many
-SELECT cabin_class_id, cabins FROM booking_cabin WHERE booking_id = $1 ORDER BY cabin_class_id
+SELECT cabin_class_id, cabins, price FROM booking_cabin
+WHERE booking_id = $1 ORDER BY cabin_class_id
 `
 
 type ListBookingCabinsRow struct {
 	CabinClassID string
 	Cabins       int32
+	Price        int64
 }
 
 // One row per cabin class, in class ID order.
@@ -189,7 +209,7 @@ func (q *Queries) ListBookingCabins(ctx context.Context, bookingID string) ([]Li
 	var items []ListBookingCabinsRow
 	for rows.Next() {
 		var i ListBookingCabinsRow
-		if err := rows.Scan(&i.CabinClassID, &i.Cabins); err != nil {
+		if err := rows.Scan(&i.CabinClassID, &i.Cabins, &i.Price); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -201,12 +221,13 @@ func (q *Queries) ListBookingCabins(ctx context.Context, bookingID string) ([]Li
 }
 
 const listBookingTreks = `-- name: ListBookingTreks :many
-SELECT trek_id, places FROM booking_trek WHERE booking_id = $1 ORDER BY trek_id
+SELECT trek_id, places, price FROM booking_trek WHERE booking_id = $1 ORDER BY trek_id
 `
 
 type ListBookingTreksRow struct {
 	TrekID string
 	Places int32
+	Price  int64
 }
 
 // One row per trek, in trek ID order.
@@ -219,7 +240,7 @@ func (q *Queries) ListBookingTreks(ctx context.Context, bookingID string) ([]Lis
 	var items []ListBookingTreksRow
 	for rows.Next() {
 		var i ListBookingTreksRow
-		if err := rows.Scan(&i.TrekID, &i.Places); err != nil {
+		if err := rows.Scan(&i.TrekID, &i.Places, &i.Price); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -262,7 +283,7 @@ func (q *Queries) ListTravellers(ctx context.Context, bookingID string) ([]ListT
 }
 
 const lockBooking = `-- name: LockBooking :one
-SELECT id, reference, customer_id, voyage_id, hold_id, idempotency_key, confirmed_at, status, cancelled_at FROM booking
+SELECT id, reference, customer_id, voyage_id, hold_id, idempotency_key, confirmed_at, status, cancelled_at, currency FROM booking
 WHERE reference = $1 AND customer_id = $2
 FOR UPDATE
 `
@@ -287,6 +308,7 @@ func (q *Queries) LockBooking(ctx context.Context, arg LockBookingParams) (Booki
 		&i.ConfirmedAt,
 		&i.Status,
 		&i.CancelledAt,
+		&i.Currency,
 	)
 	return i, err
 }
@@ -294,7 +316,7 @@ func (q *Queries) LockBooking(ctx context.Context, arg LockBookingParams) (Booki
 const markBookingCancelled = `-- name: MarkBookingCancelled :one
 UPDATE booking SET status = 'cancelled', cancelled_at = now()
 WHERE id = $1 AND status = 'confirmed'
-RETURNING id, reference, customer_id, voyage_id, hold_id, idempotency_key, confirmed_at, status, cancelled_at
+RETURNING id, reference, customer_id, voyage_id, hold_id, idempotency_key, confirmed_at, status, cancelled_at, currency
 `
 
 // Returns the booking as it is now, or no row if it was already cancelled.
@@ -311,6 +333,7 @@ func (q *Queries) MarkBookingCancelled(ctx context.Context, id string) (Booking,
 		&i.ConfirmedAt,
 		&i.Status,
 		&i.CancelledAt,
+		&i.Currency,
 	)
 	return i, err
 }

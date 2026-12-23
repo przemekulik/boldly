@@ -137,7 +137,7 @@ WHERE id = sqlc.arg(id) AND status = 'active';
 -- One hold of one customer, locked until the transaction ends. Another customer's hold gives no row, like one that
 -- doesn't exist. If another transaction has the row locked (the hold-expiry loop, or a second confirm), this waits
 -- for it and gives the row as that transaction left it.
-SELECT voyage_id, status, (expires_at <= now())::bool AS expired FROM hold
+SELECT voyage_id, currency, status, (expires_at <= now())::bool AS expired FROM hold
 WHERE id = sqlc.arg(id) AND customer_id = sqlc.arg(customer_id)
 FOR UPDATE;
 

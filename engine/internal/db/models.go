@@ -31,18 +31,21 @@ type Booking struct {
 	ConfirmedAt    time.Time
 	Status         string
 	CancelledAt    pgtype.Timestamptz
+	Currency       string
 }
 
 type BookingCabin struct {
 	BookingID    string
 	CabinClassID string
 	Cabins       int32
+	Price        int64
 }
 
 type BookingTrek struct {
 	BookingID string
 	TrekID    string
 	Places    int32
+	Price     int64
 }
 
 type CabinClass struct {

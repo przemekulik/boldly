@@ -70,6 +70,7 @@ func (s *Service) confirmHold(ctx context.Context, c caller.Caller, in confirmIn
 
 	row, err := insertBooking(ctx, q, db.InsertBookingParams{
 		CustomerID: c.CustomerID, VoyageID: hold.VoyageID, HoldID: in.holdID, IdempotencyKey: in.key,
+		Currency: hold.Currency,
 	}, newReference)
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok &&
 		pgErr.ConstraintName == "booking_customer_id_idempotency_key_key" {
@@ -81,7 +82,7 @@ func (s *Service) confirmHold(ctx context.Context, c caller.Caller, in confirmIn
 	}
 	for _, cb := range hold.Cabins {
 		err := q.InsertBookingCabin(ctx, db.InsertBookingCabinParams{
-			BookingID: row.ID, CabinClassID: cb.CabinClassID, Cabins: cb.Cabins,
+			BookingID: row.ID, CabinClassID: cb.CabinClassID, Cabins: cb.Cabins, Price: cb.Price,
 		})
 		if err != nil {
 			return nil, s.errs.Hide(ctx, fmt.Errorf("insert booking cabin: %w", err))
@@ -103,7 +104,9 @@ func (s *Service) confirmHold(ctx context.Context, c caller.Caller, in confirmIn
 			err := errors.New("fewer travellers than places on a trek")
 			return nil, s.errs.Reject(ctx, err.Error(), err)
 		}
-		err := q.InsertBookingTrek(ctx, db.InsertBookingTrekParams{BookingID: row.ID, TrekID: t.TrekID, Places: t.Places})
+		err := q.InsertBookingTrek(ctx, db.InsertBookingTrekParams{
+			BookingID: row.ID, TrekID: t.TrekID, Places: t.Places, Price: t.Price,
+		})
 		if err != nil {
 			return nil, s.errs.Hide(ctx, fmt.Errorf("insert booking trek: %w", err))
 		}
@@ -122,10 +125,7 @@ func (s *Service) confirmHold(ctx context.Context, c caller.Caller, in confirmIn
 	if err := audit.Write(ctx, q, c, "booking.confirm", subject); err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
-	event := bookingConfirmed{
-		Reference: row.Reference, CustomerID: c.CustomerID, VoyageID: hold.VoyageID, HoldID: in.holdID,
-		Cabins: toEventCabins(hold.Cabins), Treks: toEventTreks(hold.Treks),
-	}
+	event := newBookingConfirmed(row.Reference, c.CustomerID, in.holdID, hold)
 	if err := outbox.Add(ctx, q, "booking.confirmed", subject, event); err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
@@ -133,7 +133,9 @@ func (s *Service) confirmHold(ctx context.Context, c caller.Caller, in confirmIn
 	if err := tx.Commit(ctx); err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("commit: %w", err))
 	}
-	return toBooking(row, contents{cabins: hold.Cabins, treks: hold.Treks, travellers: in.travellers}), nil
+	return toBooking(row, contents{
+		currency: hold.Currency, cabins: hold.Cabins, treks: hold.Treks, travellers: in.travellers,
+	}), nil
 }
 
 // replay answers a request for a hold that is already confirmed. If an earlier try of the same request did it, the
@@ -148,7 +150,7 @@ func (s *Service) replay(ctx context.Context, q *db.Queries, in confirmInput) (*
 		return nil, connect.NewError(connect.CodeFailedPrecondition, inventory.ErrHoldConfirmed)
 	}
 
-	covers, err := readContents(ctx, q, first.ID)
+	covers, err := readContents(ctx, q, first.ID, first.Currency)
 	if err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}

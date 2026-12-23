@@ -122,10 +122,38 @@ func (e VoyageStatus) Valid() bool {
 	}
 }
 
-// Booking A purchase on one voyage. A cancelled one is kept, with its cabins, treks and travellers.
+// BookedCabins Booked cabins of one cabin class, with the price of one cabin, copied from the hold.
+type BookedCabins struct {
+	// CabinClassId A cabinClasses id from the voyage's starship.
+	//
+	// Example: 00000004-0000-7000-8000-000000000003
+	CabinClassId openapi_types.UUID `json:"cabinClassId"`
+
+	// Cabins Example: 1
+	Cabins int32 `json:"cabins"`
+
+	// Price An amount of money in one currency.
+	Price Money `json:"price"`
+}
+
+// BookedTrek Booked places on one trek, with the price of one place, copied from the hold.
+type BookedTrek struct {
+	// Places Example: 2
+	Places int32 `json:"places"`
+
+	// Price An amount of money in one currency.
+	Price Money `json:"price"`
+
+	// TrekId A treks id from the voyage's itinerary.
+	//
+	// Example: 00000006-0000-7000-8000-000000000002
+	TrekId openapi_types.UUID `json:"trekId"`
+}
+
+// Booking A purchase on one voyage. A cancelled one is kept, with its cabins, treks, travellers and prices.
 type Booking struct {
 	// Cabins The cabins booked, ordered by cabin class ID.
-	Cabins []CabinClaim `json:"cabins"`
+	Cabins []BookedCabins `json:"cabins"`
 
 	// CancelledAt Only on a cancelled booking.
 	CancelledAt *time.Time `json:"cancelledAt,omitempty"`
@@ -149,12 +177,16 @@ type Booking struct {
 	Reference string        `json:"reference"`
 	Status    BookingStatus `json:"status"`
 
+	// Total What everything booked costs together, the same as the total of the hold it was made from. On a cancelled
+	// booking it is a record of what was agreed, not an amount owed.
+	Total Money `json:"total"`
+
 	// Travellers In the order they were given.
 	Travellers []Traveller `json:"travellers"`
 
 	// Treks The trek places booked, ordered by trek ID; empty if there are none. Which travellers use them is not
 	// recorded.
-	Treks []TrekClaim `json:"treks"`
+	Treks []BookedTrek `json:"treks"`
 
 	// VoyageId Example: 00000003-0000-7000-8000-000000000002
 	VoyageId openapi_types.UUID `json:"voyageId"`
