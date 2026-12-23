@@ -15,12 +15,13 @@ import (
 	"google.golang.org/protobuf/testing/protocmp"
 
 	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
+	pricingv1 "github.com/przemekulik/boldly/gen/go/boldly/pricing/v1"
 	"github.com/przemekulik/boldly/internal/caller"
 )
 
 // The seed's Tau Ceti voyage with 2 Berths, 1 Flag Suite and 2 places on the Frontier spacewalk, as in openapi.yaml's
 // example.
-const holdBody = `{"voyageId":"00000003-0000-7000-8000-000000000002","cabins":[` +
+const holdBody = `{"voyageId":"00000003-0000-7000-8000-000000000002","currency":"EUR","cabins":[` +
 	`{"cabinClassId":"00000004-0000-7000-8000-000000000001","cabins":2},` +
 	`{"cabinClassId":"00000004-0000-7000-8000-000000000003","cabins":1}],` +
 	`"treks":[{"trekId":"00000006-0000-7000-8000-000000000002","places":2}]}`
@@ -55,6 +56,7 @@ func TestPlaceHoldGives201WithHoldAndPassesRequestOn(t *testing.T) {
 			{CabinClassId: "00000004-0000-7000-8000-000000000003", Cabins: 1},
 		},
 		Treks:          []*inventoryv1.TrekClaim{{TrekId: "00000006-0000-7000-8000-000000000002", Places: 2}},
+		Currency:       pricingv1.Currency_CURRENCY_EUR,
 		IdempotencyKey: "key-1",
 	}
 	if diff := cmp.Diff(want, engine.gotHold, protocmp.Transform()); diff != "" {
@@ -67,13 +69,35 @@ func TestPlaceHoldWithoutTreksGives201AndEmptyList(t *testing.T) {
 	hold := engineHold()
 	hold.Treks = nil
 	engine := &fakeEngine{hold: hold}
-	w := postHold(engine, "key-1", `{"voyageId":"`+voyageID+`","cabins":[{"cabinClassId":"`+cabinClassID+`","cabins":1}]}`)
+	w := postHold(engine, "key-1", `{"voyageId":"`+voyageID+`","currency":"USD",`+
+		`"cabins":[{"cabinClassId":"`+cabinClassID+`","cabins":1}]}`)
 
 	if w.Code != http.StatusCreated || !strings.Contains(w.Body.String(), `"treks":[]`) {
 		t.Errorf("got %d %s, want 201 with treks as an empty list", w.Code, w.Body)
 	}
 	if n := len(engine.gotHold.GetTreks()); n != 0 {
 		t.Errorf("the engine was asked for %d treks, want none", n)
+	}
+}
+
+// Without a currency nothing is guessed: the client must say what its customer pays in.
+func TestPlaceHoldWithBadCurrencyGives400AndNoEngineCall(t *testing.T) {
+	tests := []struct{ name, currency string }{
+		{"no currency", ""},
+		{"currency Boldly doesn't sell in", `"currency":"GBP",`},
+		{"small letters", `"currency":"eur",`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			engine := &fakeEngine{}
+			w := postHold(engine, "key-1", strings.Replace(holdBody, `"currency":"EUR",`, tt.currency, 1))
+			if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "currency") {
+				t.Errorf("got %d %s, want 400 naming currency", w.Code, w.Body)
+			}
+			if engine.gotHold != nil {
+				t.Error("the engine was called, want no call")
+			}
+		})
 	}
 }
 
@@ -86,8 +110,8 @@ func TestPlaceHoldWithBadTrekGives400AndNoEngineCall(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			engine := &fakeEngine{}
-			w := postHold(engine, "key-1", `{"voyageId":"`+voyageID+`","cabins":[{"cabinClassId":"`+cabinClassID+
-				`","cabins":1}],"treks":`+tt.treks+`}`)
+			w := postHold(engine, "key-1", `{"voyageId":"`+voyageID+`","currency":"EUR","cabins":[{"cabinClassId":"`+
+				cabinClassID+`","cabins":1}],"treks":`+tt.treks+`}`)
 			if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "treks") {
 				t.Errorf("got %d %s, want 400 naming treks", w.Code, w.Body)
 			}

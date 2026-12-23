@@ -1,4 +1,5 @@
-// PlaceHold: claims cabins and trek places on one voyage for a while, all or nothing (ADR 0012, ADR 0019).
+// PlaceHold: claims cabins and trek places on one voyage for a while, all or nothing (ADR 0012, ADR 0019), at
+// today's prices (ADR 0020).
 
 package inventory
 
@@ -16,6 +17,7 @@ import (
 	"github.com/przemekulik/boldly/engine/internal/audit"
 	"github.com/przemekulik/boldly/engine/internal/db"
 	"github.com/przemekulik/boldly/engine/internal/outbox"
+	"github.com/przemekulik/boldly/engine/internal/pricing"
 	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 	"github.com/przemekulik/boldly/internal/caller"
 )
@@ -71,6 +73,7 @@ func (s *Service) placeHold(ctx context.Context, c caller.Caller, in holdInput) 
 		CustomerID:     c.CustomerID,
 		VoyageID:       in.voyageID,
 		IdempotencyKey: in.key,
+		Currency:       in.currency,
 		TtlSeconds:     s.holdTTL.Seconds(),
 	})
 	if errors.Is(err, pgx.ErrNoRows) { // the key was used before (InsertHold in engine/queries/inventory.sql)
@@ -116,9 +119,16 @@ func (s *Service) placeHold(ctx context.Context, c caller.Caller, in holdInput) 
 		return nil, s.errs.Reject(ctx, err.Error(), err)
 	}
 
+	// Today's prices, asked once: from here on only what the hold keeps counts (ADR 0020 rule 3).
+	prices, err := pricing.Lookup(ctx, q, in.voyageID, in.currency, classIDs, trekIDs)
+	if err != nil { // a missing price too: our mistake, and nothing is held without one
+		return nil, s.errs.Hide(ctx, err)
+	}
+	holds := priced(in, prices)
+
 	// The counters, in the claims' order (sorted by class ID): two holds wanting the same classes lock their rows
 	// in the same order, so neither can end up waiting for the other forever (a deadlock).
-	for _, cl := range in.claims {
+	for _, cl := range holds.cabins {
 		changed, err := q.ClaimCabins(ctx, db.ClaimCabinsParams{N: cl.cabins, VoyageID: in.voyageID, CabinClassID: cl.cabinClassID})
 		if err != nil {
 			return nil, s.errs.Hide(ctx, fmt.Errorf("claim cabins: %w", err))
@@ -128,14 +138,16 @@ func (s *Service) placeHold(ctx context.Context, c caller.Caller, in holdInput) 
 			return nil, connect.NewError(connect.CodeFailedPrecondition,
 				fmt.Errorf("not enough cabins left of cabin class %q", cl.cabinClassID))
 		}
-		err = q.InsertHoldCabin(ctx, db.InsertHoldCabinParams{HoldID: row.ID, CabinClassID: cl.cabinClassID, Cabins: cl.cabins})
+		err = q.InsertHoldCabin(ctx, db.InsertHoldCabinParams{
+			HoldID: row.ID, CabinClassID: cl.cabinClassID, Cabins: cl.cabins, Price: cl.price,
+		})
 		if err != nil {
 			return nil, s.errs.Hide(ctx, fmt.Errorf("insert hold cabin: %w", err))
 		}
 	}
 
 	// Always after the cabins: a fixed order between the two kinds of counters prevents deadlocks too.
-	if err := s.claimTreks(ctx, q, row.ID, in.treks); err != nil {
+	if err := s.claimTreks(ctx, q, row.ID, holds.treks); err != nil {
 		return nil, err
 	}
 
@@ -144,19 +156,34 @@ func (s *Service) placeHold(ctx context.Context, c caller.Caller, in holdInput) 
 	if err := audit.Write(ctx, q, c, "hold.place", subject); err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
-	if err := outbox.Add(ctx, q, "hold.placed", subject, newHoldPlaced(row.ID, c.CustomerID, in, row.ExpiresAt)); err != nil {
+	event := newHoldPlaced(row.ID, c.CustomerID, in.voyageID, holds, row.ExpiresAt)
+	if err := outbox.Add(ctx, q, "hold.placed", subject, event); err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
 
 	if err := tx.Commit(ctx); err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("commit: %w", err))
 	}
-	return toHold(row.ID, in.voyageID, in.claims, in.treks, row.ExpiresAt, inventoryv1.HoldStatus_HOLD_STATUS_ACTIVE), nil
+	return toHold(row.ID, in.voyageID, holds, row.ExpiresAt, inventoryv1.HoldStatus_HOLD_STATUS_ACTIVE), nil
+}
+
+// priced puts each claim together with its price. pricing.Lookup made sure that every one has a price.
+func priced(in holdInput, prices pricing.Prices) contents {
+	c := contents{
+		currency: in.currency, cabins: make([]heldCabins, len(in.claims)), treks: make([]heldTrek, len(in.treks)),
+	}
+	for i, cl := range in.claims {
+		c.cabins[i] = heldCabins{claim: cl, price: prices.Cabins[cl.cabinClassID]}
+	}
+	for i, t := range in.treks {
+		c.treks[i] = heldTrek{trekClaim: t, price: prices.Treks[t.trekID]}
+	}
+	return c
 }
 
 // claimTreks claims the places of a hold whose cabins are already saved, because they decide how many places it may
 // have on one trek. Every error it returns is ready for the client.
-func (s *Service) claimTreks(ctx context.Context, q *db.Queries, holdID string, treks []trekClaim) error {
+func (s *Service) claimTreks(ctx context.Context, q *db.Queries, holdID string, treks []heldTrek) error {
 	if len(treks) == 0 {
 		return nil
 	}
@@ -177,7 +204,9 @@ func (s *Service) claimTreks(ctx context.Context, q *db.Queries, holdID string, 
 			return connect.NewError(connect.CodeFailedPrecondition,
 				fmt.Errorf("not enough places left on trek %q", t.trekID))
 		}
-		err = q.InsertHoldTrek(ctx, db.InsertHoldTrekParams{HoldID: holdID, TrekID: t.trekID, Places: t.places})
+		err = q.InsertHoldTrek(ctx, db.InsertHoldTrekParams{
+			HoldID: holdID, TrekID: t.trekID, Places: t.places, Price: t.price,
+		})
 		if err != nil {
 			return s.errs.Hide(ctx, fmt.Errorf("insert hold trek: %w", err))
 		}
@@ -203,35 +232,47 @@ func (s *Service) replay(ctx context.Context, q *db.Queries, c caller.Caller, in
 	if err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("get hold by key: %w", err))
 	}
-	claims, err := readClaims(ctx, q, first.ID)
-	if err != nil {
-		return nil, s.errs.Hide(ctx, err)
-	}
-	treks, err := readTreks(ctx, q, first.ID)
+	holds, err := readContents(ctx, q, first.ID, first.Currency)
 	if err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
 
 	// The saved lists and the request's are sorted by ID (the queries' ORDER BY and readPlaceHold), so equal requests
-	// give equal lists.
-	if first.VoyageID != in.voyageID || !slices.Equal(claims, in.claims) || !slices.Equal(treks, in.treks) {
+	// give equal lists. Prices are not compared: they are ours, not the request's, and may have changed since.
+	sameCabins := slices.EqualFunc(holds.cabins, in.claims, func(h heldCabins, c claim) bool { return h.claim == c })
+	sameTreks := slices.EqualFunc(holds.treks, in.treks, func(h heldTrek, t trekClaim) bool { return h.trekClaim == t })
+	if first.VoyageID != in.voyageID || first.Currency != in.currency || !sameCabins || !sameTreks {
 		return nil, connect.NewError(connect.CodeAlreadyExists,
 			errors.New("idempotency_key was already used for a different request"))
 	}
 	status := visibleStatus(first.Status, first.Expired)
-	return toHold(first.ID, first.VoyageID, claims, treks, first.ExpiresAt, status), nil
+	return toHold(first.ID, first.VoyageID, holds, first.ExpiresAt, status), nil
 }
 
 // holdPlaced is the content of a hold.placed event as the outbox stores it. The outbox is the engine's own record;
 // which fields each subscriber gets, the customer ID included, is decided when events are published (ADR 0013,
 // phase 8). The json tags give the field names in the event.
 type holdPlaced struct {
-	HoldID     string            `json:"holdId"`
-	CustomerID string            `json:"customerId"`
-	VoyageID   string            `json:"voyageId"`
-	Cabins     []holdEventCabins `json:"cabins"`
-	Treks      []holdEventTrek   `json:"treks"` // [] if none
-	ExpiresAt  time.Time         `json:"expiresAt"`
+	HoldID     string             `json:"holdId"`
+	CustomerID string             `json:"customerId"`
+	VoyageID   string             `json:"voyageId"`
+	Currency   string             `json:"currency"` // of the prices below
+	Cabins     []holdPlacedCabins `json:"cabins"`
+	Treks      []holdPlacedTrek   `json:"treks"` // [] if none
+	ExpiresAt  time.Time          `json:"expiresAt"`
+}
+
+// holdPlacedCabins is one cabin class in hold.placed, with the price of one cabin in hundredths. In the JSON, the
+// embedded struct's fields stand next to price.
+type holdPlacedCabins struct {
+	holdEventCabins
+	Price int64 `json:"price"`
+}
+
+// holdPlacedTrek is the places on one trek in hold.placed, with the price of one place in hundredths.
+type holdPlacedTrek struct {
+	holdEventTrek
+	Price int64 `json:"price"`
 }
 
 // holdEventCabins is one cabin class in a hold event (hold.placed, hold.released).
@@ -246,16 +287,17 @@ type holdEventTrek struct {
 	Places int32  `json:"places"`
 }
 
-func newHoldPlaced(holdID, customerID string, in holdInput, expiresAt time.Time) holdPlaced {
-	cabins := make([]holdEventCabins, len(in.claims))
-	for i, cl := range in.claims {
-		cabins[i] = holdEventCabins{CabinClassID: cl.cabinClassID, Cabins: cl.cabins}
+func newHoldPlaced(holdID, customerID, voyageID string, holds contents, expiresAt time.Time) holdPlaced {
+	cabins := make([]holdPlacedCabins, len(holds.cabins))
+	for i, c := range holds.cabins {
+		cabins[i] = holdPlacedCabins{holdEventCabins{CabinClassID: c.cabinClassID, Cabins: c.cabins}, c.price}
 	}
-	treks := make([]holdEventTrek, len(in.treks))
-	for i, t := range in.treks {
-		treks[i] = holdEventTrek{TrekID: t.trekID, Places: t.places}
+	treks := make([]holdPlacedTrek, len(holds.treks))
+	for i, t := range holds.treks {
+		treks[i] = holdPlacedTrek{holdEventTrek{TrekID: t.trekID, Places: t.places}, t.price}
 	}
 	return holdPlaced{
-		HoldID: holdID, CustomerID: customerID, VoyageID: in.voyageID, Cabins: cabins, Treks: treks, ExpiresAt: expiresAt,
+		HoldID: holdID, CustomerID: customerID, VoyageID: voyageID,
+		Currency: holds.currency, Cabins: cabins, Treks: treks, ExpiresAt: expiresAt,
 	}
 }

@@ -123,10 +123,11 @@ func TestHoldTrekLines(t *testing.T) {
 		lines    string // VALUES for hold_trek, with $1 for the hold's ID
 		wantCode string // Postgres error code; "" for accepted
 	}{
-		{name: "two treks are accepted", lines: "($1, '" + spacewalk + "', 2), ($1, '" + observatory + "', 1)"},
+		{name: "two treks are accepted", lines: "($1, '" + spacewalk + "', 2, 100), ($1, '" + observatory + "', 1, 100)"},
 		{name: "the same trek twice is refused", wantCode: "23505",
-			lines: "($1, '" + spacewalk + "', 1), ($1, '" + spacewalk + "', 1)"},
-		{name: "0 places is refused", lines: "($1, '" + spacewalk + "', 0)", wantCode: "23514"},
+			lines: "($1, '" + spacewalk + "', 1, 100), ($1, '" + spacewalk + "', 1, 100)"},
+		{name: "0 places is refused", lines: "($1, '" + spacewalk + "', 0, 100)", wantCode: "23514"},
+		{name: "price of 0 is refused", lines: "($1, '" + spacewalk + "', 1, 0)", wantCode: "23514"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -135,7 +136,7 @@ func TestHoldTrekLines(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = pool.Exec(t.Context(), "INSERT INTO hold_trek (hold_id, trek_id, places) VALUES "+tt.lines, id)
+			_, err = pool.Exec(t.Context(), "INSERT INTO hold_trek (hold_id, trek_id, places, price) VALUES "+tt.lines, id)
 			if got := pgCode(err); got != tt.wantCode || (err != nil && got == "") {
 				t.Errorf("got %v, want code %q", err, tt.wantCode)
 			}

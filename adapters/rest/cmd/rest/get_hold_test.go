@@ -16,18 +16,25 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
+	pricingv1 "github.com/przemekulik/boldly/gen/go/boldly/pricing/v1"
 	"github.com/przemekulik/boldly/internal/caller"
 )
 
 const holdID = "0193f6a1-0000-7000-8000-000000000001"
+
+// euros is an amount as the engine sends it, given in whole euros.
+func euros(whole int64) *pricingv1.Money {
+	return &pricingv1.Money{Currency: pricingv1.Currency_CURRENCY_EUR, Amount: whole * 100}
+}
 
 // engineHold is an active hold on 1 cabin and 2 places on a trek as the engine sends it.
 func engineHold() *inventoryv1.Hold {
 	return &inventoryv1.Hold{
 		Id:           holdID,
 		VoyageId:     voyageID,
-		Cabins:       []*inventoryv1.CabinClaim{{CabinClassId: cabinClassID, Cabins: 1}},
-		Treks:        []*inventoryv1.TrekClaim{{TrekId: trekID, Places: 2}},
+		Cabins:       []*inventoryv1.HeldCabins{{CabinClassId: cabinClassID, Cabins: 1, Price: euros(7500)}},
+		Treks:        []*inventoryv1.HeldTrek{{TrekId: trekID, Places: 2, Price: euros(300)}},
+		Total:        euros(8100),
 		ExpiresAt:    timestamppb.New(time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)),
 		ExpiresAtGsd: "3026.976",
 		Status:       inventoryv1.HoldStatus_HOLD_STATUS_ACTIVE,
@@ -49,9 +56,12 @@ func TestGetHoldGives200WithHoldAndPassesIDOn(t *testing.T) {
 	w := getHold(engine, holdID)
 
 	// The whole answer, so a field that goes missing shows up.
-	want := `{"cabins":[{"cabinClassId":"` + cabinClassID + `","cabins":1}],"expiresAt":"2026-12-23T12:00:00Z",` +
+	want := `{"cabins":[{"cabinClassId":"` + cabinClassID + `","cabins":1,` +
+		`"price":{"amount":750000,"currency":"EUR"}}],"expiresAt":"2026-12-23T12:00:00Z",` +
 		`"expiresAtGsd":"3026.976","id":"` + holdID + `","status":"active",` +
-		`"treks":[{"places":2,"trekId":"` + trekID + `"}],"voyageId":"` + voyageID + `"}`
+		`"total":{"amount":810000,"currency":"EUR"},` +
+		`"treks":[{"places":2,"price":{"amount":30000,"currency":"EUR"},"trekId":"` + trekID + `"}],` +
+		`"voyageId":"` + voyageID + `"}`
 	if got := strings.TrimSpace(w.Body.String()); w.Code != http.StatusOK || got != want {
 		t.Errorf("got %d %s, want 200 %s", w.Code, got, want)
 	}
@@ -60,11 +70,25 @@ func TestGetHoldGives200WithHoldAndPassesIDOn(t *testing.T) {
 	}
 }
 
-func TestGetHoldWithBrokenTrekIDGives500(t *testing.T) {
-	hold := engineHold()
-	hold.Treks[0].TrekId = "spacewalk"
-	if w := getHold(&fakeEngine{hold: hold}, holdID); w.Code != http.StatusInternalServerError {
-		t.Errorf("got %d %s, want 500", w.Code, w.Body)
+// What the REST API can't show is our fault: 500, never a hold with a wrong or missing price.
+func TestGetHoldTheAPICannotShowGives500(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(*inventoryv1.Hold) // breaks a good hold
+	}{
+		{"broken trek id", func(h *inventoryv1.Hold) { h.Treks[0].TrekId = "spacewalk" }},
+		{"cabins without a price", func(h *inventoryv1.Hold) { h.Cabins[0].Price = nil }},
+		{"trek without a price", func(h *inventoryv1.Hold) { h.Treks[0].Price = nil }},
+		{"no total", func(h *inventoryv1.Hold) { h.Total = nil }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hold := engineHold()
+			tt.change(hold)
+			if w := getHold(&fakeEngine{hold: hold}, holdID); w.Code != http.StatusInternalServerError {
+				t.Errorf("got %d %s, want 500", w.Code, w.Body)
+			}
+		})
 	}
 }
 

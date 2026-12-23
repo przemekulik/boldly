@@ -47,7 +47,9 @@ func TestClaimCabinsTakesOnlyWhatIsLeft(t *testing.T) {
 
 func TestInsertHoldWithUsedKeyGivesNoRow(t *testing.T) {
 	q := db.New(testdb.New(t, testdb.Seeded))
-	params := db.InsertHoldParams{CustomerID: elena, VoyageID: tauCeti, IdempotencyKey: "key-1", TtlSeconds: 900}
+	params := db.InsertHoldParams{
+		CustomerID: elena, VoyageID: tauCeti, IdempotencyKey: "key-1", Currency: "EUR", TtlSeconds: 900,
+	}
 
 	first, err := q.InsertHold(t.Context(), params)
 	if err != nil {
@@ -80,8 +82,8 @@ func insertHoldExpiring(t *testing.T, pool *pgxpool.Pool, key, status, in string
 	t.Helper()
 	var id string
 	err := pool.QueryRow(t.Context(), `INSERT INTO hold
-		(customer_id, voyage_id, idempotency_key, status, created_at, expires_at)
-		VALUES ($1, $2, $3, $4, now() - interval '1 hour', now() + $5::interval) RETURNING id`,
+		(customer_id, voyage_id, idempotency_key, status, currency, created_at, expires_at)
+		VALUES ($1, $2, $3, $4, 'EUR', now() - interval '1 hour', now() + $5::interval) RETURNING id`,
 		elena, tauCeti, key, status, in).Scan(&id)
 	if err != nil {
 		t.Fatal(err)

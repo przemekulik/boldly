@@ -143,21 +143,33 @@ func toHold(h *inventoryv1.Hold) (api.Hold, error) {
 	if !status.Valid() {
 		return api.Hold{}, fmt.Errorf("hold %s has status %s, which the REST API doesn't know", id, h.GetStatus())
 	}
-	cabins := make([]api.CabinClaim, len(h.GetCabins()))
+	cabins := make([]api.HeldCabins, len(h.GetCabins()))
 	for i, c := range h.GetCabins() {
 		classID, err := uuid.Parse(c.GetCabinClassId())
 		if err != nil {
 			return api.Hold{}, fmt.Errorf("cabin class id %q: %w", c.GetCabinClassId(), err)
 		}
-		cabins[i] = api.CabinClaim{CabinClassId: classID, Cabins: c.GetCabins()}
+		price, err := toMoney(c.GetPrice())
+		if err != nil {
+			return api.Hold{}, fmt.Errorf("price of cabin class %s: %w", classID, err)
+		}
+		cabins[i] = api.HeldCabins{CabinClassId: classID, Cabins: c.GetCabins(), Price: price}
 	}
-	treks := make([]api.TrekClaim, len(h.GetTreks())) // never nil, so none gives [] in the JSON, not null
+	treks := make([]api.HeldTrek, len(h.GetTreks())) // never nil, so none gives [] in the JSON, not null
 	for i, t := range h.GetTreks() {
 		trekID, err := uuid.Parse(t.GetTrekId())
 		if err != nil {
 			return api.Hold{}, fmt.Errorf("trek id %q: %w", t.GetTrekId(), err)
 		}
-		treks[i] = api.TrekClaim{TrekId: trekID, Places: t.GetPlaces()}
+		price, err := toMoney(t.GetPrice())
+		if err != nil {
+			return api.Hold{}, fmt.Errorf("price of trek %s: %w", trekID, err)
+		}
+		treks[i] = api.HeldTrek{TrekId: trekID, Places: t.GetPlaces(), Price: price}
+	}
+	total, err := toMoney(h.GetTotal())
+	if err != nil {
+		return api.Hold{}, fmt.Errorf("total of hold %s: %w", id, err)
 	}
 	return api.Hold{
 		Id:           id,
@@ -165,6 +177,7 @@ func toHold(h *inventoryv1.Hold) (api.Hold, error) {
 		VoyageId:     voyageID,
 		Cabins:       cabins,
 		Treks:        treks,
+		Total:        total,
 		ExpiresAt:    h.GetExpiresAt().AsTime(),
 		ExpiresAtGsd: h.GetExpiresAtGsd(),
 	}, nil

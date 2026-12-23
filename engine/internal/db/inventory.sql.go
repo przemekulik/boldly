@@ -146,7 +146,7 @@ func (q *Queries) CountVoyageTreks(ctx context.Context, arg CountVoyageTreksPara
 }
 
 const getHold = `-- name: GetHold :one
-SELECT id, voyage_id, status, expires_at, (expires_at <= now())::bool AS expired FROM hold
+SELECT id, voyage_id, status, currency, expires_at, (expires_at <= now())::bool AS expired FROM hold
 WHERE id = $1 AND customer_id = $2
 `
 
@@ -159,6 +159,7 @@ type GetHoldRow struct {
 	ID        string
 	VoyageID  string
 	Status    string
+	Currency  string
 	ExpiresAt time.Time
 	Expired   bool
 }
@@ -172,6 +173,7 @@ func (q *Queries) GetHold(ctx context.Context, arg GetHoldParams) (GetHoldRow, e
 		&i.ID,
 		&i.VoyageID,
 		&i.Status,
+		&i.Currency,
 		&i.ExpiresAt,
 		&i.Expired,
 	)
@@ -179,7 +181,7 @@ func (q *Queries) GetHold(ctx context.Context, arg GetHoldParams) (GetHoldRow, e
 }
 
 const getHoldByKey = `-- name: GetHoldByKey :one
-SELECT id, voyage_id, status, expires_at, (expires_at <= now())::bool AS expired FROM hold
+SELECT id, voyage_id, status, currency, expires_at, (expires_at <= now())::bool AS expired FROM hold
 WHERE customer_id = $1 AND idempotency_key = $2
 `
 
@@ -192,6 +194,7 @@ type GetHoldByKeyRow struct {
 	ID        string
 	VoyageID  string
 	Status    string
+	Currency  string
 	ExpiresAt time.Time
 	Expired   bool
 }
@@ -204,6 +207,7 @@ func (q *Queries) GetHoldByKey(ctx context.Context, arg GetHoldByKeyParams) (Get
 		&i.ID,
 		&i.VoyageID,
 		&i.Status,
+		&i.Currency,
 		&i.ExpiresAt,
 		&i.Expired,
 	)
@@ -230,9 +234,9 @@ func (q *Queries) GetVoyageForHold(ctx context.Context, id string) (GetVoyageFor
 }
 
 const insertHold = `-- name: InsertHold :one
-INSERT INTO hold (customer_id, voyage_id, idempotency_key, expires_at)
-VALUES ($1, $2, $3,
-        now() + make_interval(secs => $4::float8))
+INSERT INTO hold (customer_id, voyage_id, idempotency_key, currency, expires_at)
+VALUES ($1, $2, $3, $4,
+        now() + make_interval(secs => $5::float8))
 ON CONFLICT (customer_id, idempotency_key) DO NOTHING
 RETURNING id, expires_at
 `
@@ -241,6 +245,7 @@ type InsertHoldParams struct {
 	CustomerID     string
 	VoyageID       string
 	IdempotencyKey string
+	Currency       string
 	TtlSeconds     float64
 }
 
@@ -257,6 +262,7 @@ func (q *Queries) InsertHold(ctx context.Context, arg InsertHoldParams) (InsertH
 		arg.CustomerID,
 		arg.VoyageID,
 		arg.IdempotencyKey,
+		arg.Currency,
 		arg.TtlSeconds,
 	)
 	var i InsertHoldRow
@@ -265,44 +271,59 @@ func (q *Queries) InsertHold(ctx context.Context, arg InsertHoldParams) (InsertH
 }
 
 const insertHoldCabin = `-- name: InsertHoldCabin :exec
-INSERT INTO hold_cabin (hold_id, cabin_class_id, cabins)
-VALUES ($1, $2, $3)
+INSERT INTO hold_cabin (hold_id, cabin_class_id, cabins, price)
+VALUES ($1, $2, $3, $4)
 `
 
 type InsertHoldCabinParams struct {
 	HoldID       string
 	CabinClassID string
 	Cabins       int32
+	Price        int64
 }
 
+// price is the price of one cabin.
 func (q *Queries) InsertHoldCabin(ctx context.Context, arg InsertHoldCabinParams) error {
-	_, err := q.db.Exec(ctx, insertHoldCabin, arg.HoldID, arg.CabinClassID, arg.Cabins)
+	_, err := q.db.Exec(ctx, insertHoldCabin,
+		arg.HoldID,
+		arg.CabinClassID,
+		arg.Cabins,
+		arg.Price,
+	)
 	return err
 }
 
 const insertHoldTrek = `-- name: InsertHoldTrek :exec
-INSERT INTO hold_trek (hold_id, trek_id, places)
-VALUES ($1, $2, $3)
+INSERT INTO hold_trek (hold_id, trek_id, places, price)
+VALUES ($1, $2, $3, $4)
 `
 
 type InsertHoldTrekParams struct {
 	HoldID string
 	TrekID string
 	Places int32
+	Price  int64
 }
 
+// price is the price of one place.
 func (q *Queries) InsertHoldTrek(ctx context.Context, arg InsertHoldTrekParams) error {
-	_, err := q.db.Exec(ctx, insertHoldTrek, arg.HoldID, arg.TrekID, arg.Places)
+	_, err := q.db.Exec(ctx, insertHoldTrek,
+		arg.HoldID,
+		arg.TrekID,
+		arg.Places,
+		arg.Price,
+	)
 	return err
 }
 
 const listHoldCabins = `-- name: ListHoldCabins :many
-SELECT cabin_class_id, cabins FROM hold_cabin WHERE hold_id = $1 ORDER BY cabin_class_id
+SELECT cabin_class_id, cabins, price FROM hold_cabin WHERE hold_id = $1 ORDER BY cabin_class_id
 `
 
 type ListHoldCabinsRow struct {
 	CabinClassID string
 	Cabins       int32
+	Price        int64
 }
 
 // The cabins a hold claims, one row per cabin class.
@@ -315,7 +336,7 @@ func (q *Queries) ListHoldCabins(ctx context.Context, holdID string) ([]ListHold
 	var items []ListHoldCabinsRow
 	for rows.Next() {
 		var i ListHoldCabinsRow
-		if err := rows.Scan(&i.CabinClassID, &i.Cabins); err != nil {
+		if err := rows.Scan(&i.CabinClassID, &i.Cabins, &i.Price); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -327,12 +348,13 @@ func (q *Queries) ListHoldCabins(ctx context.Context, holdID string) ([]ListHold
 }
 
 const listHoldTreks = `-- name: ListHoldTreks :many
-SELECT trek_id, places FROM hold_trek WHERE hold_id = $1 ORDER BY trek_id
+SELECT trek_id, places, price FROM hold_trek WHERE hold_id = $1 ORDER BY trek_id
 `
 
 type ListHoldTreksRow struct {
 	TrekID string
 	Places int32
+	Price  int64
 }
 
 // The trek places a hold claims, one row per trek.
@@ -345,7 +367,7 @@ func (q *Queries) ListHoldTreks(ctx context.Context, holdID string) ([]ListHoldT
 	var items []ListHoldTreksRow
 	for rows.Next() {
 		var i ListHoldTreksRow
-		if err := rows.Scan(&i.TrekID, &i.Places); err != nil {
+		if err := rows.Scan(&i.TrekID, &i.Places, &i.Price); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

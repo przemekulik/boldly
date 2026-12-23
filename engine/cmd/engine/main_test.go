@@ -63,8 +63,9 @@ func TestRunReleasesExpiredHolds(t *testing.T) {
 	defer pool.Close()
 	// Elena's hold on the Tau Ceti voyage (both from the seed), expired 5 minutes ago.
 	var id string
-	err = pool.QueryRow(t.Context(), `INSERT INTO hold (customer_id, voyage_id, idempotency_key, created_at, expires_at)
-		VALUES ('00000005-0000-7000-8000-000000000001', '00000003-0000-7000-8000-000000000002', 'key-1',
+	err = pool.QueryRow(t.Context(), `INSERT INTO hold
+		(customer_id, voyage_id, idempotency_key, currency, created_at, expires_at)
+		VALUES ('00000005-0000-7000-8000-000000000001', '00000003-0000-7000-8000-000000000002', 'key-1', 'EUR',
 		        now() - interval '20 minutes', now() - interval '5 minutes') RETURNING id`).Scan(&id)
 	if err != nil {
 		t.Fatal(err)

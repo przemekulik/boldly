@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: Boldly REST API
-  version: 1.9.0
+  version: 1.10.0
   description: |
     Boldly runs expedition cruises to the frontier of space. This API lists its voyages with their treks (shore
     excursions), what is still free on each and what it costs, holds cabins and trek places for a customer while they
@@ -181,6 +181,9 @@ paths:
         all or nothing: if any class has too few cabins left, or any trek too few places, nothing is held. The hold
         expires at expiresAt, and what it held is free again soon after, unless a booking is made from it before
         (POST /v1/bookings).
+
+        The prices are fixed in the currency asked for: a booking made from this hold costs its total, even if prices
+        change in the meantime. For another currency, place another hold.
 
         Each trek can have at most as many places as the held cabins have room for guests: guestsPerCabin of each
         cabin class, times its cabins.
@@ -678,7 +681,7 @@ components:
     PlaceHoldRequest:
       description: What to hold.
       type: object
-      required: [voyageId, cabins]
+      required: [voyageId, cabins, currency]
       properties:
         voyageId:
           type: string
@@ -695,8 +698,11 @@ components:
           description: How many places on each trek of this voyage; each trek at most once. Leave it out for none.
           items:
             $ref: "#/components/schemas/TrekClaim"
+        currency:
+          $ref: "#/components/schemas/Currency"
       example:
         voyageId: "00000003-0000-7000-8000-000000000002" # Tau Ceti Frontier Expedition
+        currency: EUR
         cabins:
           - cabinClassId: "00000004-0000-7000-8000-000000000001" # Berth
             cabins: 2
@@ -741,7 +747,7 @@ components:
     Hold:
       description: Cabins and trek places kept for a customer until expiresAt.
       type: object
-      required: [id, status, voyageId, cabins, treks, expiresAt, expiresAtGsd]
+      required: [id, status, voyageId, cabins, treks, total, expiresAt, expiresAtGsd]
       properties:
         id:
           type: string
@@ -760,18 +766,56 @@ components:
           type: array
           description: The cabins held, ordered by cabin class ID.
           items:
-            $ref: "#/components/schemas/CabinClaim"
+            $ref: "#/components/schemas/HeldCabins"
         treks:
           type: array
           description: The trek places held, ordered by trek ID; empty if there are none.
           items:
-            $ref: "#/components/schemas/TrekClaim"
+            $ref: "#/components/schemas/HeldTrek"
+        total:
+          $ref: "#/components/schemas/Money"
         expiresAt:
           type: string
           format: date-time
         expiresAtGsd:
           type: string
           description: expiresAt as a Galactic Standard Date.
+
+    HeldCabins:
+      description: Held cabins of one cabin class, with the price of one cabin, fixed when the hold was placed.
+      type: object
+      required: [cabinClassId, cabins, price]
+      properties:
+        cabinClassId:
+          type: string
+          format: uuid
+          description: A cabinClasses id from the voyage's starship.
+          example: "00000004-0000-7000-8000-000000000003"
+        cabins:
+          type: integer
+          format: int32
+          minimum: 1
+          example: 1
+        price:
+          $ref: "#/components/schemas/Money"
+
+    HeldTrek:
+      description: Held places on one trek, with the price of one place, fixed when the hold was placed.
+      type: object
+      required: [trekId, places, price]
+      properties:
+        trekId:
+          type: string
+          format: uuid
+          description: A treks id from the voyage's itinerary.
+          example: "00000006-0000-7000-8000-000000000002"
+        places:
+          type: integer
+          format: int32
+          minimum: 1
+          example: 2
+        price:
+          $ref: "#/components/schemas/Money"
 
     CreateBookingRequest:
       description: Which hold to confirm, and who travels.

@@ -19,6 +19,7 @@ import (
 	"github.com/przemekulik/boldly/engine/internal/testdb"
 	bookingv1 "github.com/przemekulik/boldly/gen/go/boldly/booking/v1"
 	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
+	pricingv1 "github.com/przemekulik/boldly/gen/go/boldly/pricing/v1"
 	"github.com/przemekulik/boldly/internal/caller"
 )
 
@@ -46,6 +47,7 @@ func placeHold(t *testing.T, pool *pgxpool.Pool, key string) string {
 	res, err := svc.PlaceHold(t.Context(), withCaller(elena, &inventoryv1.PlaceHoldRequest{
 		VoyageId: tauCeti, Cabins: []*inventoryv1.CabinClaim{{CabinClassId: flagSuite, Cabins: 1}},
 		Treks: []*inventoryv1.TrekClaim{{TrekId: spacewalk, Places: 2}}, IdempotencyKey: key,
+		Currency: pricingv1.Currency_CURRENCY_EUR,
 	}))
 	if err != nil {
 		t.Fatal(err)

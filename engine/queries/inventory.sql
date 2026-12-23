@@ -42,26 +42,26 @@ WHERE t.voyage_id = sqlc.arg(voyage_id) AND t.id = ANY (sqlc.arg(trek_ids)::uuid
 -- Adds the hold, expiring ttl_seconds from now. If this customer already used the key, adds nothing and returns no
 -- row: the key belongs to an earlier action. When that earlier action is still in another transaction, Postgres
 -- waits for it to finish before deciding, so two tries at once can't both get in.
-INSERT INTO hold (customer_id, voyage_id, idempotency_key, expires_at)
-VALUES (sqlc.arg(customer_id), sqlc.arg(voyage_id), sqlc.arg(idempotency_key),
+INSERT INTO hold (customer_id, voyage_id, idempotency_key, currency, expires_at)
+VALUES (sqlc.arg(customer_id), sqlc.arg(voyage_id), sqlc.arg(idempotency_key), sqlc.arg(currency),
         now() + make_interval(secs => sqlc.arg(ttl_seconds)::float8))
 ON CONFLICT (customer_id, idempotency_key) DO NOTHING
 RETURNING id, expires_at;
 
 -- name: GetHoldByKey :one
 -- The hold an earlier try with this key made, to compare it with a retry.
-SELECT id, voyage_id, status, expires_at, (expires_at <= now())::bool AS expired FROM hold
+SELECT id, voyage_id, status, currency, expires_at, (expires_at <= now())::bool AS expired FROM hold
 WHERE customer_id = sqlc.arg(customer_id) AND idempotency_key = sqlc.arg(idempotency_key);
 
 -- name: GetHold :one
 -- One hold of one customer. Another customer's hold gives no row, like one that doesn't exist. expired says whether its
 -- time is up, which the status shows only after the hold-expiry loop released it.
-SELECT id, voyage_id, status, expires_at, (expires_at <= now())::bool AS expired FROM hold
+SELECT id, voyage_id, status, currency, expires_at, (expires_at <= now())::bool AS expired FROM hold
 WHERE id = sqlc.arg(id) AND customer_id = sqlc.arg(customer_id);
 
 -- name: ListHoldCabins :many
 -- The cabins a hold claims, one row per cabin class.
-SELECT cabin_class_id, cabins FROM hold_cabin WHERE hold_id = sqlc.arg(hold_id) ORDER BY cabin_class_id;
+SELECT cabin_class_id, cabins, price FROM hold_cabin WHERE hold_id = sqlc.arg(hold_id) ORDER BY cabin_class_id;
 
 -- name: ClaimCabins :execrows
 -- Holds n more cabins of one class, only if that many are left. Returns 1 if it did, 0 if there wasn't room.
@@ -72,8 +72,9 @@ WHERE voyage_id = sqlc.arg(voyage_id) AND cabin_class_id = sqlc.arg(cabin_class_
   AND capacity - held - booked >= sqlc.arg(n)::int;
 
 -- name: InsertHoldCabin :exec
-INSERT INTO hold_cabin (hold_id, cabin_class_id, cabins)
-VALUES (sqlc.arg(hold_id), sqlc.arg(cabin_class_id), sqlc.arg(cabins));
+-- price is the price of one cabin.
+INSERT INTO hold_cabin (hold_id, cabin_class_id, cabins, price)
+VALUES (sqlc.arg(hold_id), sqlc.arg(cabin_class_id), sqlc.arg(cabins), sqlc.arg(price));
 
 -- name: CountHoldGuestRoom :one
 -- How many guests the hold's cabins have room for: the most places it may claim on one trek (ADR 0019 rule 5).
@@ -89,12 +90,13 @@ UPDATE trek_inventory SET held = held + sqlc.arg(n)::int
 WHERE trek_id = sqlc.arg(trek_id) AND capacity - held - booked >= sqlc.arg(n)::int;
 
 -- name: InsertHoldTrek :exec
-INSERT INTO hold_trek (hold_id, trek_id, places)
-VALUES (sqlc.arg(hold_id), sqlc.arg(trek_id), sqlc.arg(places));
+-- price is the price of one place.
+INSERT INTO hold_trek (hold_id, trek_id, places, price)
+VALUES (sqlc.arg(hold_id), sqlc.arg(trek_id), sqlc.arg(places), sqlc.arg(price));
 
 -- name: ListHoldTreks :many
 -- The trek places a hold claims, one row per trek.
-SELECT trek_id, places FROM hold_trek WHERE hold_id = sqlc.arg(hold_id) ORDER BY trek_id;
+SELECT trek_id, places, price FROM hold_trek WHERE hold_id = sqlc.arg(hold_id) ORDER BY trek_id;
 
 -- Releasing expired holds (ADR 0012 rule 2). The hold-expiry loop runs these in one transaction per hold, in this
 -- order, with ListHoldCabins and ListHoldTreks after the first.

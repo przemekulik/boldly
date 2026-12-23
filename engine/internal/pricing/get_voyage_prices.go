@@ -55,7 +55,7 @@ func (s *Service) GetVoyagePrices(
 			last++
 		}
 		entry := res.CabinClasses[last]
-		entry.Fares = append(entry.Fares, toMoney(r.Currency, r.Amount))
+		entry.Fares = append(entry.Fares, ToMoney(r.Currency, r.Amount))
 	}
 	for _, r := range trekRows {
 		last := len(res.Treks) - 1
@@ -64,16 +64,7 @@ func (s *Service) GetVoyagePrices(
 			last++
 		}
 		entry := res.Treks[last]
-		entry.Prices = append(entry.Prices, toMoney(r.Currency, r.Amount))
+		entry.Prices = append(entry.Prices, ToMoney(r.Currency, r.Amount))
 	}
 	return connect.NewResponse(res), nil
-}
-
-// toMoney builds an amount as the contract describes it, from a price table's columns.
-func toMoney(currency string, amount int64) *pricingv1.Money {
-	return &pricingv1.Money{
-		// "EUR" → CURRENCY_EUR; a currency the contract doesn't know becomes UNSPECIFIED (0).
-		Currency: pricingv1.Currency(pricingv1.Currency_value["CURRENCY_"+currency]),
-		Amount:   amount,
-	}
 }

@@ -4,6 +4,7 @@ syntax = "proto3";
 // classes, treks) are referred to by ID only; their names come from the catalog.
 package boldly.inventory.v1;
 
+import "boldly/pricing/v1/pricing.proto";
 import "google/protobuf/timestamp.proto";
 
 // Public: what can still be booked, and holding it (ADR 0005: no suffix for public services).
@@ -68,6 +69,8 @@ message PlaceHoldRequest {
   // Optional; each trek at most once, all of them on this voyage. No more places on one trek than the cabins above have
   // room for guests (ADR 0019 rule 5).
   repeated TrekClaim treks = 4;
+  // Required: what the customer wants to pay in. The hold's prices are fixed in it (ADR 0020).
+  boldly.pricing.v1.Currency currency = 5;
 }
 
 message PlaceHoldResponse {
@@ -86,13 +89,15 @@ message GetHoldResponse {
 message Hold {
   string id = 1;
   string voyage_id = 2;
-  repeated CabinClaim cabins = 3;
+  repeated HeldCabins cabins = 3;
   google.protobuf.Timestamp expires_at = 4;
   // expires_at as a Galactic Standard Date.
   string expires_at_gsd = 5;
   HoldStatus status = 6;
   // Empty if the hold has no treks.
-  repeated TrekClaim treks = 7;
+  repeated HeldTrek treks = 7;
+  // What everything held costs together.
+  boldly.pricing.v1.Money total = 8;
 }
 
 enum HoldStatus {
@@ -106,7 +111,25 @@ enum HoldStatus {
   HOLD_STATUS_CONFIRMED = 3;
 }
 
-// Some cabins of one class.
+// Some held cabins of one class.
+message HeldCabins {
+  // A CabinClass id from the catalog.
+  string cabin_class_id = 1;
+  int32 cabins = 2;
+  // The price of one cabin, fixed when the hold was placed.
+  boldly.pricing.v1.Money price = 3;
+}
+
+// Some held places on one trek.
+message HeldTrek {
+  // A Trek id from the catalog.
+  string trek_id = 1;
+  int32 places = 2;
+  // The price of one place, fixed when the hold was placed.
+  boldly.pricing.v1.Money price = 3;
+}
+
+// Some cabins of one class, to be held.
 message CabinClaim {
   // A CabinClass id from the catalog.
   string cabin_class_id = 1;
@@ -114,7 +137,7 @@ message CabinClaim {
   int32 cabins = 2;
 }
 
-// Some places on one trek.
+// Some places on one trek, to be held.
 message TrekClaim {
   // A Trek id from the catalog.
   string trek_id = 1;

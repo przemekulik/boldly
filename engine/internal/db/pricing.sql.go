@@ -9,6 +9,80 @@ import (
 	"context"
 )
 
+const listFaresIn = `-- name: ListFaresIn :many
+SELECT cabin_class_id, amount FROM fare
+WHERE voyage_id = $1 AND currency = $2
+  AND cabin_class_id = ANY ($3::uuid[])
+`
+
+type ListFaresInParams struct {
+	VoyageID      string
+	Currency      string
+	CabinClassIds []string
+}
+
+type ListFaresInRow struct {
+	CabinClassID string
+	Amount       int64
+}
+
+// The fares of some cabin classes of one voyage, in one currency.
+func (q *Queries) ListFaresIn(ctx context.Context, arg ListFaresInParams) ([]ListFaresInRow, error) {
+	rows, err := q.db.Query(ctx, listFaresIn, arg.VoyageID, arg.Currency, arg.CabinClassIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFaresInRow
+	for rows.Next() {
+		var i ListFaresInRow
+		if err := rows.Scan(&i.CabinClassID, &i.Amount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTrekPricesIn = `-- name: ListTrekPricesIn :many
+SELECT trek_id, amount FROM trek_price
+WHERE currency = $1 AND trek_id = ANY ($2::uuid[])
+`
+
+type ListTrekPricesInParams struct {
+	Currency string
+	TrekIds  []string
+}
+
+type ListTrekPricesInRow struct {
+	TrekID string
+	Amount int64
+}
+
+// The prices of some treks, in one currency.
+func (q *Queries) ListTrekPricesIn(ctx context.Context, arg ListTrekPricesInParams) ([]ListTrekPricesInRow, error) {
+	rows, err := q.db.Query(ctx, listTrekPricesIn, arg.Currency, arg.TrekIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTrekPricesInRow
+	for rows.Next() {
+		var i ListTrekPricesInRow
+		if err := rows.Scan(&i.TrekID, &i.Amount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVoyageFares = `-- name: ListVoyageFares :many
 
 SELECT f.cabin_class_id, f.currency, f.amount

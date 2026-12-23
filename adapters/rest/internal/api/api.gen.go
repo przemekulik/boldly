@@ -247,10 +247,38 @@ type Destination struct {
 // DestinationKind Example: station
 type DestinationKind string
 
+// HeldCabins Held cabins of one cabin class, with the price of one cabin, fixed when the hold was placed.
+type HeldCabins struct {
+	// CabinClassId A cabinClasses id from the voyage's starship.
+	//
+	// Example: 00000004-0000-7000-8000-000000000003
+	CabinClassId openapi_types.UUID `json:"cabinClassId"`
+
+	// Cabins Example: 1
+	Cabins int32 `json:"cabins"`
+
+	// Price An amount of money in one currency.
+	Price Money `json:"price"`
+}
+
+// HeldTrek Held places on one trek, with the price of one place, fixed when the hold was placed.
+type HeldTrek struct {
+	// Places Example: 2
+	Places int32 `json:"places"`
+
+	// Price An amount of money in one currency.
+	Price Money `json:"price"`
+
+	// TrekId A treks id from the voyage's itinerary.
+	//
+	// Example: 00000006-0000-7000-8000-000000000002
+	TrekId openapi_types.UUID `json:"trekId"`
+}
+
 // Hold Cabins and trek places kept for a customer until expiresAt.
 type Hold struct {
 	// Cabins The cabins held, ordered by cabin class ID.
-	Cabins    []CabinClaim `json:"cabins"`
+	Cabins    []HeldCabins `json:"cabins"`
 	ExpiresAt time.Time    `json:"expiresAt"`
 
 	// ExpiresAtGsd expiresAt as a Galactic Standard Date.
@@ -261,8 +289,11 @@ type Hold struct {
 	// be confirmed any more; what it held is back on sale within a minute. confirmed: it became a booking.
 	Status HoldStatus `json:"status"`
 
+	// Total An amount of money in one currency.
+	Total Money `json:"total"`
+
 	// Treks The trek places held, ordered by trek ID; empty if there are none.
-	Treks []TrekClaim `json:"treks"`
+	Treks []HeldTrek `json:"treks"`
 
 	// VoyageId Example: 00000003-0000-7000-8000-000000000002
 	VoyageId openapi_types.UUID `json:"voyageId"`
@@ -287,10 +318,15 @@ type Money struct {
 
 // PlaceHoldRequest What to hold.
 //
-// Example: {"cabins":[{"cabinClassId":"00000004-0000-7000-8000-000000000001","cabins":2},{"cabinClassId":"00000004-0000-7000-8000-000000000003","cabins":1}],"treks":[{"places":2,"trekId":"00000006-0000-7000-8000-000000000002"}],"voyageId":"00000003-0000-7000-8000-000000000002"}
+// Example: {"cabins":[{"cabinClassId":"00000004-0000-7000-8000-000000000001","cabins":2},{"cabinClassId":"00000004-0000-7000-8000-000000000003","cabins":1}],"currency":"EUR","treks":[{"places":2,"trekId":"00000006-0000-7000-8000-000000000002"}],"voyageId":"00000003-0000-7000-8000-000000000002"}
 type PlaceHoldRequest struct {
 	// Cabins How many cabins of each cabin class; each class at most once.
 	Cabins []CabinClaim `json:"cabins"`
+
+	// Currency CRD are credits, Boldly's own currency.
+	//
+	// Example: EUR
+	Currency Currency `json:"currency"`
 
 	// Treks How many places on each trek of this voyage; each trek at most once. Leave it out for none.
 	Treks *[]TrekClaim `json:"treks,omitempty"`

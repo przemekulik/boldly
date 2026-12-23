@@ -31,6 +31,7 @@ func (s server) PlaceHold(ctx context.Context, req api.PlaceHoldRequestObject) (
 		VoyageId:       req.Body.VoyageId.String(),
 		Cabins:         cabins,
 		Treks:          treks,
+		Currency:       fromCurrency(req.Body.Currency),
 		IdempotencyKey: req.Params.IdempotencyKey,
 	}))
 	if err != nil {

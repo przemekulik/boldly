@@ -1,4 +1,5 @@
-// Integration tests for the hold tables (migration 00005): the rules Postgres itself keeps, whatever the Go code does.
+// Integration tests for the hold tables (migrations 00005 and 00012): the rules Postgres itself keeps, whatever the Go
+// code does.
 
 package inventory
 
@@ -24,8 +25,8 @@ const (
 func insertHold(t *testing.T, pool *pgxpool.Pool, customer, key string) (string, error) {
 	t.Helper()
 	var id string
-	err := pool.QueryRow(t.Context(), `INSERT INTO hold (customer_id, voyage_id, idempotency_key, expires_at)
-		VALUES ($1, $2, $3, now() + interval '15 minutes') RETURNING id`, customer, tauCeti, key).Scan(&id)
+	err := pool.QueryRow(t.Context(), `INSERT INTO hold (customer_id, voyage_id, idempotency_key, currency, expires_at)
+		VALUES ($1, $2, $3, 'EUR', now() + interval '15 minutes') RETURNING id`, customer, tauCeti, key).Scan(&id)
 	return id, err
 }
 
@@ -59,9 +60,12 @@ func TestHoldCabinLines(t *testing.T) {
 		lines    string // VALUES for hold_cabin, with $1 for the hold's ID
 		wantCode string // Postgres error code; "" for accepted
 	}{
-		{name: "two classes are accepted", lines: "($1, '" + berth + "', 2), ($1, '" + flagSuite + "', 1)"},
-		{name: "the same class twice is refused", lines: "($1, '" + berth + "', 1), ($1, '" + berth + "', 1)", wantCode: "23505"},
-		{name: "0 cabins is refused", lines: "($1, '" + berth + "', 0)", wantCode: "23514"},
+		{name: "two classes are accepted", lines: "($1, '" + berth + "', 2, 100), ($1, '" + flagSuite + "', 1, 100)"},
+		{name: "the same class twice is refused", wantCode: "23505",
+			lines: "($1, '" + berth + "', 1, 100), ($1, '" + berth + "', 1, 100)"},
+		{name: "0 cabins is refused", lines: "($1, '" + berth + "', 0, 100)", wantCode: "23514"},
+		{name: "price of 0 is refused", lines: "($1, '" + berth + "', 1, 0)", wantCode: "23514"},
+		{name: "no price is refused", lines: "($1, '" + berth + "', 1, NULL)", wantCode: "23502"}, // not_null_violation
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -70,7 +74,8 @@ func TestHoldCabinLines(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = pool.Exec(t.Context(), "INSERT INTO hold_cabin (hold_id, cabin_class_id, cabins) VALUES "+tt.lines, id)
+			_, err = pool.Exec(t.Context(),
+				"INSERT INTO hold_cabin (hold_id, cabin_class_id, cabins, price) VALUES "+tt.lines, id)
 			if got := pgCode(err); got != tt.wantCode || (err != nil && got == "") {
 				t.Errorf("got %v, want code %q", err, tt.wantCode)
 			}

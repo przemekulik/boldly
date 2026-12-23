@@ -10,6 +10,7 @@
 package inventoryv1
 
 import (
+	v1 "github.com/przemekulik/boldly/gen/go/boldly/pricing/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -296,7 +297,9 @@ type PlaceHoldRequest struct {
 	IdempotencyKey string `protobuf:"bytes,3,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Optional; each trek at most once, all of them on this voyage. No more places on one trek than the cabins above have
 	// room for guests (ADR 0019 rule 5).
-	Treks         []*TrekClaim `protobuf:"bytes,4,rep,name=treks,proto3" json:"treks,omitempty"`
+	Treks []*TrekClaim `protobuf:"bytes,4,rep,name=treks,proto3" json:"treks,omitempty"`
+	// Required: what the customer wants to pay in. The hold's prices are fixed in it (ADR 0020).
+	Currency      v1.Currency `protobuf:"varint,5,opt,name=currency,proto3,enum=boldly.pricing.v1.Currency" json:"currency,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -357,6 +360,13 @@ func (x *PlaceHoldRequest) GetTreks() []*TrekClaim {
 		return x.Treks
 	}
 	return nil
+}
+
+func (x *PlaceHoldRequest) GetCurrency() v1.Currency {
+	if x != nil {
+		return x.Currency
+	}
+	return v1.Currency(0)
 }
 
 type PlaceHoldResponse struct {
@@ -496,13 +506,15 @@ type Hold struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	VoyageId  string                 `protobuf:"bytes,2,opt,name=voyage_id,json=voyageId,proto3" json:"voyage_id,omitempty"`
-	Cabins    []*CabinClaim          `protobuf:"bytes,3,rep,name=cabins,proto3" json:"cabins,omitempty"`
+	Cabins    []*HeldCabins          `protobuf:"bytes,3,rep,name=cabins,proto3" json:"cabins,omitempty"`
 	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// expires_at as a Galactic Standard Date.
 	ExpiresAtGsd string     `protobuf:"bytes,5,opt,name=expires_at_gsd,json=expiresAtGsd,proto3" json:"expires_at_gsd,omitempty"`
 	Status       HoldStatus `protobuf:"varint,6,opt,name=status,proto3,enum=boldly.inventory.v1.HoldStatus" json:"status,omitempty"`
 	// Empty if the hold has no treks.
-	Treks         []*TrekClaim `protobuf:"bytes,7,rep,name=treks,proto3" json:"treks,omitempty"`
+	Treks []*HeldTrek `protobuf:"bytes,7,rep,name=treks,proto3" json:"treks,omitempty"`
+	// What everything held costs together.
+	Total         *v1.Money `protobuf:"bytes,8,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -551,7 +563,7 @@ func (x *Hold) GetVoyageId() string {
 	return ""
 }
 
-func (x *Hold) GetCabins() []*CabinClaim {
+func (x *Hold) GetCabins() []*HeldCabins {
 	if x != nil {
 		return x.Cabins
 	}
@@ -579,14 +591,147 @@ func (x *Hold) GetStatus() HoldStatus {
 	return HoldStatus_HOLD_STATUS_UNSPECIFIED
 }
 
-func (x *Hold) GetTreks() []*TrekClaim {
+func (x *Hold) GetTreks() []*HeldTrek {
 	if x != nil {
 		return x.Treks
 	}
 	return nil
 }
 
-// Some cabins of one class.
+func (x *Hold) GetTotal() *v1.Money {
+	if x != nil {
+		return x.Total
+	}
+	return nil
+}
+
+// Some held cabins of one class.
+type HeldCabins struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A CabinClass id from the catalog.
+	CabinClassId string `protobuf:"bytes,1,opt,name=cabin_class_id,json=cabinClassId,proto3" json:"cabin_class_id,omitempty"`
+	Cabins       int32  `protobuf:"varint,2,opt,name=cabins,proto3" json:"cabins,omitempty"`
+	// The price of one cabin, fixed when the hold was placed.
+	Price         *v1.Money `protobuf:"bytes,3,opt,name=price,proto3" json:"price,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HeldCabins) Reset() {
+	*x = HeldCabins{}
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HeldCabins) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HeldCabins) ProtoMessage() {}
+
+func (x *HeldCabins) ProtoReflect() protoreflect.Message {
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HeldCabins.ProtoReflect.Descriptor instead.
+func (*HeldCabins) Descriptor() ([]byte, []int) {
+	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *HeldCabins) GetCabinClassId() string {
+	if x != nil {
+		return x.CabinClassId
+	}
+	return ""
+}
+
+func (x *HeldCabins) GetCabins() int32 {
+	if x != nil {
+		return x.Cabins
+	}
+	return 0
+}
+
+func (x *HeldCabins) GetPrice() *v1.Money {
+	if x != nil {
+		return x.Price
+	}
+	return nil
+}
+
+// Some held places on one trek.
+type HeldTrek struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A Trek id from the catalog.
+	TrekId string `protobuf:"bytes,1,opt,name=trek_id,json=trekId,proto3" json:"trek_id,omitempty"`
+	Places int32  `protobuf:"varint,2,opt,name=places,proto3" json:"places,omitempty"`
+	// The price of one place, fixed when the hold was placed.
+	Price         *v1.Money `protobuf:"bytes,3,opt,name=price,proto3" json:"price,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HeldTrek) Reset() {
+	*x = HeldTrek{}
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HeldTrek) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HeldTrek) ProtoMessage() {}
+
+func (x *HeldTrek) ProtoReflect() protoreflect.Message {
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HeldTrek.ProtoReflect.Descriptor instead.
+func (*HeldTrek) Descriptor() ([]byte, []int) {
+	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *HeldTrek) GetTrekId() string {
+	if x != nil {
+		return x.TrekId
+	}
+	return ""
+}
+
+func (x *HeldTrek) GetPlaces() int32 {
+	if x != nil {
+		return x.Places
+	}
+	return 0
+}
+
+func (x *HeldTrek) GetPrice() *v1.Money {
+	if x != nil {
+		return x.Price
+	}
+	return nil
+}
+
+// Some cabins of one class, to be held.
 type CabinClaim struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// A CabinClass id from the catalog.
@@ -599,7 +744,7 @@ type CabinClaim struct {
 
 func (x *CabinClaim) Reset() {
 	*x = CabinClaim{}
-	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[9]
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -611,7 +756,7 @@ func (x *CabinClaim) String() string {
 func (*CabinClaim) ProtoMessage() {}
 
 func (x *CabinClaim) ProtoReflect() protoreflect.Message {
-	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[9]
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -624,7 +769,7 @@ func (x *CabinClaim) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CabinClaim.ProtoReflect.Descriptor instead.
 func (*CabinClaim) Descriptor() ([]byte, []int) {
-	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{9}
+	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CabinClaim) GetCabinClassId() string {
@@ -641,7 +786,7 @@ func (x *CabinClaim) GetCabins() int32 {
 	return 0
 }
 
-// Some places on one trek.
+// Some places on one trek, to be held.
 type TrekClaim struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// A Trek id from the catalog.
@@ -654,7 +799,7 @@ type TrekClaim struct {
 
 func (x *TrekClaim) Reset() {
 	*x = TrekClaim{}
-	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[10]
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -666,7 +811,7 @@ func (x *TrekClaim) String() string {
 func (*TrekClaim) ProtoMessage() {}
 
 func (x *TrekClaim) ProtoReflect() protoreflect.Message {
-	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[10]
+	mi := &file_boldly_inventory_v1_inventory_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -679,7 +824,7 @@ func (x *TrekClaim) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrekClaim.ProtoReflect.Descriptor instead.
 func (*TrekClaim) Descriptor() ([]byte, []int) {
-	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{10}
+	return file_boldly_inventory_v1_inventory_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *TrekClaim) GetTrekId() string {
@@ -700,7 +845,7 @@ var File_boldly_inventory_v1_inventory_proto protoreflect.FileDescriptor
 
 const file_boldly_inventory_v1_inventory_proto_rawDesc = "" +
 	"\n" +
-	"#boldly/inventory/v1/inventory.proto\x12\x13boldly.inventory.v1\x1a\x1fgoogle/protobuf/timestamp.proto\";\n" +
+	"#boldly/inventory/v1/inventory.proto\x12\x13boldly.inventory.v1\x1a\x1fboldly/pricing/v1/pricing.proto\x1a\x1fgoogle/protobuf/timestamp.proto\";\n" +
 	"\x1cGetVoyageAvailabilityRequest\x12\x1b\n" +
 	"\tvoyage_id\x18\x01 \x01(\tR\bvoyageId\"\xa9\x01\n" +
 	"\x1dGetVoyageAvailabilityResponse\x12K\n" +
@@ -713,27 +858,38 @@ const file_boldly_inventory_v1_inventory_proto_rawDesc = "" +
 	"\x10TrekAvailability\x12\x17\n" +
 	"\atrek_id\x18\x01 \x01(\tR\x06trekId\x12\x1f\n" +
 	"\vplaces_left\x18\x02 \x01(\x05R\n" +
-	"placesLeft\"\xc7\x01\n" +
+	"placesLeft\"\x80\x02\n" +
 	"\x10PlaceHoldRequest\x12\x1b\n" +
 	"\tvoyage_id\x18\x01 \x01(\tR\bvoyageId\x127\n" +
 	"\x06cabins\x18\x02 \x03(\v2\x1f.boldly.inventory.v1.CabinClaimR\x06cabins\x12'\n" +
 	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\x124\n" +
-	"\x05treks\x18\x04 \x03(\v2\x1e.boldly.inventory.v1.TrekClaimR\x05treks\"B\n" +
+	"\x05treks\x18\x04 \x03(\v2\x1e.boldly.inventory.v1.TrekClaimR\x05treks\x127\n" +
+	"\bcurrency\x18\x05 \x01(\x0e2\x1b.boldly.pricing.v1.CurrencyR\bcurrency\"B\n" +
 	"\x11PlaceHoldResponse\x12-\n" +
 	"\x04hold\x18\x01 \x01(\v2\x19.boldly.inventory.v1.HoldR\x04hold\" \n" +
 	"\x0eGetHoldRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"@\n" +
 	"\x0fGetHoldResponse\x12-\n" +
-	"\x04hold\x18\x01 \x01(\v2\x19.boldly.inventory.v1.HoldR\x04hold\"\xbc\x02\n" +
+	"\x04hold\x18\x01 \x01(\v2\x19.boldly.inventory.v1.HoldR\x04hold\"\xeb\x02\n" +
 	"\x04Hold\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tvoyage_id\x18\x02 \x01(\tR\bvoyageId\x127\n" +
-	"\x06cabins\x18\x03 \x03(\v2\x1f.boldly.inventory.v1.CabinClaimR\x06cabins\x129\n" +
+	"\x06cabins\x18\x03 \x03(\v2\x1f.boldly.inventory.v1.HeldCabinsR\x06cabins\x129\n" +
 	"\n" +
 	"expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12$\n" +
 	"\x0eexpires_at_gsd\x18\x05 \x01(\tR\fexpiresAtGsd\x127\n" +
-	"\x06status\x18\x06 \x01(\x0e2\x1f.boldly.inventory.v1.HoldStatusR\x06status\x124\n" +
-	"\x05treks\x18\a \x03(\v2\x1e.boldly.inventory.v1.TrekClaimR\x05treks\"J\n" +
+	"\x06status\x18\x06 \x01(\x0e2\x1f.boldly.inventory.v1.HoldStatusR\x06status\x123\n" +
+	"\x05treks\x18\a \x03(\v2\x1d.boldly.inventory.v1.HeldTrekR\x05treks\x12.\n" +
+	"\x05total\x18\b \x01(\v2\x18.boldly.pricing.v1.MoneyR\x05total\"z\n" +
+	"\n" +
+	"HeldCabins\x12$\n" +
+	"\x0ecabin_class_id\x18\x01 \x01(\tR\fcabinClassId\x12\x16\n" +
+	"\x06cabins\x18\x02 \x01(\x05R\x06cabins\x12.\n" +
+	"\x05price\x18\x03 \x01(\v2\x18.boldly.pricing.v1.MoneyR\x05price\"k\n" +
+	"\bHeldTrek\x12\x17\n" +
+	"\atrek_id\x18\x01 \x01(\tR\x06trekId\x12\x16\n" +
+	"\x06places\x18\x02 \x01(\x05R\x06places\x12.\n" +
+	"\x05price\x18\x03 \x01(\v2\x18.boldly.pricing.v1.MoneyR\x05price\"J\n" +
 	"\n" +
 	"CabinClaim\x12$\n" +
 	"\x0ecabin_class_id\x18\x01 \x01(\tR\fcabinClassId\x12\x16\n" +
@@ -766,7 +922,7 @@ func file_boldly_inventory_v1_inventory_proto_rawDescGZIP() []byte {
 }
 
 var file_boldly_inventory_v1_inventory_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_boldly_inventory_v1_inventory_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_boldly_inventory_v1_inventory_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_boldly_inventory_v1_inventory_proto_goTypes = []any{
 	(HoldStatus)(0),                       // 0: boldly.inventory.v1.HoldStatus
 	(*GetVoyageAvailabilityRequest)(nil),  // 1: boldly.inventory.v1.GetVoyageAvailabilityRequest
@@ -778,32 +934,40 @@ var file_boldly_inventory_v1_inventory_proto_goTypes = []any{
 	(*GetHoldRequest)(nil),                // 7: boldly.inventory.v1.GetHoldRequest
 	(*GetHoldResponse)(nil),               // 8: boldly.inventory.v1.GetHoldResponse
 	(*Hold)(nil),                          // 9: boldly.inventory.v1.Hold
-	(*CabinClaim)(nil),                    // 10: boldly.inventory.v1.CabinClaim
-	(*TrekClaim)(nil),                     // 11: boldly.inventory.v1.TrekClaim
-	(*timestamppb.Timestamp)(nil),         // 12: google.protobuf.Timestamp
+	(*HeldCabins)(nil),                    // 10: boldly.inventory.v1.HeldCabins
+	(*HeldTrek)(nil),                      // 11: boldly.inventory.v1.HeldTrek
+	(*CabinClaim)(nil),                    // 12: boldly.inventory.v1.CabinClaim
+	(*TrekClaim)(nil),                     // 13: boldly.inventory.v1.TrekClaim
+	(v1.Currency)(0),                      // 14: boldly.pricing.v1.Currency
+	(*timestamppb.Timestamp)(nil),         // 15: google.protobuf.Timestamp
+	(*v1.Money)(nil),                      // 16: boldly.pricing.v1.Money
 }
 var file_boldly_inventory_v1_inventory_proto_depIdxs = []int32{
 	3,  // 0: boldly.inventory.v1.GetVoyageAvailabilityResponse.cabin_classes:type_name -> boldly.inventory.v1.CabinAvailability
 	4,  // 1: boldly.inventory.v1.GetVoyageAvailabilityResponse.treks:type_name -> boldly.inventory.v1.TrekAvailability
-	10, // 2: boldly.inventory.v1.PlaceHoldRequest.cabins:type_name -> boldly.inventory.v1.CabinClaim
-	11, // 3: boldly.inventory.v1.PlaceHoldRequest.treks:type_name -> boldly.inventory.v1.TrekClaim
-	9,  // 4: boldly.inventory.v1.PlaceHoldResponse.hold:type_name -> boldly.inventory.v1.Hold
-	9,  // 5: boldly.inventory.v1.GetHoldResponse.hold:type_name -> boldly.inventory.v1.Hold
-	10, // 6: boldly.inventory.v1.Hold.cabins:type_name -> boldly.inventory.v1.CabinClaim
-	12, // 7: boldly.inventory.v1.Hold.expires_at:type_name -> google.protobuf.Timestamp
-	0,  // 8: boldly.inventory.v1.Hold.status:type_name -> boldly.inventory.v1.HoldStatus
-	11, // 9: boldly.inventory.v1.Hold.treks:type_name -> boldly.inventory.v1.TrekClaim
-	1,  // 10: boldly.inventory.v1.InventoryService.GetVoyageAvailability:input_type -> boldly.inventory.v1.GetVoyageAvailabilityRequest
-	5,  // 11: boldly.inventory.v1.InventoryService.PlaceHold:input_type -> boldly.inventory.v1.PlaceHoldRequest
-	7,  // 12: boldly.inventory.v1.InventoryService.GetHold:input_type -> boldly.inventory.v1.GetHoldRequest
-	2,  // 13: boldly.inventory.v1.InventoryService.GetVoyageAvailability:output_type -> boldly.inventory.v1.GetVoyageAvailabilityResponse
-	6,  // 14: boldly.inventory.v1.InventoryService.PlaceHold:output_type -> boldly.inventory.v1.PlaceHoldResponse
-	8,  // 15: boldly.inventory.v1.InventoryService.GetHold:output_type -> boldly.inventory.v1.GetHoldResponse
-	13, // [13:16] is the sub-list for method output_type
-	10, // [10:13] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	12, // 2: boldly.inventory.v1.PlaceHoldRequest.cabins:type_name -> boldly.inventory.v1.CabinClaim
+	13, // 3: boldly.inventory.v1.PlaceHoldRequest.treks:type_name -> boldly.inventory.v1.TrekClaim
+	14, // 4: boldly.inventory.v1.PlaceHoldRequest.currency:type_name -> boldly.pricing.v1.Currency
+	9,  // 5: boldly.inventory.v1.PlaceHoldResponse.hold:type_name -> boldly.inventory.v1.Hold
+	9,  // 6: boldly.inventory.v1.GetHoldResponse.hold:type_name -> boldly.inventory.v1.Hold
+	10, // 7: boldly.inventory.v1.Hold.cabins:type_name -> boldly.inventory.v1.HeldCabins
+	15, // 8: boldly.inventory.v1.Hold.expires_at:type_name -> google.protobuf.Timestamp
+	0,  // 9: boldly.inventory.v1.Hold.status:type_name -> boldly.inventory.v1.HoldStatus
+	11, // 10: boldly.inventory.v1.Hold.treks:type_name -> boldly.inventory.v1.HeldTrek
+	16, // 11: boldly.inventory.v1.Hold.total:type_name -> boldly.pricing.v1.Money
+	16, // 12: boldly.inventory.v1.HeldCabins.price:type_name -> boldly.pricing.v1.Money
+	16, // 13: boldly.inventory.v1.HeldTrek.price:type_name -> boldly.pricing.v1.Money
+	1,  // 14: boldly.inventory.v1.InventoryService.GetVoyageAvailability:input_type -> boldly.inventory.v1.GetVoyageAvailabilityRequest
+	5,  // 15: boldly.inventory.v1.InventoryService.PlaceHold:input_type -> boldly.inventory.v1.PlaceHoldRequest
+	7,  // 16: boldly.inventory.v1.InventoryService.GetHold:input_type -> boldly.inventory.v1.GetHoldRequest
+	2,  // 17: boldly.inventory.v1.InventoryService.GetVoyageAvailability:output_type -> boldly.inventory.v1.GetVoyageAvailabilityResponse
+	6,  // 18: boldly.inventory.v1.InventoryService.PlaceHold:output_type -> boldly.inventory.v1.PlaceHoldResponse
+	8,  // 19: boldly.inventory.v1.InventoryService.GetHold:output_type -> boldly.inventory.v1.GetHoldResponse
+	17, // [17:20] is the sub-list for method output_type
+	14, // [14:17] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_boldly_inventory_v1_inventory_proto_init() }
@@ -817,7 +981,7 @@ func file_boldly_inventory_v1_inventory_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_boldly_inventory_v1_inventory_proto_rawDesc), len(file_boldly_inventory_v1_inventory_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   11,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/przemekulik/boldly/engine/internal/pricing"
 	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 )
 
@@ -23,6 +24,7 @@ type holdInput struct {
 	voyageID string
 	claims   []claim     // sorted by cabin class ID: the order the counters are changed in (no deadlocks)
 	treks    []trekClaim // sorted by trek ID, for the same reason; empty if none are asked for
+	currency string      // as the tables store it: CRD, EUR or USD
 	key      string
 }
 
@@ -55,6 +57,11 @@ func readPlaceHold(req *inventoryv1.PlaceHoldRequest) (holdInput, error) {
 		return holdInput{}, err
 	}
 
+	currency, ok := pricing.CurrencyCode(req.GetCurrency())
+	if !ok {
+		return holdInput{}, errors.New("currency is missing or unknown")
+	}
+
 	key := req.GetIdempotencyKey()
 	if key == "" {
 		return holdInput{}, errors.New("idempotency_key is missing")
@@ -68,7 +75,7 @@ func readPlaceHold(req *inventoryv1.PlaceHoldRequest) (holdInput, error) {
 		return holdInput{}, errors.New("idempotency_key has control characters")
 	}
 
-	return holdInput{voyageID: voyageID.String(), claims: claims, treks: treks, key: key}, nil
+	return holdInput{voyageID: voyageID.String(), claims: claims, treks: treks, currency: currency, key: key}, nil
 }
 
 // readCabinClaims checks the cabins asked for and sorts them by class ID. There must be at least one.

@@ -90,18 +90,21 @@ type Hold struct {
 	Status         string
 	CreatedAt      time.Time
 	ExpiresAt      time.Time
+	Currency       string
 }
 
 type HoldCabin struct {
 	HoldID       string
 	CabinClassID string
 	Cabins       int32
+	Price        int64
 }
 
 type HoldTrek struct {
 	HoldID string
 	TrekID string
 	Places int32
+	Price  int64
 }
 
 type Outbox struct {

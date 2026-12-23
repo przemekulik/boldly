@@ -16,8 +16,10 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/testing/protocmp"
 
+	"github.com/przemekulik/boldly/engine/internal/pricing"
 	"github.com/przemekulik/boldly/engine/internal/testdb"
 	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
+	pricingv1 "github.com/przemekulik/boldly/gen/go/boldly/pricing/v1"
 	"github.com/przemekulik/boldly/internal/caller"
 )
 
@@ -163,16 +165,31 @@ func TestPlaceHoldWithTreksClaimsTheirPlaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if diff := cmp.Diff(req.GetTreks(), hold.GetTreks(), protocmp.Transform()); diff != "" {
+	// Prices of one, fixed in the currency asked for, and the total of all: 1 × 7,500 + 2 × 300 + 1 × 80 EUR.
+	wantCabins := []*inventoryv1.HeldCabins{{CabinClassId: flagSuite, Cabins: 1, Price: pricing.ToMoney("EUR", 750000)}}
+	if diff := cmp.Diff(wantCabins, hold.GetCabins(), protocmp.Transform()); diff != "" {
+		t.Errorf("the hold's cabins (-want +got):\n%s", diff)
+	}
+	wantHeld := []*inventoryv1.HeldTrek{
+		{TrekId: spacewalk, Places: 2, Price: pricing.ToMoney("EUR", 30000)},
+		{TrekId: observatory, Places: 1, Price: pricing.ToMoney("EUR", 8000)},
+	}
+	if diff := cmp.Diff(wantHeld, hold.GetTreks(), protocmp.Transform()); diff != "" {
 		t.Errorf("the hold's treks (-want +got):\n%s", diff)
+	}
+	if want := pricing.ToMoney("EUR", 818000); !proto.Equal(hold.GetTotal(), want) {
+		t.Errorf("got total %v, want %v", hold.GetTotal(), want)
 	}
 	if s, o := placesLeft(t, svc, spacewalk), placesLeft(t, svc, observatory); s != 2 || o != 11 {
 		t.Errorf("got %d spacewalk and %d observatory places left, want 2 and 11", s, o)
 	}
-	wantTreks := `[{"trekId": "` + spacewalk + `", "places": 2}, {"trekId": "` + observatory + `", "places": 1}]`
-	query := "SELECT count(*) FROM outbox WHERE type = 'hold.placed' AND data->'treks' = '" + wantTreks + "'"
+	wantTreks := `[{"trekId": "` + spacewalk + `", "places": 2, "price": 30000},
+		{"trekId": "` + observatory + `", "places": 1, "price": 8000}]`
+	query := `SELECT count(*) FROM outbox WHERE type = 'hold.placed' AND data->>'currency' = 'EUR'
+		AND data->'cabins' = '[{"cabinClassId": "` + flagSuite + `", "cabins": 1, "price": 750000}]'
+		AND data->'treks' = '` + wantTreks + `'`
 	if n := count(t, pool, query); n != 1 {
-		t.Errorf("got %d hold.placed events with both treks, want 1", n)
+		t.Errorf("got %d hold.placed events with these cabins, treks and prices, want 1", n)
 	}
 
 	// The same request again gives the same hold, treks included, and claims nothing more.
@@ -182,6 +199,71 @@ func TestPlaceHoldWithTreksClaimsTheirPlaces(t *testing.T) {
 	}
 	if s := placesLeft(t, svc, spacewalk); s != 2 {
 		t.Errorf("got %d spacewalk places left after the retry, want still 2", s)
+	}
+}
+
+// The price in the hold is a promise: raising today's price doesn't change it, for a retry or a lookup.
+func TestPlaceHoldKeepsItsPricesWhenTheyChange(t *testing.T) {
+	svc, pool := newHoldService(t)
+	first, err := place(t, svc, elena, suiteAndTrek(spacewalk, 2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// As the owner, because the engine may not change prices.
+	_, err = testdb.Owner(t, pool).Exec(t.Context(), "UPDATE fare SET amount = amount * 2")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	again, err := place(t, svc, elena, suiteAndTrek(spacewalk, 2))
+	if err != nil || !proto.Equal(again, first) {
+		t.Errorf("retry: got %v, %v; want the first hold %v", again, err, first)
+	}
+	looked, err := getHold(t, svc, elena, first.GetId())
+	if err != nil || !proto.Equal(looked, first) {
+		t.Errorf("lookup: got %v, %v; want the hold as placed %v", looked, err, first)
+	}
+
+	// A new hold gets the new fare: 1 × 15,000 + 2 × 300 EUR.
+	later := suiteAndTrek(spacewalk, 2)
+	later.IdempotencyKey = "key-2"
+	second, err := place(t, svc, elena, later)
+	if want := pricing.ToMoney("EUR", 1560000); err != nil || !proto.Equal(second.GetTotal(), want) {
+		t.Errorf("new hold: got total %v, %v; want %v", second.GetTotal(), err, want)
+	}
+}
+
+func TestPlaceHoldSameKeyForAnotherCurrencyGivesAlreadyExists(t *testing.T) {
+	svc, _ := newHoldService(t)
+	if _, err := place(t, svc, elena, berthsAndSuite()); err != nil {
+		t.Fatal(err)
+	}
+	inUSD := berthsAndSuite()
+	inUSD.Currency = pricingv1.Currency_CURRENCY_USD
+	if _, err := place(t, svc, elena, inUSD); connect.CodeOf(err) != connect.CodeAlreadyExists {
+		t.Errorf("got %v, want already exists", err)
+	}
+}
+
+// A price Boldly forgot to set is our fault: an internal error, and never a hold for free.
+func TestPlaceHoldWithMissingPriceHoldsNothing(t *testing.T) {
+	tests := []struct{ name, remove string }{
+		{"no fare in this currency", "DELETE FROM fare WHERE currency = 'EUR'"},
+		{"no trek price in this currency", "DELETE FROM trek_price WHERE currency = 'EUR'"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, pool := newHoldService(t)
+			if _, err := testdb.Owner(t, pool).Exec(t.Context(), tt.remove); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := place(t, svc, elena, suiteAndTrek(spacewalk, 1)); connect.CodeOf(err) != connect.CodeInternal {
+				t.Errorf("got %v, want an internal error", err)
+			}
+			if f, s := cabinsLeft(t, svc, flagSuite), placesLeft(t, svc, spacewalk); f != 2 || s != 4 {
+				t.Errorf("got %d suites and %d places left, want all 2 and 4", f, s)
+			}
+		})
 	}
 }
 
@@ -229,7 +311,10 @@ func TestPlaceHoldRefusals(t *testing.T) {
 		{name: "unknown customer gives unauthenticated", customer: "00000005-0000-7000-8000-000000000099", req: berthsAndSuite(), wantCode: connect.CodeUnauthenticated},
 		{name: "bad input gives invalid argument", customer: elena, req: request(), wantCode: connect.CodeInvalidArgument},
 		{name: "unknown voyage gives not found", customer: elena,
-			req:      &inventoryv1.PlaceHoldRequest{VoyageId: "00000003-0000-7000-8000-000000000099", Cabins: berthsAndSuite().Cabins, IdempotencyKey: "k"},
+			req: &inventoryv1.PlaceHoldRequest{
+				VoyageId: "00000003-0000-7000-8000-000000000099", Cabins: berthsAndSuite().Cabins,
+				Currency: pricingv1.Currency_CURRENCY_EUR, IdempotencyKey: "k",
+			},
 			wantCode: connect.CodeNotFound},
 		{name: "class of another ship gives invalid argument", customer: elena,
 			req: request(&inventoryv1.CabinClaim{CabinClassId: constellationBerth, Cabins: 1}), wantCode: connect.CodeInvalidArgument},

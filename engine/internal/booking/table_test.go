@@ -25,8 +25,8 @@ const (
 func insertHold(t *testing.T, pool *pgxpool.Pool, customer, key string) string {
 	t.Helper()
 	var id string
-	err := pool.QueryRow(t.Context(), `INSERT INTO hold (customer_id, voyage_id, idempotency_key, expires_at)
-		VALUES ($1, $2, $3, now() + interval '15 minutes') RETURNING id`, customer, tauCeti, key).Scan(&id)
+	err := pool.QueryRow(t.Context(), `INSERT INTO hold (customer_id, voyage_id, idempotency_key, currency, expires_at)
+		VALUES ($1, $2, $3, 'EUR', now() + interval '15 minutes') RETURNING id`, customer, tauCeti, key).Scan(&id)
 	if err != nil {
 		t.Fatal(err)
 	}

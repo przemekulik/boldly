@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -77,17 +76,14 @@ func toVoyagePrices(p *pricingv1.GetVoyagePricesResponse) (api.VoyagePrices, err
 	return out, nil
 }
 
-// toMoneyList turns amounts from the engine into the REST shape. An amount whose currency the REST API doesn't know
-// is an error: showing the number alone would be a wrong price.
+// toMoneyList turns amounts from the engine into the REST shape.
 func toMoneyList(list []*pricingv1.Money) ([]api.Money, error) {
 	out := make([]api.Money, len(list))
 	for i, m := range list {
-		// CURRENCY_EUR → "EUR". Not enumWord, which makes lowercase words.
-		currency := api.Currency(strings.TrimPrefix(m.GetCurrency().String(), "CURRENCY_"))
-		if !currency.Valid() {
-			return nil, fmt.Errorf("currency %s, which the REST API doesn't know", m.GetCurrency())
+		var err error
+		if out[i], err = toMoney(m); err != nil {
+			return nil, err
 		}
-		out[i] = api.Money{Currency: currency, Amount: m.GetAmount()}
 	}
 	return out, nil
 }
