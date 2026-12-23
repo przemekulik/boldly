@@ -1,0 +1,62 @@
+syntax = "proto3";
+
+// Booking: turning a hold into a sale. Terms follow docs/glossary.md. Things of other contexts (holds, voyages, cabin
+// classes) are referred to by ID only.
+package boldly.booking.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Public: a customer's bookings (ADR 0005: no suffix for public services).
+//
+// Every call acts for a customer, read from the metadata entries Boldly-Customer-Id and Boldly-Via as described at
+// InventoryService (boldly/inventory/v1/inventory.proto).
+service BookingService {
+  // Turns the customer's active hold into a booking (ADR 0017). Fails with INVALID_ARGUMENT (bad input, or more
+  // travellers than the cabins have room for), UNAUTHENTICATED (no customer), NOT_FOUND (unknown hold, or another
+  // customer's), FAILED_PRECONDITION (the hold has expired or is already confirmed, or the voyage can no longer be
+  // booked) and ALREADY_EXISTS (idempotency key reused with a different request). The same key with the same request
+  // returns the first booking again.
+  rpc ConfirmHold(ConfirmHoldRequest) returns (ConfirmHoldResponse);
+}
+
+message ConfirmHoldRequest {
+  // A Hold id from the inventory.
+  string hold_id = 1;
+  // Everyone on board, at least one and no more than the hold's cabins have room for. The customer is included only
+  // if they travel too.
+  repeated Traveller travellers = 2;
+  // Required: made by the client, the same on every retry of this action (ADR 0012), at most 255 characters.
+  string idempotency_key = 3;
+}
+
+message ConfirmHoldResponse {
+  Booking booking = 1;
+}
+
+// A confirmed purchase (glossary: booking).
+message Booking {
+  // The booking's only ID outside the engine, e.g. BLD-7Q4K2. It never changes. Knowing it gives no access.
+  string reference = 1;
+  string voyage_id = 2;
+  // One entry per cabin class.
+  repeated BookedCabins cabins = 3;
+  // In the order the customer gave them.
+  repeated Traveller travellers = 4;
+  google.protobuf.Timestamp confirmed_at = 5;
+  // confirmed_at as a Galactic Standard Date.
+  string confirmed_at_gsd = 6;
+}
+
+// Some cabins of one class.
+message BookedCabins {
+  // A CabinClass id from the catalog.
+  string cabin_class_id = 1;
+  int32 cabins = 2;
+}
+
+// A person on board (glossary: traveller). Each name has at most 100 characters.
+message Traveller {
+  string given_name = 1;
+  // Left out for someone with a single name; never empty.
+  optional string family_name = 2;
+}
