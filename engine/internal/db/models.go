@@ -115,6 +115,22 @@ type Traveller struct {
 	FamilyName pgtype.Text
 }
 
+type Trek struct {
+	ID          string
+	VoyageID    string
+	PortCallSeq int32
+	Name        string
+	StartsAt    time.Time
+	EndsAt      time.Time
+}
+
+type TrekInventory struct {
+	TrekID   string
+	Capacity int32
+	Held     int32
+	Booked   int32
+}
+
 type Voyage struct {
 	ID         string
 	Name       string

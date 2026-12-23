@@ -1,7 +1,7 @@
 -- Baseline scenario: a small, deterministic catalog.
 -- Loaded into empty tables by task demo:reset (ADR 0014), which rebuilds them first.
 -- IDs are fixed so demo scripts can rely on them. The first UUID block is the
--- entity type (1 starship, 2 destination, 3 voyage, 4 cabin class, 5 customer), the last block a counter.
+-- entity type (1 starship, 2 destination, 3 voyage, 4 cabin class, 5 customer, 6 trek), the last block a counter.
 -- Dates are relative to today (UTC), so voyages are always in the future.
 
 BEGIN;
@@ -85,11 +85,39 @@ SELECT v.id, c.id, c.cabin_count
 FROM voyage v
 JOIN cabin_class c ON c.starship_id = v.starship_id;
 
+-- Treks: each takes place while the ship is in port. Tau Ceti Outpost has two, Starbase Polaris none.
+INSERT INTO trek (id, voyage_id, port_call_seq, name, starts_at, ends_at) VALUES
+    -- Ostrani Bazaar Weekender: Vega Prime
+    ('00000006-0000-7000-8000-000000000001', '00000003-0000-7000-8000-000000000001', 1, 'Ostrani bazaar trek',      pg_temp.d(4, '10:00'),  pg_temp.d(4, '14:00')),
+    -- Tau Ceti Frontier Expedition: Tau Ceti Outpost, Vega Prime
+    ('00000006-0000-7000-8000-000000000002', '00000003-0000-7000-8000-000000000002', 2, 'Frontier spacewalk',       pg_temp.d(19, '09:00'), pg_temp.d(19, '12:00')),
+    ('00000006-0000-7000-8000-000000000003', '00000003-0000-7000-8000-000000000002', 2, 'Outpost observatory trek', pg_temp.d(18, '20:00'), pg_temp.d(18, '23:00')),
+    ('00000006-0000-7000-8000-000000000004', '00000003-0000-7000-8000-000000000002', 3, 'Ostrani bazaar trek',      pg_temp.d(22, '10:00'), pg_temp.d(22, '14:00')),
+    -- Antares Grand Tour: Antares IV, Ishara, Vega Prime
+    ('00000006-0000-7000-8000-000000000005', '00000003-0000-7000-8000-000000000003', 2, 'Kharrak clanlands trek',   pg_temp.d(35, '08:00'), pg_temp.d(35, '18:00')),
+    ('00000006-0000-7000-8000-000000000006', '00000003-0000-7000-8000-000000000003', 3, 'Seravi monastery trek',    pg_temp.d(37, '09:00'), pg_temp.d(37, '13:00')),
+    ('00000006-0000-7000-8000-000000000007', '00000003-0000-7000-8000-000000000003', 4, 'Ostrani bazaar trek',      pg_temp.d(41, '10:00'), pg_temp.d(41, '14:00')),
+    -- Seravi Moonrise Pilgrimage: Antares IV, Ishara
+    ('00000006-0000-7000-8000-000000000008', '00000003-0000-7000-8000-000000000004', 1, 'Kharrak clanlands trek',   pg_temp.d(46, '09:00'), pg_temp.d(46, '17:00')),
+    ('00000006-0000-7000-8000-000000000009', '00000003-0000-7000-8000-000000000004', 2, 'Seravi monastery trek',    pg_temp.d(48, '09:00'), pg_temp.d(48, '13:00'));
+
+-- Places per trek, all free. The spacewalk has only 4, so a demo can sell it out quickly.
+INSERT INTO trek_inventory (trek_id, capacity)
+SELECT t.id, p.places
+FROM trek t
+JOIN (VALUES
+    ('Ostrani bazaar trek',      20),
+    ('Frontier spacewalk',        4),
+    ('Outpost observatory trek', 12),
+    ('Kharrak clanlands trek',   16),
+    ('Seravi monastery trek',     8)
+) AS p (name, places) ON p.name = t.name;
+
 COMMIT;
 
 -- One-line confirmation (\t prints the value without table headers).
 \t on
-SELECT format('Seeded baseline: %s starships, %s cabin classes, %s destinations, %s voyages, %s port calls, %s inventory rows, %s customers',
+SELECT format('Seeded baseline: %s starships, %s cabin classes, %s destinations, %s voyages, %s port calls, %s inventory rows, %s customers, %s treks',
     (SELECT count(*) FROM starship), (SELECT count(*) FROM cabin_class), (SELECT count(*) FROM destination),
     (SELECT count(*) FROM voyage), (SELECT count(*) FROM port_call), (SELECT count(*) FROM cabin_inventory),
-    (SELECT count(*) FROM customer));
+    (SELECT count(*) FROM customer), (SELECT count(*) FROM trek));
