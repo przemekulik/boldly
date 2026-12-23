@@ -48,6 +48,8 @@ func TestReadPlaceHoldRefusals(t *testing.T) {
 		{"the same class twice is refused", request(berth2, &inventoryv1.CabinClaim{CabinClassId: strings.ToUpper(berth), Cabins: 1})},
 		{"no key is refused", &inventoryv1.PlaceHoldRequest{VoyageId: tauCeti, Cabins: []*inventoryv1.CabinClaim{berth2}}},
 		{"key of 256 characters is refused", &inventoryv1.PlaceHoldRequest{VoyageId: tauCeti, Cabins: []*inventoryv1.CabinClaim{berth2}, IdempotencyKey: strings.Repeat("k", 256)}},
+		{"key with character 0 is refused", &inventoryv1.PlaceHoldRequest{
+			VoyageId: tauCeti, Cabins: []*inventoryv1.CabinClaim{berth2}, IdempotencyKey: "k\x00"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

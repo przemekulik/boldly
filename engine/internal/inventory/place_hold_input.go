@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -67,6 +68,10 @@ func readPlaceHold(req *inventoryv1.PlaceHoldRequest) (holdInput, error) {
 	// Characters, not bytes (len would count bytes): Postgres's length() in the table's check counts characters.
 	if utf8.RuneCountInString(key) > maxKeyLength {
 		return holdInput{}, errors.New("idempotency_key is longer than 255 characters")
+	}
+	// Postgres can't store the character with number 0, and no control character belongs in a key.
+	if strings.ContainsFunc(key, unicode.IsControl) {
+		return holdInput{}, errors.New("idempotency_key has control characters")
 	}
 
 	return holdInput{voyageID: voyageID.String(), claims: claims, key: key}, nil
