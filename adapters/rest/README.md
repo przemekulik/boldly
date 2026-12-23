@@ -46,7 +46,7 @@ Every request is checked against `openapi.yaml` before it reaches the engine, so
 | 409 | Valid, but the current state doesn't allow it: too few cabins or trek places left, the hold has expired or is already confirmed, or the voyage can no longer be booked or has departed |
 | 422 | The `Idempotency-Key` was already used for a different request |
 | 500 | Something broke on our side; no details |
-| 503 / 504 | The engine can't be reached / answered too late; try again later |
+| 503 / 504 | The engine can't be reached / answered too late; try again later with the same request, because the first one may have gone through |
 
 ## What is where
 | Path | What |

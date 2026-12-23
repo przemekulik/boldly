@@ -46,7 +46,8 @@ func clientProblem(err error) (problem api.Problem, ok bool) {
 
 // engineUnavailable reports whether err means the engine could not be reached (it is stopped, restarting or
 // overloaded). The client then gets 503 instead of 500: nothing is broken in what they asked, and trying again
-// later can work. Connect gives this code when no connection could be made, among other cases.
+// later can work. Connect gives this code when no connection could be made, but also when it broke before the answer
+// came: a change may have been saved, so the client must repeat the same request, not make a new one.
 func engineUnavailable(err error) bool {
 	return connect.CodeOf(err) == connect.CodeUnavailable
 }

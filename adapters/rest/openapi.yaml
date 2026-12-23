@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: Boldly REST API
-  version: 1.11.0
+  version: 1.11.1
   description: |
     Boldly runs expedition cruises to the frontier of space. This API lists its voyages with their treks (shore
     excursions), what is still free on each and what it costs, holds cabins and trek places for a customer while they
@@ -190,7 +190,7 @@ paths:
 
         Retries are safe: send the same Idempotency-Key with the same body and you get the first answer's hold
         again, never a second hold. Make a new key (e.g. a random UUID) for each new hold, not for each retry. This
-        also covers a 504: the hold may have been placed, so retry with the same key to find out.
+        also covers a 503 or 504: the hold may have been placed, so retry with the same key to find out.
       security:
         - customer: []
       parameters:
@@ -293,7 +293,8 @@ paths:
         A refused request leaves the hold as it was, so it can be sent again with the input corrected.
 
         Retries are safe: send the same Idempotency-Key with the same body and you get the first booking again, never
-        a second one. This also covers a 504: the booking may have been made, so retry with the same key to find out.
+        a second one. This also covers a 503 or 504: the booking may have been made, so retry with the same key to
+        find out.
       security:
         - customer: []
       parameters:
@@ -1085,13 +1086,18 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
     ServiceUnavailable:
-      description: A service this API needs can't be reached right now. Nothing was changed; try again later.
+      description: |
+        A service this API needs can't be reached right now, or the connection to it broke before it answered. Try again
+        later. A request that changes something may have gone through, so send exactly the same one, with the same
+        Idempotency-Key if it has one: it is never done twice.
       content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
     GatewayTimeout:
-      description: A service this API needs took too long to answer. Try again later.
+      description: |
+        A service this API needs took too long to answer. Try again later. As with a 503, a request that changes
+        something may have gone through, so send exactly the same one.
       content:
         application/problem+json:
           schema:
