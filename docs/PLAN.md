@@ -120,7 +120,7 @@ All four consumer types are in scope, phased in below.
 | 3 | Public UI v1 | content model first (ADR: descriptions, pictures, species, languages; then the content itself), `web` booking flow via REST |
 | 4 | k8s + GitOps | kind, CNPG, Kustomize components, Argo CD app-of-apps, reset Job + `demo/<customer>` branch flow, cosign/SBOM/Trivy, distroless |
 | 5 | Observability | OTel in all modules, LGTM, logs shipped to Loki and linked to traces, inspector drawer, dashboards |
-| 6 | Identity | Keycloak realm-as-code, UI login, partner client-creds, `BOLDLY_<ADAPTER>_AUTH_MODE` |
+| 6 | Identity | Keycloak realm-as-code, UI login, partner client-creds, `BOLDLY_<ADAPTER>_AUTH_MODE`; first demo scenario: moving the login check to a gateway (ADR 0016) |
 | 7 | GraphQL adapter | Rust adapter over Connect/gRPC |
 | 8 | Events + realtime | broker decision, CloudEvents, AsyncAPI, WS/SSE live availability & disruptions, `disruption` scenario pack |
 | 9 | MCP + AI concierge | TS MCP server (search/hold/book tools), pgvector destination guides |
