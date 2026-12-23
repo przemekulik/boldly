@@ -153,9 +153,9 @@ func (s *Service) replay(ctx context.Context, q *db.Queries, in confirmInput) (*
 	if err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("list booking cabins: %w", err))
 	}
-	cabins := make([]inventory.ConfirmedCabins, len(cabinRows))
+	cabins := make([]inventory.BookedCabins, len(cabinRows))
 	for i, r := range cabinRows {
-		cabins[i] = inventory.ConfirmedCabins{CabinClassID: r.CabinClassID, Cabins: r.Cabins}
+		cabins[i] = inventory.BookedCabins{CabinClassID: r.CabinClassID, Cabins: r.Cabins}
 	}
 	return toBooking(first.Reference, first.VoyageID, cabins, travellers, first.ConfirmedAt), nil
 }
@@ -168,7 +168,7 @@ func errKeyReused() error {
 
 // toBooking builds the booking as the contract describes it.
 func toBooking(
-	reference, voyageID string, cabins []inventory.ConfirmedCabins, travellers []traveller, confirmedAt time.Time,
+	reference, voyageID string, cabins []inventory.BookedCabins, travellers []traveller, confirmedAt time.Time,
 ) *bookingv1.Booking {
 	b := &bookingv1.Booking{
 		Reference:      reference,

@@ -57,7 +57,7 @@ func TestConfirmHoldMovesCabinsFromHeldToBooked(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantCabins := []ConfirmedCabins{{CabinClassID: berth, Cabins: 2}, {CabinClassID: flagSuite, Cabins: 1}}
+	wantCabins := []BookedCabins{{CabinClassID: berth, Cabins: 2}, {CabinClassID: flagSuite, Cabins: 1}}
 	if got.VoyageID != tauCeti || !slices.Equal(got.Cabins, wantCabins) {
 		t.Errorf("got %+v, want voyage %s and %+v", got, tauCeti, wantCabins)
 	}

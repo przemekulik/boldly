@@ -16,7 +16,7 @@ SELECT EXISTS (SELECT 1 FROM voyage WHERE id = sqlc.arg(id));
 -- Placing a hold (ADR 0012). PlaceHold runs these in one transaction, in this order.
 
 -- name: GetVoyageForHold :one
--- Whether the voyage can still be held: its status and when it leaves.
+-- Whether the voyage can still be held, booked or cancelled: its status and when it leaves.
 SELECT status, departs_at FROM voyage WHERE id = sqlc.arg(id);
 
 -- name: CountVoyageCabinClasses :one
@@ -102,3 +102,12 @@ WHERE voyage_id = sqlc.arg(voyage_id) AND cabin_class_id = sqlc.arg(cabin_class_
 -- Marks an active hold confirmed. Returns 1, or 0 if it was no longer active.
 UPDATE hold SET status = 'confirmed'
 WHERE id = sqlc.arg(id) AND status = 'active';
+
+-- Returning the cabins of a cancelled booking (ADR 0018). inventory.ReturnCabins runs this in the booking module's
+-- transaction, after GetVoyageForHold.
+
+-- name: ReturnBookedCabins :execrows
+-- Puts n booked cabins of one class back on sale. Returns 1, or 0 if the counter row is missing. The table's CHECK
+-- refuses going below 0 booked.
+UPDATE cabin_inventory SET booked = booked - sqlc.arg(n)::int
+WHERE voyage_id = sqlc.arg(voyage_id) AND cabin_class_id = sqlc.arg(cabin_class_id);

@@ -24,11 +24,11 @@ var (
 // ConfirmedHold is what a confirmed hold covered: the booking module writes its booking from it.
 type ConfirmedHold struct {
 	VoyageID string
-	Cabins   []ConfirmedCabins // one entry per cabin class, in class ID order
+	Cabins   []BookedCabins // one entry per cabin class, in class ID order
 }
 
-// ConfirmedCabins is a number of cabins of one class.
-type ConfirmedCabins struct {
+// BookedCabins is a number of cabins of one class.
+type BookedCabins struct {
 	CabinClassID string
 	Cabins       int32
 }
@@ -68,7 +68,7 @@ func ConfirmHold(ctx context.Context, q *db.Queries, customerID, holdID string) 
 	if err != nil {
 		return ConfirmedHold{}, fmt.Errorf("list cabins of hold %s: %w", holdID, err)
 	}
-	confirmed := ConfirmedHold{VoyageID: hold.VoyageID, Cabins: make([]ConfirmedCabins, len(rows))}
+	confirmed := ConfirmedHold{VoyageID: hold.VoyageID, Cabins: make([]BookedCabins, len(rows))}
 	for i, r := range rows {
 		changed, err := q.BookHeldCabins(ctx, db.BookHeldCabinsParams{
 			N: r.Cabins, VoyageID: hold.VoyageID, CabinClassID: r.CabinClassID,
@@ -79,7 +79,7 @@ func ConfirmHold(ctx context.Context, q *db.Queries, customerID, holdID string) 
 		if changed != 1 {
 			return ConfirmedHold{}, fmt.Errorf("book cabins of hold %s: no counter for cabin class %s", holdID, r.CabinClassID)
 		}
-		confirmed.Cabins[i] = ConfirmedCabins{CabinClassID: r.CabinClassID, Cabins: r.Cabins}
+		confirmed.Cabins[i] = BookedCabins{CabinClassID: r.CabinClassID, Cabins: r.Cabins}
 	}
 
 	changed, err := q.MarkHoldConfirmed(ctx, holdID)

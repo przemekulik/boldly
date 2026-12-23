@@ -137,10 +137,15 @@ func (s *Service) placeHold(ctx context.Context, c caller.Caller, in holdInput) 
 	return toHold(row.ID, in.voyageID, in.claims, row.ExpiresAt), nil
 }
 
-// voyageClosed says whether a voyage can no longer be held or booked. Nothing changes the status when a ship leaves,
-// so the departure time counts too.
+// voyageClosed says whether a voyage can no longer be held or booked: Boldly cancelled it, or it has departed.
 func voyageClosed(v db.GetVoyageForHoldRow) bool {
-	return v.Status == "cancelled" || v.Status == "completed" || !v.DepartsAt.After(time.Now())
+	return v.Status == "cancelled" || voyageDeparted(v)
+}
+
+// voyageDeparted says whether the ship has left. Nothing changes the status when it does, so the departure time
+// counts too.
+func voyageDeparted(v db.GetVoyageForHoldRow) bool {
+	return v.Status == "completed" || !v.DepartsAt.After(time.Now())
 }
 
 // replay answers a retry: the hold this customer's key made before, if the request is the same as then. It writes

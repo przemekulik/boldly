@@ -107,7 +107,7 @@ type GetVoyageForHoldRow struct {
 }
 
 // Placing a hold (ADR 0012). PlaceHold runs these in one transaction, in this order.
-// Whether the voyage can still be held: its status and when it leaves.
+// Whether the voyage can still be held, booked or cancelled: its status and when it leaves.
 func (q *Queries) GetVoyageForHold(ctx context.Context, id string) (GetVoyageForHoldRow, error) {
 	row := q.db.QueryRow(ctx, getVoyageForHold, id)
 	var i GetVoyageForHoldRow
@@ -335,6 +335,30 @@ WHERE id = $1 AND status = 'active'
 // Marks an active hold released. Returns 1, or 0 if it was no longer active.
 func (q *Queries) ReleaseHold(ctx context.Context, id string) (int64, error) {
 	result, err := q.db.Exec(ctx, releaseHold, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const returnBookedCabins = `-- name: ReturnBookedCabins :execrows
+
+UPDATE cabin_inventory SET booked = booked - $1::int
+WHERE voyage_id = $2 AND cabin_class_id = $3
+`
+
+type ReturnBookedCabinsParams struct {
+	N            int32
+	VoyageID     string
+	CabinClassID string
+}
+
+// Returning the cabins of a cancelled booking (ADR 0018). inventory.ReturnCabins runs this in the booking module's
+// transaction, after GetVoyageForHold.
+// Puts n booked cabins of one class back on sale. Returns 1, or 0 if the counter row is missing. The table's CHECK
+// refuses going below 0 booked.
+func (q *Queries) ReturnBookedCabins(ctx context.Context, arg ReturnBookedCabinsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, returnBookedCabins, arg.N, arg.VoyageID, arg.CabinClassID)
 	if err != nil {
 		return 0, err
 	}
