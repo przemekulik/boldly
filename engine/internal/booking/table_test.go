@@ -33,8 +33,8 @@ func insertHold(t *testing.T, pool *pgxpool.Pool, customer, key string) string {
 	return id
 }
 
-// insertBooking adds a booking of the hold for customer, and returns its ID.
-func insertBooking(t *testing.T, pool *pgxpool.Pool, reference, customer, hold, key string) (string, error) {
+// insertBookingRow adds a booking of the hold for customer, and returns its ID.
+func insertBookingRow(t *testing.T, pool *pgxpool.Pool, reference, customer, hold, key string) (string, error) {
 	t.Helper()
 	var id string
 	err := pool.QueryRow(t.Context(), `INSERT INTO booking (reference, customer_id, voyage_id, hold_id, idempotency_key)
@@ -74,14 +74,14 @@ func TestSecondBooking(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			pool := testdb.New(t, testdb.Seeded)
 			hold := insertHold(t, pool, elena, "hold-1")
-			if _, err := insertBooking(t, pool, "BLD-7Q4K2", elena, hold, "key-1"); err != nil {
+			if _, err := insertBookingRow(t, pool, "BLD-7Q4K2", elena, hold, "key-1"); err != nil {
 				t.Fatal(err)
 			}
 			if !tt.sameHold {
 				hold = insertHold(t, pool, tt.customer, "hold-2")
 			}
 
-			_, err := insertBooking(t, pool, tt.reference, tt.customer, hold, tt.key)
+			_, err := insertBookingRow(t, pool, tt.reference, tt.customer, hold, tt.key)
 
 			if tt.wantConstraint == "" {
 				if err != nil {
@@ -113,7 +113,7 @@ func TestReferenceInWrongFormatIsRefused(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// 23514: check_violation
-			if _, err := insertBooking(t, pool, tt.reference, elena, hold, "key-1"); pgCode(err) != "23514" {
+			if _, err := insertBookingRow(t, pool, tt.reference, elena, hold, "key-1"); pgCode(err) != "23514" {
 				t.Errorf("got %v, want the format check to refuse it (23514)", err)
 			}
 		})
@@ -146,7 +146,7 @@ func TestBookingLines(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			pool := testdb.New(t, testdb.Seeded)
-			id, err := insertBooking(t, pool, "BLD-7Q4K2", elena, insertHold(t, pool, elena, "hold-1"), "key-1")
+			id, err := insertBookingRow(t, pool, "BLD-7Q4K2", elena, insertHold(t, pool, elena, "hold-1"), "key-1")
 			if err != nil {
 				t.Fatal(err)
 			}
