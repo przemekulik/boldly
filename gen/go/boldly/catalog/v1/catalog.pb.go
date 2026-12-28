@@ -331,8 +331,10 @@ type Voyage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Marketing name, e.g. "Nebula Rim Expedition".
-	Name     string    `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Starship *Starship `protobuf:"bytes,3,opt,name=starship,proto3" json:"starship,omitempty"`
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Two or three sentences for guests, plain text.
+	Description string    `protobuf:"bytes,10,opt,name=description,proto3" json:"description,omitempty"`
+	Starship    *Starship `protobuf:"bytes,3,opt,name=starship,proto3" json:"starship,omitempty"`
 	// Dates are grouped here for readability; field numbers are identity, not order.
 	DepartsAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=departs_at,json=departsAt,proto3" json:"departs_at,omitempty"`
 	// departs_at as a Galactic Standard Date, e.g. "3026.882". See docs/glossary.md.
@@ -391,6 +393,13 @@ func (x *Voyage) GetName() string {
 	return ""
 }
 
+func (x *Voyage) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
 func (x *Voyage) GetStarship() *Starship {
 	if x != nil {
 		return x.Starship
@@ -445,6 +454,8 @@ type Starship struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Two or three sentences for guests, plain text.
+	Description string `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
 	// Registry code, e.g. "BSV-1701".
 	Registry string `protobuf:"bytes,3,opt,name=registry,proto3" json:"registry,omitempty"`
 	// Cabin classes on this ship, simplest first.
@@ -497,6 +508,13 @@ func (x *Starship) GetName() string {
 	return ""
 }
 
+func (x *Starship) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
 func (x *Starship) GetRegistry() string {
 	if x != nil {
 		return x.Registry
@@ -516,7 +534,9 @@ type CabinClass struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// e.g. "Berth", "Stateroom", "Flag Suite".
-	Name           string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Two or three sentences for guests, plain text.
+	Description    string `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
 	GuestsPerCabin int32  `protobuf:"varint,3,opt,name=guests_per_cabin,json=guestsPerCabin,proto3" json:"guests_per_cabin,omitempty"`
 	// How many cabins of this class the ship has.
 	CabinCount    int32 `protobuf:"varint,4,opt,name=cabin_count,json=cabinCount,proto3" json:"cabin_count,omitempty"`
@@ -564,6 +584,13 @@ func (x *CabinClass) GetId() string {
 func (x *CabinClass) GetName() string {
 	if x != nil {
 		return x.Name
+	}
+	return ""
+}
+
+func (x *CabinClass) GetDescription() string {
+	if x != nil {
+		return x.Description
 	}
 	return ""
 }
@@ -673,10 +700,12 @@ func (x *PortCall) GetTreks() []*Trek {
 
 // A shore excursion during one port call, e.g. "Frontier spacewalk" (ADR 0019).
 type Trek struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name     string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	StartsAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Two or three sentences for guests, plain text.
+	Description string                 `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
+	StartsAt    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
 	// starts_at as a Galactic Standard Date.
 	StartsAtGsd string                 `protobuf:"bytes,4,opt,name=starts_at_gsd,json=startsAtGsd,proto3" json:"starts_at_gsd,omitempty"`
 	EndsAt      *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
@@ -730,6 +759,13 @@ func (x *Trek) GetName() string {
 	return ""
 }
 
+func (x *Trek) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
 func (x *Trek) GetStartsAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.StartsAt
@@ -760,10 +796,12 @@ func (x *Trek) GetEndsAtGsd() string {
 
 // A place a starship can stop.
 type Destination struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Kind          DestinationKind        `protobuf:"varint,3,opt,name=kind,proto3,enum=boldly.catalog.v1.DestinationKind" json:"kind,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Two or three sentences for guests, plain text.
+	Description   string          `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	Kind          DestinationKind `protobuf:"varint,3,opt,name=kind,proto3,enum=boldly.catalog.v1.DestinationKind" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -812,6 +850,13 @@ func (x *Destination) GetName() string {
 	return ""
 }
 
+func (x *Destination) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
 func (x *Destination) GetKind() DestinationKind {
 	if x != nil {
 		return x.Kind
@@ -834,10 +879,12 @@ const file_boldly_catalog_v1_catalog_proto_rawDesc = "" +
 	"\x10GetVoyageRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"F\n" +
 	"\x11GetVoyageResponse\x121\n" +
-	"\x06voyage\x18\x01 \x01(\v2\x19.boldly.catalog.v1.VoyageR\x06voyage\"\x9b\x03\n" +
+	"\x06voyage\x18\x01 \x01(\v2\x19.boldly.catalog.v1.VoyageR\x06voyage\"\xbd\x03\n" +
 	"\x06Voyage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x127\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\n" +
+	" \x01(\tR\vdescription\x127\n" +
 	"\bstarship\x18\x03 \x01(\v2\x1b.boldly.catalog.v1.StarshipR\bstarship\x129\n" +
 	"\n" +
 	"departs_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tdepartsAt\x12$\n" +
@@ -846,16 +893,18 @@ const file_boldly_catalog_v1_catalog_proto_rawDesc = "" +
 	"returns_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\treturnsAt\x12$\n" +
 	"\x0ereturns_at_gsd\x18\t \x01(\tR\freturnsAtGsd\x127\n" +
 	"\x06status\x18\x06 \x01(\x0e2\x1f.boldly.catalog.v1.VoyageStatusR\x06status\x129\n" +
-	"\titinerary\x18\a \x03(\v2\x1b.boldly.catalog.v1.PortCallR\titinerary\"\x8e\x01\n" +
+	"\titinerary\x18\a \x03(\v2\x1b.boldly.catalog.v1.PortCallR\titinerary\"\xb0\x01\n" +
 	"\bStarship\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x05 \x01(\tR\vdescription\x12\x1a\n" +
 	"\bregistry\x18\x03 \x01(\tR\bregistry\x12B\n" +
-	"\rcabin_classes\x18\x04 \x03(\v2\x1d.boldly.catalog.v1.CabinClassR\fcabinClasses\"{\n" +
+	"\rcabin_classes\x18\x04 \x03(\v2\x1d.boldly.catalog.v1.CabinClassR\fcabinClasses\"\x9d\x01\n" +
 	"\n" +
 	"CabinClass\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12(\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x05 \x01(\tR\vdescription\x12(\n" +
 	"\x10guests_per_cabin\x18\x03 \x01(\x05R\x0eguestsPerCabin\x12\x1f\n" +
 	"\vcabin_count\x18\x04 \x01(\x05R\n" +
 	"cabinCount\"\xbd\x02\n" +
@@ -867,17 +916,19 @@ const file_boldly_catalog_v1_catalog_proto_rawDesc = "" +
 	"\n" +
 	"departs_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tdepartsAt\x12$\n" +
 	"\x0edeparts_at_gsd\x18\x05 \x01(\tR\fdepartsAtGsd\x12-\n" +
-	"\x05treks\x18\x06 \x03(\v2\x17.boldly.catalog.v1.TrekR\x05treks\"\xdc\x01\n" +
+	"\x05treks\x18\x06 \x03(\v2\x17.boldly.catalog.v1.TrekR\x05treks\"\xfe\x01\n" +
 	"\x04Trek\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x127\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\a \x01(\tR\vdescription\x127\n" +
 	"\tstarts_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12\"\n" +
 	"\rstarts_at_gsd\x18\x04 \x01(\tR\vstartsAtGsd\x123\n" +
 	"\aends_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\x12\x1e\n" +
-	"\vends_at_gsd\x18\x06 \x01(\tR\tendsAtGsd\"i\n" +
+	"\vends_at_gsd\x18\x06 \x01(\tR\tendsAtGsd\"\x8b\x01\n" +
 	"\vDestination\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x126\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x126\n" +
 	"\x04kind\x18\x03 \x01(\x0e2\".boldly.catalog.v1.DestinationKindR\x04kind*\x9f\x01\n" +
 	"\fVoyageStatus\x12\x1d\n" +
 	"\x19VOYAGE_STATUS_UNSPECIFIED\x10\x00\x12\x1b\n" +

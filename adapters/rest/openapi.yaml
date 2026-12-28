@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: Boldly REST API
-  version: 1.13.0
+  version: 1.14.0
   description: |
     Boldly runs expedition cruises to the frontier of space. This API lists its voyages with their treks (shore
     excursions), what is still free on each and what it costs, holds cabins and trek places for a customer while they
@@ -496,7 +496,7 @@ components:
     Voyage:
       description: One scheduled departure of a starship. The thing a guest books.
       type: object
-      required: [id, name, starship, departsAt, departsAtGsd, returnsAt, returnsAtGsd, status, itinerary]
+      required: [id, name, description, starship, departsAt, departsAtGsd, returnsAt, returnsAtGsd, status, itinerary]
       properties:
         id:
           type: string
@@ -506,6 +506,10 @@ components:
           type: string
           description: Marketing name.
           example: Tau Ceti Frontier Expedition
+        description:
+          type: string
+          description: Two or three sentences for guests, plain text.
+          example: "Ten days to the edge of the charted routes. Step outside the last outpost on a spacewalk, look at stars few people have named, and return by way of the markets of Vega Prime."
         starship:
           $ref: "#/components/schemas/Starship"
         departsAt:
@@ -535,7 +539,7 @@ components:
     Starship:
       description: A vessel that carries guests.
       type: object
-      required: [id, name, registry, cabinClasses]
+      required: [id, name, description, registry, cabinClasses]
       properties:
         id:
           type: string
@@ -544,6 +548,10 @@ components:
         name:
           type: string
           example: Endeavour
+        description:
+          type: string
+          description: Two or three sentences for guests, plain text.
+          example: "Built for long distances, and for guests who like to look out of the window. Its two Flag Suites are the most sought-after rooms in our fleet."
         registry:
           type: string
           description: Registry code.
@@ -557,7 +565,7 @@ components:
     CabinClass:
       description: A category of quarters on a starship. Cabins are counted, not numbered.
       type: object
-      required: [id, name, guestsPerCabin, cabinCount]
+      required: [id, name, description, guestsPerCabin, cabinCount]
       properties:
         id:
           type: string
@@ -566,6 +574,10 @@ components:
         name:
           type: string
           example: Stateroom
+        description:
+          type: string
+          description: Two or three sentences for guests, plain text.
+          example: "A quiet cabin for two with a wide bed, a writing desk and a window of your own. Made for voyages long enough to finish a book."
         guestsPerCabin:
           type: integer
           format: int32
@@ -1026,7 +1038,7 @@ components:
     Trek:
       description: A shore excursion during one port call.
       type: object
-      required: [id, name, startsAt, startsAtGsd, endsAt, endsAtGsd]
+      required: [id, name, description, startsAt, startsAtGsd, endsAt, endsAtGsd]
       properties:
         id:
           type: string
@@ -1035,6 +1047,10 @@ components:
         name:
           type: string
           example: Frontier spacewalk
+        description:
+          type: string
+          description: Two or three sentences for guests, plain text.
+          example: "Leave the outpost in a suit and float at the edge of the charted routes, held by a single line. Very small groups, with a guide for every step. No experience needed."
         startsAt:
           type: string
           format: date-time
@@ -1051,7 +1067,7 @@ components:
     Destination:
       description: A place a starship can stop.
       type: object
-      required: [id, name, kind]
+      required: [id, name, description, kind]
       properties:
         id:
           type: string
@@ -1060,6 +1076,10 @@ components:
         name:
           type: string
           example: Starbase Polaris
+        description:
+          type: string
+          description: Two or three sentences for guests, plain text.
+          example: "The station where the longer voyages make their first stop. Its ring of windows is the best place to watch ships come and go, and its cafés never close."
         kind:
           type: string
           enum: [planet, moon, station]

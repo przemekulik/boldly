@@ -224,6 +224,11 @@ type CabinClass struct {
 	// Example: 16
 	CabinCount int32 `json:"cabinCount"`
 
+	// Description Two or three sentences for guests, plain text.
+	//
+	// Example: A quiet cabin for two with a wide bed, a writing desk and a window of your own. Made for voyages long enough to finish a book.
+	Description string `json:"description"`
+
 	// GuestsPerCabin Example: 2
 	GuestsPerCabin int32 `json:"guestsPerCabin"`
 
@@ -266,6 +271,11 @@ type Currency string
 
 // Destination A place a starship can stop.
 type Destination struct {
+	// Description Two or three sentences for guests, plain text.
+	//
+	// Example: The station where the longer voyages make their first stop. Its ring of windows is the best place to watch ships come and go, and its cafés never close.
+	Description string `json:"description"`
+
 	// Id Example: 00000002-0000-7000-8000-000000000001
 	Id openapi_types.UUID `json:"id"`
 
@@ -411,6 +421,11 @@ type Starship struct {
 	// CabinClasses Cabin classes on this ship, simplest first.
 	CabinClasses []CabinClass `json:"cabinClasses"`
 
+	// Description Two or three sentences for guests, plain text.
+	//
+	// Example: Built for long distances, and for guests who like to look out of the window. Its two Flag Suites are the most sought-after rooms in our fleet.
+	Description string `json:"description"`
+
 	// Id Example: 00000001-0000-7000-8000-000000000001
 	Id openapi_types.UUID `json:"id"`
 
@@ -436,7 +451,11 @@ type Traveller struct {
 
 // Trek A shore excursion during one port call.
 type Trek struct {
-	EndsAt time.Time `json:"endsAt"`
+	// Description Two or three sentences for guests, plain text.
+	//
+	// Example: Leave the outpost in a suit and float at the edge of the charted routes, held by a single line. Very small groups, with a guide for every step. No experience needed.
+	Description string    `json:"description"`
+	EndsAt      time.Time `json:"endsAt"`
 
 	// EndsAtGsd endsAt as a Galactic Standard Date.
 	EndsAtGsd string `json:"endsAtGsd"`
@@ -495,6 +514,11 @@ type Voyage struct {
 	//
 	// Example: 3026.882
 	DepartsAtGsd string `json:"departsAtGsd"`
+
+	// Description Two or three sentences for guests, plain text.
+	//
+	// Example: Ten days to the edge of the charted routes. Step outside the last outpost on a spacewalk, look at stars few people have named, and return by way of the markets of Vega Prime.
+	Description string `json:"description"`
 
 	// Id Example: 00000003-0000-7000-8000-000000000002
 	Id openapi_types.UUID `json:"id"`

@@ -89,3 +89,31 @@ func TestNamesInsideAVoyageAreTranslated(t *testing.T) {
 		t.Errorf("got treks %q, want %q", treks, want)
 	}
 }
+
+// All five descriptions in a voyage follow the language: each one asked for in Polish differs from the English one.
+func TestDescriptionsAreTranslated(t *testing.T) {
+	svc, _ := newService(t, testdb.Seeded)
+	descriptions := func(acceptLanguage string) map[string]string { // what is described → its description
+		req := connect.NewRequest(&catalogv1.GetVoyageRequest{Id: "00000003-0000-7000-8000-000000000001"})
+		req.Header().Set("Accept-Language", acceptLanguage)
+		res, err := svc.GetVoyage(t.Context(), req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := res.Msg.GetVoyage()
+		stop := v.GetItinerary()[0] // Vega Prime, with the bazaar trek
+		return map[string]string{
+			"voyage":      v.GetDescription(),
+			"starship":    v.GetStarship().GetDescription(),
+			"cabin class": v.GetStarship().GetCabinClasses()[0].GetDescription(),
+			"destination": stop.GetDestination().GetDescription(),
+			"trek":        stop.GetTreks()[0].GetDescription(),
+		}
+	}
+	english, polish := descriptions("en"), descriptions("pl")
+	for what := range english {
+		if english[what] == "" || polish[what] == "" || english[what] == polish[what] {
+			t.Errorf("%s: got English %q and Polish %q, want two different texts", what, english[what], polish[what])
+		}
+	}
+}

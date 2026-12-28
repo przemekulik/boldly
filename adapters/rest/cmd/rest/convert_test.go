@@ -33,11 +33,12 @@ var (
 // engineVoyage is one voyage as the engine sends it, with one port call and one trek there.
 func engineVoyage() *catalogv1.Voyage {
 	return &catalogv1.Voyage{
-		Id:   voyageID,
-		Name: "Nebula Rim Expedition",
+		Id:          voyageID,
+		Name:        "Nebula Rim Expedition",
+		Description: "Along the rim.",
 		Starship: &catalogv1.Starship{
-			Id: starshipID, Name: "Endeavour", Registry: "BSV-1701",
-			CabinClasses: []*catalogv1.CabinClass{{Id: cabinClassID, Name: "Berth", GuestsPerCabin: 4, CabinCount: 30}},
+			Id: starshipID, Name: "Endeavour", Description: "A ship.", Registry: "BSV-1701",
+			CabinClasses: []*catalogv1.CabinClass{{Id: cabinClassID, Name: "Berth", Description: "Four bunks.", GuestsPerCabin: 4, CabinCount: 30}},
 		},
 		DepartsAt:    timestamppb.New(departs),
 		DepartsAtGsd: "3026.967",
@@ -46,12 +47,12 @@ func engineVoyage() *catalogv1.Voyage {
 		Status:       catalogv1.VoyageStatus_VOYAGE_STATUS_DELAYED,
 		Itinerary: []*catalogv1.PortCall{{
 			Destination: &catalogv1.Destination{
-				Id: destinationID, Name: "Starbase Polaris", Kind: catalogv1.DestinationKind_DESTINATION_KIND_STATION,
+				Id: destinationID, Name: "Starbase Polaris", Description: "A station.", Kind: catalogv1.DestinationKind_DESTINATION_KIND_STATION,
 			},
 			ArrivesAt: timestamppb.New(departs.Add(48 * time.Hour)), ArrivesAtGsd: "3026.972",
 			DepartsAt: timestamppb.New(departs.Add(60 * time.Hour)), DepartsAtGsd: "3026.974",
 			Treks: []*catalogv1.Trek{{
-				Id: trekID, Name: "Hull walk trek",
+				Id: trekID, Name: "Hull walk trek", Description: "A walk outside.",
 				StartsAt: timestamppb.New(departs.Add(50 * time.Hour)), StartsAtGsd: "3026.973",
 				EndsAt: timestamppb.New(departs.Add(52 * time.Hour)), EndsAtGsd: "3026.973",
 			}},
@@ -62,11 +63,12 @@ func engineVoyage() *catalogv1.Voyage {
 // Every field is carried over; times become Go times, and status and kind become plain words.
 func TestToVoyage(t *testing.T) {
 	want := api.Voyage{
-		Id:   uuid.MustParse(voyageID),
-		Name: "Nebula Rim Expedition",
+		Id:          uuid.MustParse(voyageID),
+		Name:        "Nebula Rim Expedition",
+		Description: "Along the rim.",
 		Starship: api.Starship{
-			Id: uuid.MustParse(starshipID), Name: "Endeavour", Registry: "BSV-1701",
-			CabinClasses: []api.CabinClass{{Id: uuid.MustParse(cabinClassID), Name: "Berth", GuestsPerCabin: 4, CabinCount: 30}},
+			Id: uuid.MustParse(starshipID), Name: "Endeavour", Description: "A ship.", Registry: "BSV-1701",
+			CabinClasses: []api.CabinClass{{Id: uuid.MustParse(cabinClassID), Name: "Berth", Description: "Four bunks.", GuestsPerCabin: 4, CabinCount: 30}},
 		},
 		DepartsAt:    departs,
 		DepartsAtGsd: "3026.967",
@@ -74,11 +76,11 @@ func TestToVoyage(t *testing.T) {
 		ReturnsAtGsd: "3027.006",
 		Status:       api.VoyageStatusDelayed,
 		Itinerary: []api.PortCall{{
-			Destination: api.Destination{Id: uuid.MustParse(destinationID), Name: "Starbase Polaris", Kind: api.Station},
+			Destination: api.Destination{Id: uuid.MustParse(destinationID), Name: "Starbase Polaris", Description: "A station.", Kind: api.Station},
 			ArrivesAt:   departs.Add(48 * time.Hour), ArrivesAtGsd: "3026.972",
 			DepartsAt: departs.Add(60 * time.Hour), DepartsAtGsd: "3026.974",
 			Treks: []api.Trek{{
-				Id: uuid.MustParse(trekID), Name: "Hull walk trek",
+				Id: uuid.MustParse(trekID), Name: "Hull walk trek", Description: "A walk outside.",
 				StartsAt: departs.Add(50 * time.Hour), StartsAtGsd: "3026.973",
 				EndsAt: departs.Add(52 * time.Hour), EndsAtGsd: "3026.973",
 			}},

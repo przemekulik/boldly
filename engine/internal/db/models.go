@@ -56,6 +56,7 @@ type CabinClass struct {
 	Name           language.Text
 	GuestsPerCabin int32
 	CabinCount     int32
+	Description    language.Text
 }
 
 type CabinInventory struct {
@@ -74,9 +75,10 @@ type Customer struct {
 }
 
 type Destination struct {
-	ID   string
-	Name string
-	Kind string
+	ID          string
+	Name        string
+	Kind        string
+	Description language.Text
 }
 
 type Fare struct {
@@ -128,9 +130,10 @@ type PortCall struct {
 }
 
 type Starship struct {
-	ID       string
-	Name     string
-	Registry string
+	ID          string
+	Name        string
+	Registry    string
+	Description language.Text
 }
 
 type Traveller struct {
@@ -167,13 +170,15 @@ type TrekType struct {
 	ID            string
 	DestinationID string
 	Name          language.Text
+	Description   language.Text
 }
 
 type Voyage struct {
-	ID         string
-	Name       language.Text
-	StarshipID string
-	DepartsAt  time.Time
-	ReturnsAt  time.Time
-	Status     string
+	ID          string
+	Name        language.Text
+	StarshipID  string
+	DepartsAt   time.Time
+	ReturnsAt   time.Time
+	Status      string
+	Description language.Text
 }

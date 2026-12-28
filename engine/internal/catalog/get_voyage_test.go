@@ -28,14 +28,18 @@ func TestGetVoyage(t *testing.T) {
 	monasteryStart, monasteryStartGSD := ts(day(t, 48, "09:00"))
 	monasteryEnd, monasteryEndGSD := ts(day(t, 48, "13:00"))
 	seravi := &catalogv1.Voyage{
-		Id:   "00000003-0000-7000-8000-000000000004",
-		Name: "Seravi Moonrise Pilgrimage",
+		Id:          "00000003-0000-7000-8000-000000000004",
+		Name:        "Seravi Moonrise Pilgrimage",
+		Description: "A quiet voyage in five days. Watch the moon Ishara rise over Antares IV, the hour when the Seravi begin to sing, then travel on to the monasteries where the songs come from.",
 		Starship: &catalogv1.Starship{
 			Id: "00000001-0000-7000-8000-000000000003", Name: "Intrepid", Registry: "BSV-7465",
+			Description: "Small, quick and friendly. Intrepid sails our short voyages, and by the second day the crew knows every guest by name.",
 			// Intrepid has no Flag Suite; the list keeps the ship's order.
 			CabinClasses: []*catalogv1.CabinClass{
-				{Id: "00000004-0000-7000-8000-000000000007", Name: "Berth", GuestsPerCabin: 4, CabinCount: 20},
-				{Id: "00000004-0000-7000-8000-000000000008", Name: "Stateroom", GuestsPerCabin: 2, CabinCount: 8},
+				{Id: "00000004-0000-7000-8000-000000000007", Name: "Berth", GuestsPerCabin: 4, CabinCount: 20,
+					Description: "Four bunks in a snug cabin close to the galley. You will spend little time in it, and you will always know when breakfast is ready."},
+				{Id: "00000004-0000-7000-8000-000000000008", Name: "Stateroom", GuestsPerCabin: 2, CabinCount: 8,
+					Description: "A small cabin for two with a real door, a real bed and a window. On a ship this size, that is luxury."},
 			},
 		},
 		DepartsAt: departs, DepartsAtGsd: departsGSD,
@@ -45,21 +49,25 @@ func TestGetVoyage(t *testing.T) {
 			{
 				Destination: &catalogv1.Destination{
 					Id: "00000002-0000-7000-8000-000000000003", Name: "Antares IV", Kind: catalogv1.DestinationKind_DESTINATION_KIND_PLANET,
+					Description: "The home of the Kharrak: deep green valleys, one for each clan. The air is dense and you will feel heavier here, so walk slowly. Your hosts will feed you before they ask your name.",
 				},
 				ArrivesAt: arr1, ArrivesAtGsd: arr1GSD, DepartsAt: dep1, DepartsAtGsd: dep1GSD,
 				Treks: []*catalogv1.Trek{{
 					Id: "00000006-0000-7000-8000-000000000008", Name: "Kharrak clanlands trek",
-					StartsAt: clanlandsStart, StartsAtGsd: clanlandsStartGSD, EndsAt: clanlandsEnd, EndsAtGsd: clanlandsEndGSD,
+					Description: "A full day in the valley of a Kharrak clan: a slow walk, a very long lunch and family songs you will be asked to join. Strong gravity, so take it easy.",
+					StartsAt:    clanlandsStart, StartsAtGsd: clanlandsStartGSD, EndsAt: clanlandsEnd, EndsAtGsd: clanlandsEndGSD,
 				}},
 			},
 			{
 				Destination: &catalogv1.Destination{
 					Id: "00000002-0000-7000-8000-000000000004", Name: "Ishara", Kind: catalogv1.DestinationKind_DESTINATION_KIND_MOON,
+					Description: "The small moon of Antares IV, where the Seravi built their monasteries. Weak gravity makes every step long and slow, and the thin air carries almost no sound.",
 				},
 				ArrivesAt: arr2, ArrivesAtGsd: arr2GSD, DepartsAt: dep2, DepartsAtGsd: dep2GSD,
 				Treks: []*catalogv1.Trek{{
 					Id: "00000006-0000-7000-8000-000000000009", Name: "Seravi monastery trek",
-					StartsAt: monasteryStart, StartsAtGsd: monasteryStartGSD, EndsAt: monasteryEnd, EndsAtGsd: monasteryEndGSD,
+					Description: "A morning in a Seravi monastery, spent in silence. The monks show you their hand-drawn star charts without a word, and most guests find they don't miss talking.",
+					StartsAt:    monasteryStart, StartsAtGsd: monasteryStartGSD, EndsAt: monasteryEnd, EndsAtGsd: monasteryEndGSD,
 				}},
 			},
 		},
@@ -128,9 +136,11 @@ func TestVoyageWithoutPortCalls(t *testing.T) {
 	svc, pool := newService(t, testdb.Empty)
 	ctx := t.Context()
 	_, err := pool.Exec(ctx, `
-		INSERT INTO starship (id, name, registry) VALUES ('00000001-0000-7000-8000-0000000000aa', 'Test Ship', 'BSV-0001');
-		INSERT INTO voyage (id, name, starship_id, departs_at, returns_at)
-		VALUES ('00000003-0000-7000-8000-0000000000aa', '{"en": "Nonstop"}', '00000001-0000-7000-8000-0000000000aa', now(), now() + interval '1 day');`)
+		INSERT INTO starship (id, name, registry, description)
+		VALUES ('00000001-0000-7000-8000-0000000000aa', 'Test Ship', 'BSV-0001', '{"en": "For tests"}');
+		INSERT INTO voyage (id, name, description, starship_id, departs_at, returns_at)
+		VALUES ('00000003-0000-7000-8000-0000000000aa', '{"en": "Nonstop"}', '{"en": "For tests"}',
+			'00000001-0000-7000-8000-0000000000aa', now(), now() + interval '1 day');`)
 	if err != nil {
 		t.Fatal(err)
 	}

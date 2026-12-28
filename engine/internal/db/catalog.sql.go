@@ -11,7 +11,7 @@ import (
 )
 
 const getVoyage = `-- name: GetVoyage :one
-SELECT v.id, v.name, v.starship_id, v.departs_at, v.returns_at, v.status, s.id, s.name, s.registry
+SELECT v.id, v.name, v.starship_id, v.departs_at, v.returns_at, v.status, v.description, s.id, s.name, s.registry, s.description
 FROM voyage v
 JOIN starship s ON s.id = v.starship_id
 WHERE v.id = $1
@@ -32,15 +32,17 @@ func (q *Queries) GetVoyage(ctx context.Context, id string) (GetVoyageRow, error
 		&i.Voyage.DepartsAt,
 		&i.Voyage.ReturnsAt,
 		&i.Voyage.Status,
+		&i.Voyage.Description,
 		&i.Starship.ID,
 		&i.Starship.Name,
 		&i.Starship.Registry,
+		&i.Starship.Description,
 	)
 	return i, err
 }
 
 const listCabinClasses = `-- name: ListCabinClasses :many
-SELECT id, starship_id, seq, name, guests_per_cabin, cabin_count
+SELECT id, starship_id, seq, name, guests_per_cabin, cabin_count, description
 FROM cabin_class
 WHERE starship_id = ANY($1::uuid[])
 ORDER BY starship_id, seq
@@ -63,6 +65,7 @@ func (q *Queries) ListCabinClasses(ctx context.Context, starshipIds []string) ([
 			&i.Name,
 			&i.GuestsPerCabin,
 			&i.CabinCount,
+			&i.Description,
 		); err != nil {
 			return nil, err
 		}
@@ -75,7 +78,7 @@ func (q *Queries) ListCabinClasses(ctx context.Context, starshipIds []string) ([
 }
 
 const listPortCalls = `-- name: ListPortCalls :many
-SELECT pc.voyage_id, pc.seq, pc.arrives_at, pc.departs_at, d.id, d.name, d.kind
+SELECT pc.voyage_id, pc.seq, pc.arrives_at, pc.departs_at, d.id, d.name, d.kind, d.description
 FROM port_call pc
 JOIN destination d ON d.id = pc.destination_id
 WHERE pc.voyage_id = ANY($1::uuid[])
@@ -108,6 +111,7 @@ func (q *Queries) ListPortCalls(ctx context.Context, voyageIds []string) ([]List
 			&i.Destination.ID,
 			&i.Destination.Name,
 			&i.Destination.Kind,
+			&i.Destination.Description,
 		); err != nil {
 			return nil, err
 		}
@@ -120,7 +124,7 @@ func (q *Queries) ListPortCalls(ctx context.Context, voyageIds []string) ([]List
 }
 
 const listTreks = `-- name: ListTreks :many
-SELECT t.id, t.voyage_id, t.port_call_seq, t.starts_at, t.ends_at, t.trek_type_id, tt.id, tt.destination_id, tt.name
+SELECT t.id, t.voyage_id, t.port_call_seq, t.starts_at, t.ends_at, t.trek_type_id, tt.id, tt.destination_id, tt.name, tt.description
 FROM trek t
 JOIN trek_type tt ON tt.id = t.trek_type_id
 WHERE t.voyage_id = ANY($1::uuid[])
@@ -152,6 +156,7 @@ func (q *Queries) ListTreks(ctx context.Context, voyageIds []string) ([]ListTrek
 			&i.TrekType.ID,
 			&i.TrekType.DestinationID,
 			&i.TrekType.Name,
+			&i.TrekType.Description,
 		); err != nil {
 			return nil, err
 		}
@@ -165,7 +170,7 @@ func (q *Queries) ListTreks(ctx context.Context, voyageIds []string) ([]ListTrek
 
 const listVoyages = `-- name: ListVoyages :many
 
-SELECT v.id, v.name, v.starship_id, v.departs_at, v.returns_at, v.status, s.id, s.name, s.registry
+SELECT v.id, v.name, v.starship_id, v.departs_at, v.returns_at, v.status, v.description, s.id, s.name, s.registry, s.description
 FROM voyage v
 JOIN starship s ON s.id = v.starship_id
 WHERE (v.departs_at, v.id) > ($1::timestamptz, $2::uuid)
@@ -203,9 +208,11 @@ func (q *Queries) ListVoyages(ctx context.Context, arg ListVoyagesParams) ([]Lis
 			&i.Voyage.DepartsAt,
 			&i.Voyage.ReturnsAt,
 			&i.Voyage.Status,
+			&i.Voyage.Description,
 			&i.Starship.ID,
 			&i.Starship.Name,
 			&i.Starship.Registry,
+			&i.Starship.Description,
 		); err != nil {
 			return nil, err
 		}

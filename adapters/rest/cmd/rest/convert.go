@@ -39,7 +39,8 @@ func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
 			return api.Voyage{}, fmt.Errorf("cabin class id %q: %w", c.GetId(), err)
 		}
 		cabinClasses[i] = api.CabinClass{
-			Id: cabinClassID, Name: c.GetName(), GuestsPerCabin: c.GetGuestsPerCabin(), CabinCount: c.GetCabinCount(),
+			Id: cabinClassID, Name: c.GetName(), Description: c.GetDescription(),
+			GuestsPerCabin: c.GetGuestsPerCabin(), CabinCount: c.GetCabinCount(),
 		}
 	}
 
@@ -63,6 +64,7 @@ func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
 			treks[j] = api.Trek{
 				Id:          trekID,
 				Name:        t.GetName(),
+				Description: t.GetDescription(),
 				StartsAt:    t.GetStartsAt().AsTime(),
 				StartsAtGsd: t.GetStartsAtGsd(),
 				EndsAt:      t.GetEndsAt().AsTime(),
@@ -70,7 +72,9 @@ func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
 			}
 		}
 		itinerary[i] = api.PortCall{
-			Destination:  api.Destination{Id: destinationID, Name: p.GetDestination().GetName(), Kind: kind},
+			Destination: api.Destination{
+				Id: destinationID, Name: p.GetDestination().GetName(), Description: p.GetDestination().GetDescription(), Kind: kind,
+			},
 			ArrivesAt:    p.GetArrivesAt().AsTime(),
 			ArrivesAtGsd: p.GetArrivesAtGsd(),
 			DepartsAt:    p.GetDepartsAt().AsTime(),
@@ -80,10 +84,11 @@ func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
 	}
 
 	return api.Voyage{
-		Id:   id,
-		Name: v.GetName(),
+		Id:          id,
+		Name:        v.GetName(),
+		Description: v.GetDescription(),
 		Starship: api.Starship{
-			Id: starshipID, Name: v.GetStarship().GetName(), Registry: v.GetStarship().GetRegistry(),
+			Id: starshipID, Name: v.GetStarship().GetName(), Description: v.GetStarship().GetDescription(), Registry: v.GetStarship().GetRegistry(),
 			CabinClasses: cabinClasses,
 		},
 		DepartsAt:    v.GetDepartsAt().AsTime(),

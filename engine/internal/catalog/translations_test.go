@@ -1,56 +1,74 @@
-// Test that the demo data's texts are complete: the database can't check translations (ADR 0021).
+// Test that the demo data's texts are complete: the database can't check translations (ADR 0021) and doesn't limit a
+// description's length (ADR 0022).
 
 package catalog
 
 import (
 	"slices"
-	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/przemekulik/boldly/engine/internal/language"
 	"github.com/przemekulik/boldly/engine/internal/testdb"
 )
 
-// Every text has exactly our languages, none of them empty. A misspelled code, e.g. "lp", shows up here too.
+// maxDescription is the most characters a description may have, in any language (ADR 0022 rule 2).
+const maxDescription = 300
+
+// Every text has exactly our languages, none of them empty, and no description is too long. A misspelled code, e.g.
+// "lp", shows up here too.
 func TestDemoDataIsTranslated(t *testing.T) {
 	pool := testdb.New(t, testdb.Seeded)
-	rows, err := pool.Query(t.Context(), `
-		SELECT 'voyage ' || id, name FROM voyage
-		UNION ALL SELECT 'cabin class ' || id, name FROM cabin_class
-		UNION ALL SELECT 'trek type ' || id, name FROM trek_type`)
-	if err != nil {
-		t.Fatal(err)
+	// Each query lists one kind of text: which row it belongs to, and the text.
+	texts := map[string]string{
+		"voyage name":             "SELECT id, name FROM voyage",
+		"voyage description":      "SELECT id, description FROM voyage",
+		"cabin class name":        "SELECT id, name FROM cabin_class",
+		"cabin class description": "SELECT id, description FROM cabin_class",
+		"trek type name":          "SELECT id, name FROM trek_type",
+		"trek type description":   "SELECT id, description FROM trek_type",
+		"starship description":    "SELECT id, description FROM starship",
+		"destination description": "SELECT id, description FROM destination",
 	}
-	defer rows.Close()
-
 	want := language.Codes()
 	slices.Sort(want)
-	checked := map[string]int{} // how many of each thing, so that a query that finds none is noticed
-	for rows.Next() {
-		var thing string // e.g. "voyage 00000003-…"
-		var name language.Text
-		if err := rows.Scan(&thing, &name); err != nil {
-			t.Fatal(err)
-		}
-		checked[thing[:strings.LastIndex(thing, " ")]]++ // the part before the ID
-		var got []string
-		for code, text := range name {
-			got = append(got, code)
-			if text == "" {
-				t.Errorf("%s: name in %q is empty", thing, code)
+	for kind, query := range texts {
+		t.Run(kind, func(t *testing.T) {
+			rows, err := pool.Query(t.Context(), query)
+			if err != nil {
+				t.Fatal(err)
 			}
-		}
-		slices.Sort(got) // a map has no order
-		if !slices.Equal(got, want) {
-			t.Errorf("%s: name is in %v, want %v", thing, got, want)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	for _, kind := range []string{"voyage", "cabin class", "trek type"} {
-		if checked[kind] == 0 {
-			t.Errorf("found no %s to check", kind)
-		}
+			defer rows.Close()
+			checked := 0 // so that a query that finds nothing is noticed
+			for rows.Next() {
+				var id string
+				var text language.Text
+				if err := rows.Scan(&id, &text); err != nil {
+					t.Fatal(err)
+				}
+				checked++
+				var got []string
+				for code, translated := range text {
+					got = append(got, code)
+					if translated == "" {
+						t.Errorf("%s: the text in %q is empty", id, code)
+					}
+					// Characters, not bytes: a Polish letter like ś takes two bytes. Names are far below the limit.
+					if n := utf8.RuneCountInString(translated); n > maxDescription {
+						t.Errorf("%s: the text in %q has %d characters, want at most %d", id, code, n, maxDescription)
+					}
+				}
+				slices.Sort(got) // a map has no order
+				if !slices.Equal(got, want) {
+					t.Errorf("%s: the text is in %v, want %v", id, got, want)
+				}
+			}
+			if err := rows.Err(); err != nil {
+				t.Fatal(err)
+			}
+			if checked == 0 {
+				t.Error("found no texts to check")
+			}
+		})
 	}
 }

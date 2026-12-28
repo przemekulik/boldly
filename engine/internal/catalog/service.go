@@ -65,7 +65,8 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow, lang 
 		at := stop{voyageID: t.VoyageID, seq: t.PortCallSeq}
 		treks[at] = append(treks[at], &catalogv1.Trek{
 			Id:          t.ID,
-			Name:        r.TrekType.Name.In(lang), // the name belongs to the trek's type (ADR 0022)
+			Name:        r.TrekType.Name.In(lang), // the texts belong to the trek's type (ADR 0022)
+			Description: r.TrekType.Description.In(lang),
 			StartsAt:    timestamppb.New(t.StartsAt),
 			StartsAtGsd: gsd.Format(t.StartsAt),
 			EndsAt:      timestamppb.New(t.EndsAt),
@@ -77,8 +78,9 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow, lang 
 	for _, p := range portCalls {
 		itineraries[p.VoyageID] = append(itineraries[p.VoyageID], &catalogv1.PortCall{
 			Destination: &catalogv1.Destination{
-				Id:   p.Destination.ID,
-				Name: p.Destination.Name,
+				Id:          p.Destination.ID,
+				Name:        p.Destination.Name,
+				Description: p.Destination.Description.In(lang),
 				// "station" → DESTINATION_KIND_STATION; an unknown value becomes UNSPECIFIED (0).
 				Kind: catalogv1.DestinationKind(catalogv1.DestinationKind_value["DESTINATION_KIND_"+strings.ToUpper(p.Destination.Kind)]),
 			},
@@ -105,6 +107,7 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow, lang 
 		classesByShip[c.StarshipID] = append(classesByShip[c.StarshipID], &catalogv1.CabinClass{
 			Id:             c.ID,
 			Name:           c.Name.In(lang),
+			Description:    c.Description.In(lang),
 			GuestsPerCabin: c.GuestsPerCabin,
 			CabinCount:     c.CabinCount,
 		})
@@ -115,11 +118,13 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow, lang 
 	for i, r := range rows {
 		v := r.Voyage
 		out[i] = &catalogv1.Voyage{
-			Id:   v.ID,
-			Name: v.Name.In(lang),
+			Id:          v.ID,
+			Name:        v.Name.In(lang),
+			Description: v.Description.In(lang),
 			Starship: &catalogv1.Starship{
 				Id:           r.Starship.ID,
 				Name:         r.Starship.Name,
+				Description:  r.Starship.Description.In(lang),
 				Registry:     r.Starship.Registry,
 				CabinClasses: classesByShip[r.Starship.ID],
 			},
