@@ -13,7 +13,6 @@ import (
 
 	"github.com/przemekulik/boldly/engine/internal/db"
 	"github.com/przemekulik/boldly/engine/internal/gsd"
-	"github.com/przemekulik/boldly/engine/internal/language"
 	"github.com/przemekulik/boldly/engine/internal/rpcerr"
 	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
 	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
@@ -44,8 +43,8 @@ type stop struct {
 }
 
 // toVoyages turns database rows into API messages. It loads all port calls, all treks and all cabin classes with one
-// query each, however many voyages there are.
-func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow) ([]*catalogv1.Voyage, error) {
+// query each, however many voyages there are. lang is the code of the language for the texts, e.g. "pl".
+func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow, lang string) ([]*catalogv1.Voyage, error) {
 	// 1. One query for the port calls of all these voyages.
 	ids := make([]string, len(rows))
 	for i, r := range rows {
@@ -116,7 +115,7 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow) ([]*c
 		v := r.Voyage
 		out[i] = &catalogv1.Voyage{
 			Id:   v.ID,
-			Name: v.Name.In(language.English),
+			Name: v.Name.In(lang),
 			Starship: &catalogv1.Starship{
 				Id:           r.Starship.ID,
 				Name:         r.Starship.Name,

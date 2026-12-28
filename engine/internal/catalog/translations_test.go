@@ -19,7 +19,8 @@ func TestDemoDataIsTranslated(t *testing.T) {
 	}
 	defer rows.Close()
 
-	want := []string{"en", "pl"}
+	want := language.Codes()
+	slices.Sort(want)
 	checked := 0
 	for rows.Next() {
 		var id string

@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/przemekulik/boldly/engine/internal/db"
+	"github.com/przemekulik/boldly/engine/internal/language"
 	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
 )
 
@@ -53,9 +54,12 @@ func (s *Service) ListVoyages(
 		nextPageToken = encodePageToken(pagePosition{departsAt: last.DepartsAt, id: last.ID})
 	}
 
-	voyages, err := s.toVoyages(ctx, rows)
+	lang := language.Choose(req.Header().Get("Accept-Language"))
+	voyages, err := s.toVoyages(ctx, rows, lang)
 	if err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
-	return connect.NewResponse(&catalogv1.ListVoyagesResponse{Voyages: voyages, NextPageToken: nextPageToken}), nil
+	res := connect.NewResponse(&catalogv1.ListVoyagesResponse{Voyages: voyages, NextPageToken: nextPageToken})
+	res.Header().Set("Content-Language", lang) // says which language we chose (ADR 0021)
+	return res, nil
 }

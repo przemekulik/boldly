@@ -1,0 +1,63 @@
+// Integration tests for the language of the catalog's answers (ADR 0021): what the client asks for in
+// Accept-Language, and what comes back.
+
+package catalog
+
+import (
+	"testing"
+
+	"connectrpc.com/connect"
+
+	"github.com/przemekulik/boldly/engine/internal/testdb"
+	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
+)
+
+// Both calls answer in the language asked for, and say which one they chose.
+func TestAnswersInTheLanguageAskedFor(t *testing.T) {
+	svc, _ := newService(t, testdb.Seeded)
+
+	// The two calls to try, each asked for the seed's first voyage. They return its name and the answer's language.
+	calls := map[string]func(acceptLanguage string) (name, language string){
+		"GetVoyage": func(acceptLanguage string) (string, string) {
+			req := connect.NewRequest(&catalogv1.GetVoyageRequest{Id: "00000003-0000-7000-8000-000000000001"})
+			req.Header().Set("Accept-Language", acceptLanguage)
+			res, err := svc.GetVoyage(t.Context(), req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return res.Msg.GetVoyage().GetName(), res.Header().Get("Content-Language")
+		},
+		"ListVoyages": func(acceptLanguage string) (string, string) {
+			req := connect.NewRequest(&catalogv1.ListVoyagesRequest{PageSize: 1})
+			req.Header().Set("Accept-Language", acceptLanguage)
+			res, err := svc.ListVoyages(t.Context(), req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return res.Msg.GetVoyages()[0].GetName(), res.Header().Get("Content-Language")
+		},
+	}
+	tests := []struct {
+		name           string
+		acceptLanguage string
+		wantName       string
+		wantLanguage   string
+	}{
+		{"asking for Polish gives Polish", "pl", "Weekend na bazarze Ostrani", "pl"},
+		{"asking for an unknown language gives English", "de", "Ostrani Bazaar Weekender", "en"},
+		{"asking for nothing gives English", "", "Ostrani Bazaar Weekender", "en"},
+	}
+	for callName, call := range calls {
+		for _, tt := range tests {
+			t.Run(callName+": "+tt.name, func(t *testing.T) {
+				name, language := call(tt.acceptLanguage)
+				if name != tt.wantName {
+					t.Errorf("got name %q, want %q", name, tt.wantName)
+				}
+				if language != tt.wantLanguage {
+					t.Errorf("got Content-Language %q, want %q", language, tt.wantLanguage)
+				}
+			})
+		}
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/przemekulik/boldly/engine/internal/db"
+	"github.com/przemekulik/boldly/engine/internal/language"
 	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
 )
 
@@ -35,12 +36,15 @@ func (s *Service) GetVoyage(
 	if err != nil {
 		return nil, s.errs.Hide(ctx, fmt.Errorf("get voyage: %w", err))
 	}
+	lang := language.Choose(req.Header().Get("Accept-Language"))
 	// toVoyages adds the itinerary (a second database query, which can also fail). It is shared with
 	// ListVoyages, so it works on lists: we pass a list of one (the row converted to ListVoyages' row
 	// type, which has the same fields) and take the only voyage out below, as voyages[0].
-	voyages, err := s.toVoyages(ctx, []db.ListVoyagesRow{db.ListVoyagesRow(row)})
+	voyages, err := s.toVoyages(ctx, []db.ListVoyagesRow{db.ListVoyagesRow(row)}, lang)
 	if err != nil {
 		return nil, s.errs.Hide(ctx, err)
 	}
-	return connect.NewResponse(&catalogv1.GetVoyageResponse{Voyage: voyages[0]}), nil
+	res := connect.NewResponse(&catalogv1.GetVoyageResponse{Voyage: voyages[0]})
+	res.Header().Set("Content-Language", lang) // says which language we chose (ADR 0021)
+	return res, nil
 }

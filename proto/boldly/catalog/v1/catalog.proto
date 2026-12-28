@@ -6,6 +6,9 @@ package boldly.catalog.v1;
 import "google/protobuf/timestamp.proto";
 
 // Read-only access to voyages and the starships and destinations they involve.
+//
+// Texts come in the language the request header Accept-Language asks for, or in English if we don't have it. The
+// answer's header Content-Language says which one it is (ADR 0021).
 service CatalogService {
   // Lists voyages, soonest departure first.
   rpc ListVoyages(ListVoyagesRequest) returns (ListVoyagesResponse) {
