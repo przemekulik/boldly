@@ -20,9 +20,8 @@ here first, then into a description.
 **Moonrise** means Ishara rising over Antares IV. The Seravi Moonrise Pilgrimage stops at the planet to watch it, then
 travels on to the moon itself.
 
-## Keeping them ours
-The universe may remind readers of well-known science fiction, but it copies none of it. A people may share one familiar
-trait with a famous one, never the whole set. So when you add something:
-- The Ostrani are traders, but not greedy: a good bargain is one both sides enjoy.
-- The Kharrak have clans, but are not warriors: their contests are cooking and singing.
-- The Seravi are monks, but not cold or strictly logical: they are quiet because they listen.
+## Their character
+Keep to this when you add something:
+- The Ostrani trade for the pleasure of it: a good bargain is one both sides enjoy.
+- The Kharrak compete in cooking and singing, and every contest ends at the same table.
+- The Seravi are quiet because they listen. They are warm, and they laugh easily after moonrise.

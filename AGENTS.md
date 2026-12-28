@@ -26,9 +26,9 @@ Full plan and roadmap: [docs/PLAN.md](docs/PLAN.md). Decisions and their reasons
 - Keep early phases simple. East-west security (netpol, mesh) waits until phase 12.
 
 ## Story rules
-- An original universe that is unmistakably Star Trek-inspired, but uses **no** Star Trek names, ships, species, logos or quotes. This applies in both public and private demos.
-- How close we get: Trek *conventions* are fine (registry codes, "Prime", Roman-numeral planets, ion storms, stardate-style times). Ordinary words are fine unless the combination recreates a Trek element (e.g. *Enterprise* + `1701`). A registry number on its own is fine, also one Trek used, as long as the name with it is a different ship's. Never use words Trek invented (species, technology, Starfleet). Species may share archetypes (stoic logicians, honour-bound warriors), never a Trek species' whole package. Test: would anyone's legal team even ask?
-- Shore excursions are called "treks", as a common noun. Never pair "trek" with Star/Space.
+- An original universe of our own, with its own ships, peoples and history, in public and private demos. Real star names (Vega, Antares) are welcome.
+- Its conventions: registry codes for ships (`BSV-1701`), "Prime" and Roman numerals for planets, ion storms, Galactic Standard Dates. The peoples are described in [docs/reference/peoples.md](docs/reference/peoples.md).
+- Shore excursions are called "treks", always as a common noun ("Nebula Rim trek").
 
 ## Working agreement
 - Comments are written for a reader new to Go: say what each piece does and why; explain a Go construct (defer, channels, select, `%w`, generics, compile-time checks, …) once per file where it first appears. If comments start to repeat what the code plainly says, flag over-commenting.

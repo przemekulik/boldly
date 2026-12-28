@@ -18,7 +18,7 @@ personal). It decides what is audited and what never goes into logs: see [ADR 00
 | **Voyage** | public | One scheduled departure of a starship: dates, itinerary, status. The thing a guest books. | Itinerary (the route) |
 | **Itinerary** | public | The ordered list of port calls of a voyage. | — |
 | **Port call** | public | One stop of a voyage at a destination, with arrival and departure times. | Destination (the place) |
-| **Trek** | public | A shore excursion offered at a destination during a port call, with its own capacity. Always a common noun ("Nebula Rim trek"), never paired with Star/Space. | Trek type |
+| **Trek** | public | A shore excursion offered at a destination during a port call, with its own capacity. Always a common noun ("Nebula Rim trek"). | Trek type |
 | **Trek type** | public | What is the same each time a trek is offered: its name, its description, and the destination it belongs to. "Ostrani bazaar trek" is one trek type, offered as a trek on several voyages. In code: `trek_type`. | Trek (one outing a guest books) |
 
 ## Inventory: what is still available

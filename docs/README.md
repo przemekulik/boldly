@@ -17,6 +17,7 @@ Every page in `docs/`, one line each. Which page goes where is decided in
 - [Configuration](reference/configuration.md): every setting, with its default
 - [Repository layout](reference/layout.md): where everything is
 - [Peoples](reference/peoples.md): who lives where in Boldly's universe, for writing texts that agree
+- [Style guide](reference/style-guide.md): how the website and its pictures look
 
 ## Decisions and plans
 - [Decisions (ADRs)](adr/): each important decision and its reasons
