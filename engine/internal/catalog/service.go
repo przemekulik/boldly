@@ -103,7 +103,7 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow, lang 
 	for _, c := range cabinClasses {
 		classesByShip[c.StarshipID] = append(classesByShip[c.StarshipID], &catalogv1.CabinClass{
 			Id:             c.ID,
-			Name:           c.Name,
+			Name:           c.Name.In(lang),
 			GuestsPerCabin: c.GuestsPerCabin,
 			CabinCount:     c.CabinCount,
 		})

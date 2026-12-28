@@ -85,7 +85,7 @@ FROM (
         ('Seravi Moonrise Pilgrimage',            'Stateroom',   2)  -- 6 left
     ) AS sold (voyage, class, cabins)
     JOIN voyage v ON v.name->>'en' = sold.voyage
-    JOIN cabin_class c ON c.starship_id = v.starship_id AND c.name = sold.class
+    JOIN cabin_class c ON c.starship_id = v.starship_id AND c.name->>'en' = sold.class
     CROSS JOIN LATERAL generate_series(1, sold.cabins) AS copy -- one row per cabin sold
 ) AS s;
 

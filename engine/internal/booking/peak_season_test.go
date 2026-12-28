@@ -19,7 +19,7 @@ func TestPeakSeasonLeavesTheseCabinsAndPlaces(t *testing.T) {
 	pool := testdb.WithPack(t, "peak-season")
 
 	rows, err := pool.Query(t.Context(), `
-		SELECT (v.name->>'en') || ': ' || c.name, i.capacity - i.held - i.booked FROM cabin_inventory i
+		SELECT (v.name->>'en') || ': ' || (c.name->>'en'), i.capacity - i.held - i.booked FROM cabin_inventory i
 		JOIN voyage v ON v.id = i.voyage_id JOIN cabin_class c ON c.id = i.cabin_class_id
 		UNION ALL
 		SELECT (v.name->>'en') || ': ' || t.name, i.capacity - i.held - i.booked FROM trek_inventory i

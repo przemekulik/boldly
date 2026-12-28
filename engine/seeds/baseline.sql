@@ -13,19 +13,19 @@ INSERT INTO starship (id, name, registry) VALUES
 
 -- Berths are shared quarters with bunks (4 guests); staterooms and suites take 2. Constellation is the largest ship.
 -- Intrepid, small and for short trips, has no Flag Suite. Endeavour has only 2 Flag Suites, so a demo can sell out
--- the last cabin quickly.
+-- the last cabin quickly. Names are in every language we have (ADR 0021): en English, pl Polish.
 INSERT INTO cabin_class (id, starship_id, seq, name, guests_per_cabin, cabin_count) VALUES
     -- Endeavour
-    ('00000004-0000-7000-8000-000000000001', '00000001-0000-7000-8000-000000000001', 1, 'Berth',      4, 30),
-    ('00000004-0000-7000-8000-000000000002', '00000001-0000-7000-8000-000000000001', 2, 'Stateroom',  2, 16),
-    ('00000004-0000-7000-8000-000000000003', '00000001-0000-7000-8000-000000000001', 3, 'Flag Suite', 2,  2),
+    ('00000004-0000-7000-8000-000000000001', '00000001-0000-7000-8000-000000000001', 1, '{"en": "Berth", "pl": "Koja"}',                     4, 30),
+    ('00000004-0000-7000-8000-000000000002', '00000001-0000-7000-8000-000000000001', 2, '{"en": "Stateroom", "pl": "Kabina"}',               2, 16),
+    ('00000004-0000-7000-8000-000000000003', '00000001-0000-7000-8000-000000000001', 3, '{"en": "Flag Suite", "pl": "Apartament flagowy"}',  2,  2),
     -- Constellation
-    ('00000004-0000-7000-8000-000000000004', '00000001-0000-7000-8000-000000000002', 1, 'Berth',      4, 48),
-    ('00000004-0000-7000-8000-000000000005', '00000001-0000-7000-8000-000000000002', 2, 'Stateroom',  2, 24),
-    ('00000004-0000-7000-8000-000000000006', '00000001-0000-7000-8000-000000000002', 3, 'Flag Suite', 2,  4),
+    ('00000004-0000-7000-8000-000000000004', '00000001-0000-7000-8000-000000000002', 1, '{"en": "Berth", "pl": "Koja"}',                     4, 48),
+    ('00000004-0000-7000-8000-000000000005', '00000001-0000-7000-8000-000000000002', 2, '{"en": "Stateroom", "pl": "Kabina"}',               2, 24),
+    ('00000004-0000-7000-8000-000000000006', '00000001-0000-7000-8000-000000000002', 3, '{"en": "Flag Suite", "pl": "Apartament flagowy"}',  2,  4),
     -- Intrepid
-    ('00000004-0000-7000-8000-000000000007', '00000001-0000-7000-8000-000000000003', 1, 'Berth',      4, 20),
-    ('00000004-0000-7000-8000-000000000008', '00000001-0000-7000-8000-000000000003', 2, 'Stateroom',  2,  8);
+    ('00000004-0000-7000-8000-000000000007', '00000001-0000-7000-8000-000000000003', 1, '{"en": "Berth", "pl": "Koja"}',                     4, 20),
+    ('00000004-0000-7000-8000-000000000008', '00000001-0000-7000-8000-000000000003', 2, '{"en": "Stateroom", "pl": "Kabina"}',               2,  8);
 
 INSERT INTO destination (id, name, kind) VALUES
     ('00000002-0000-7000-8000-000000000001', 'Starbase Polaris', 'station'), -- departure hub
@@ -43,7 +43,7 @@ CREATE FUNCTION pg_temp.d(days int, at time) RETURNS timestamptz
            AT TIME ZONE 'UTC'
     $$;
 
--- Names in every language we have (ADR 0021): en English, pl Polish.
+-- Names in every language, as for cabin classes.
 INSERT INTO voyage (id, name, starship_id, departs_at, returns_at, status) VALUES
     ('00000003-0000-7000-8000-000000000001',
      '{"en": "Ostrani Bazaar Weekender", "pl": "Weekend na bazarze Ostrani"}',
@@ -135,8 +135,8 @@ FROM (VALUES
     ('Seravi Moonrise Pilgrimage',            'Berth',       1200,   600,   660), -- 5 days
     ('Seravi Moonrise Pilgrimage',            'Stateroom',   2800,  1400,  1540)
 ) AS p (voyage, class, crd, eur, usd)
-JOIN voyage v ON v.name->>'en' = p.voyage -- the English name (ADR 0021)
-JOIN cabin_class c ON c.starship_id = v.starship_id AND c.name = p.class
+JOIN voyage v ON v.name->>'en' = p.voyage -- voyages and classes by their English names
+JOIN cabin_class c ON c.starship_id = v.starship_id AND c.name->>'en' = p.class
 -- Turns the three columns into three rows, one per currency.
 CROSS JOIN LATERAL (VALUES ('CRD', p.crd), ('EUR', p.eur), ('USD', p.usd)) AS x (currency, whole);
 

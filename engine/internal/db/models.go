@@ -53,7 +53,7 @@ type CabinClass struct {
 	ID             string
 	StarshipID     string
 	Seq            int32
-	Name           string
+	Name           language.Text
 	GuestsPerCabin int32
 	CabinCount     int32
 }

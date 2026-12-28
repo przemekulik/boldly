@@ -4,6 +4,7 @@
 package catalog
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -59,5 +60,23 @@ func TestAnswersInTheLanguageAskedFor(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// The names inside a voyage follow the language too, not only its own.
+func TestCabinClassNamesAreTranslated(t *testing.T) {
+	svc, _ := newService(t, testdb.Seeded)
+	req := connect.NewRequest(&catalogv1.GetVoyageRequest{Id: "00000003-0000-7000-8000-000000000002"})
+	req.Header().Set("Accept-Language", "pl")
+	res, err := svc.GetVoyage(t.Context(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range res.Msg.GetVoyage().GetStarship().GetCabinClasses() {
+		got = append(got, c.GetName())
+	}
+	if want := []string{"Koja", "Kabina", "Apartament flagowy"}; !slices.Equal(got, want) {
+		t.Errorf("got cabin classes %q, want %q", got, want)
 	}
 }
