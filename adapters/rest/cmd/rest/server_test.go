@@ -30,29 +30,37 @@ type fakeEngine struct {
 	prices        *pricingv1.GetVoyagePricesResponse // what GetVoyagePrices answers with
 	hold          *inventoryv1.Hold                  // the hold PlaceHold and GetHold answer with
 	booking       *bookingv1.Booking                 // the booking every booking call answers with
+	language      string                             // the language the voyage calls say they chose (Content-Language)
 	err           error                              // if set, every call fails with it
 
-	gotList    *catalogv1.ListVoyagesRequest   // what ListVoyages was asked, for the test to check
-	gotHold    *inventoryv1.PlaceHoldRequest   // what PlaceHold was asked, for the test to check
-	gotGetHold *inventoryv1.GetHoldRequest     // what GetHold was asked, for the test to check
-	gotConfirm *bookingv1.ConfirmHoldRequest   // what ConfirmHold was asked, for the test to check
-	gotCancel  *bookingv1.CancelBookingRequest // what CancelBooking was asked, for the test to check
-	gotGet     *bookingv1.GetBookingRequest    // what GetBooking was asked, for the test to check
+	gotLanguage []string                        // the Accept-Language headers the last voyage call came with, for the test to check
+	gotList     *catalogv1.ListVoyagesRequest   // what ListVoyages was asked, for the test to check
+	gotHold     *inventoryv1.PlaceHoldRequest   // what PlaceHold was asked, for the test to check
+	gotGetHold  *inventoryv1.GetHoldRequest     // what GetHold was asked, for the test to check
+	gotConfirm  *bookingv1.ConfirmHoldRequest   // what ConfirmHold was asked, for the test to check
+	gotCancel   *bookingv1.CancelBookingRequest // what CancelBooking was asked, for the test to check
+	gotGet      *bookingv1.GetBookingRequest    // what GetBooking was asked, for the test to check
 }
 
-func (f *fakeEngine) GetVoyage(context.Context, *connect.Request[catalogv1.GetVoyageRequest]) (*connect.Response[catalogv1.GetVoyageResponse], error) {
+func (f *fakeEngine) GetVoyage(_ context.Context, req *connect.Request[catalogv1.GetVoyageRequest]) (*connect.Response[catalogv1.GetVoyageResponse], error) {
+	f.gotLanguage = req.Header().Values("Accept-Language")
 	if f.err != nil {
 		return nil, f.err
 	}
-	return connect.NewResponse(&catalogv1.GetVoyageResponse{Voyage: f.voyage}), nil
+	res := connect.NewResponse(&catalogv1.GetVoyageResponse{Voyage: f.voyage})
+	res.Header().Set("Content-Language", f.language)
+	return res, nil
 }
 
 func (f *fakeEngine) ListVoyages(_ context.Context, req *connect.Request[catalogv1.ListVoyagesRequest]) (*connect.Response[catalogv1.ListVoyagesResponse], error) {
 	f.gotList = req.Msg
+	f.gotLanguage = req.Header().Values("Accept-Language")
 	if f.err != nil {
 		return nil, f.err
 	}
-	return connect.NewResponse(&catalogv1.ListVoyagesResponse{Voyages: f.voyages, NextPageToken: f.nextPageToken}), nil
+	res := connect.NewResponse(&catalogv1.ListVoyagesResponse{Voyages: f.voyages, NextPageToken: f.nextPageToken})
+	res.Header().Set("Content-Language", f.language)
+	return res, nil
 }
 
 func (f *fakeEngine) GetVoyageAvailability(context.Context, *connect.Request[inventoryv1.GetVoyageAvailabilityRequest]) (*connect.Response[inventoryv1.GetVoyageAvailabilityResponse], error) {

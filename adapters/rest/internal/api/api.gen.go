@@ -548,6 +548,9 @@ type VoyagePrices struct {
 	Treks []TrekPrices `json:"treks"`
 }
 
+// AcceptLanguage defines model for AcceptLanguage.
+type AcceptLanguage = string
+
 // BookingReference defines model for BookingReference.
 type BookingReference = string
 
@@ -601,6 +604,17 @@ type ListVoyagesParams struct {
 
 	// PageToken The nextPageToken of a previous page. Omitted for the first page.
 	PageToken *string `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+
+	// AcceptLanguage The languages the client wants texts in, most wanted first, in the standard form browsers send. We have
+	// English (en) and Polish (pl). Anything else gives English, never an error.
+	AcceptLanguage *AcceptLanguage `json:"Accept-Language,omitempty"`
+}
+
+// GetVoyageParams defines parameters for GetVoyage.
+type GetVoyageParams struct {
+	// AcceptLanguage The languages the client wants texts in, most wanted first, in the standard form browsers send. We have
+	// English (en) and Polish (pl). Anything else gives English, never an error.
+	AcceptLanguage *AcceptLanguage `json:"Accept-Language,omitempty"`
 }
 
 // CreateBookingJSONRequestBody defines body for CreateBooking for application/json ContentType.
@@ -631,7 +645,7 @@ type ServerInterface interface {
 	ListVoyages(w http.ResponseWriter, r *http.Request, params ListVoyagesParams)
 	// GetVoyage Get a voyage
 	// (GET /v1/voyages/{id})
-	GetVoyage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	GetVoyage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetVoyageParams)
 	// GetVoyageAvailability Get the cabins and trek places left on a voyage
 	// (GET /v1/voyages/{id}/availability)
 	GetVoyageAvailability(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -852,6 +866,27 @@ func (siw *ServerInterfaceWrapper) ListVoyages(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	headers := r.Header
+
+	// ------------- Optional header parameter "Accept-Language" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Accept-Language")]; found {
+		var AcceptLanguage AcceptLanguage
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Accept-Language", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Accept-Language", valueList[0], &AcceptLanguage, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Accept-Language", Err: err})
+			return
+		}
+
+		params.AcceptLanguage = &AcceptLanguage
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListVoyages(w, r, params)
 	}))
@@ -878,8 +913,32 @@ func (siw *ServerInterfaceWrapper) GetVoyage(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetVoyageParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Accept-Language" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Accept-Language")]; found {
+		var AcceptLanguage AcceptLanguage
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Accept-Language", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Accept-Language", valueList[0], &AcceptLanguage, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Accept-Language", Err: err})
+			return
+		}
+
+		params.AcceptLanguage = &AcceptLanguage
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetVoyage(w, r, id)
+		siw.Handler.GetVoyage(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1866,15 +1925,37 @@ type ListVoyagesResponseObject interface {
 	VisitListVoyagesResponse(w http.ResponseWriter) error
 }
 
-type ListVoyages200JSONResponse VoyagePage
+type ListVoyages200ResponseHeaders struct {
+	ContentLanguage string
+	Vary            string
+}
+
+type ListVoyages200JSONResponse struct {
+	Body    VoyagePage
+	Headers ListVoyages200ResponseHeaders
+}
 
 func (response ListVoyages200JSONResponse) VisitListVoyagesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Language", response.Headers.ContentLanguage, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Language: %w", err)
+		}
+		w.Header().Set("Content-Language", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Vary", response.Headers.Vary, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Vary: %w", err)
+		}
+		w.Header().Set("Vary", v)
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -1945,22 +2026,45 @@ func (response ListVoyages504ApplicationProblemPlusJSONResponse) VisitListVoyage
 }
 
 type GetVoyageRequestObject struct {
-	Id openapi_types.UUID `json:"id"`
+	Id     openapi_types.UUID `json:"id"`
+	Params GetVoyageParams
 }
 
 type GetVoyageResponseObject interface {
 	VisitGetVoyageResponse(w http.ResponseWriter) error
 }
 
-type GetVoyage200JSONResponse Voyage
+type GetVoyage200ResponseHeaders struct {
+	ContentLanguage string
+	Vary            string
+}
+
+type GetVoyage200JSONResponse struct {
+	Body    Voyage
+	Headers GetVoyage200ResponseHeaders
+}
 
 func (response GetVoyage200JSONResponse) VisitGetVoyageResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Language", response.Headers.ContentLanguage, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Language: %w", err)
+		}
+		w.Header().Set("Content-Language", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Vary", response.Headers.Vary, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Vary: %w", err)
+		}
+		w.Header().Set("Vary", v)
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -2494,10 +2598,11 @@ func (sh *strictHandler) ListVoyages(w http.ResponseWriter, r *http.Request, par
 }
 
 // GetVoyage operation middleware
-func (sh *strictHandler) GetVoyage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+func (sh *strictHandler) GetVoyage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetVoyageParams) {
 	var request GetVoyageRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetVoyage(ctx, request.(GetVoyageRequestObject))

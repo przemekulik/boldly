@@ -27,6 +27,9 @@ Until sign-in exists, the customer is whatever `Boldly-Customer-Id` says, unchec
 `Boldly-Via: rest`. A retry with the same `Idempotency-Key` and body gets the first hold or booking again;
 cancelling can be repeated without a key.
 
+Voyages come in the language `Accept-Language` asks for, English or Polish; anything else gives English. The answer
+names its language in `Content-Language` ([ADR 0021](../../docs/adr/0021-languages.md)).
+
 Answers that need a customer say `Cache-Control: no-store`, so no cache keeps personal data
 ([ADR 0005](../../docs/adr/0005-protobuf-contract.md)).
 

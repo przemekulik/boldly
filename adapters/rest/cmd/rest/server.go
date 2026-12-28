@@ -34,7 +34,9 @@ func (s server) ListVoyages(ctx context.Context, req api.ListVoyagesRequestObjec
 		engineReq.PageToken = *token
 	}
 
-	resp, err := s.engine.ListVoyages(ctx, connect.NewRequest(engineReq))
+	call := connect.NewRequest(engineReq)
+	askForLanguage(call.Header(), req.Params.AcceptLanguage)
+	resp, err := s.engine.ListVoyages(ctx, call)
 	if err != nil {
 		// openapi.yaml promises only 400 here (an empty list is still a page, so never 404); anything else is ours.
 		problem, ok := clientProblem(err)
@@ -55,12 +57,20 @@ func (s server) ListVoyages(ctx context.Context, req api.ListVoyagesRequestObjec
 	if token := resp.Msg.GetNextPageToken(); token != "" { // "" means the last page: leave the field out
 		page.NextPageToken = &token
 	}
-	return api.ListVoyages200JSONResponse(page), nil
+	return api.ListVoyages200JSONResponse{
+		Body: page,
+		Headers: api.ListVoyages200ResponseHeaders{
+			ContentLanguage: resp.Header().Get("Content-Language"), // the language the engine chose
+			Vary:            varyLanguage,
+		},
+	}, nil
 }
 
 // GetVoyage answers GET /v1/voyages/{id}: it asks the engine for the voyage and translates the answer.
 func (s server) GetVoyage(ctx context.Context, req api.GetVoyageRequestObject) (api.GetVoyageResponseObject, error) {
-	resp, err := s.engine.GetVoyage(ctx, connect.NewRequest(&catalogv1.GetVoyageRequest{Id: req.Id.String()}))
+	call := connect.NewRequest(&catalogv1.GetVoyageRequest{Id: req.Id.String()})
+	askForLanguage(call.Header(), req.Params.AcceptLanguage)
+	resp, err := s.engine.GetVoyage(ctx, call)
 	if err != nil {
 		problem, ok := clientProblem(err)
 		switch {
@@ -85,7 +95,13 @@ func (s server) GetVoyage(ctx context.Context, req api.GetVoyageRequestObject) (
 	if err != nil {
 		return nil, err // our fault, as above
 	}
-	return api.GetVoyage200JSONResponse(voyage), nil
+	return api.GetVoyage200JSONResponse{
+		Body: voyage,
+		Headers: api.GetVoyage200ResponseHeaders{
+			ContentLanguage: resp.Header().Get("Content-Language"), // as in ListVoyages
+			Vary:            varyLanguage,
+		},
+	}, nil
 }
 
 // GetVoyageAvailability answers GET /v1/voyages/{id}/availability: it asks the engine for the cabins and

@@ -30,10 +30,10 @@ func newHandler(logger *slog.Logger, engine engineClient) http.Handler {
 	})
 
 	// Every other request goes to the API's addresses, after the check against openapi.yaml, which also answers
-	// unknown addresses (404) and wrong methods (405), and with the client's customer in its context
-	// (caller_headers.go).
+	// unknown addresses (404) and wrong methods (405), with the client's customer in its context
+	// (caller_headers.go) and its language wishes in one header (language.go).
 	apiMux := http.NewServeMux()
-	mux.Handle("/", checkRequests(withCustomer(apiMux)))
+	mux.Handle("/", checkRequests(withCustomer(joinLanguageHeaders(apiMux))))
 
 	// The API's addresses (GET /v1/voyages, GET /v1/voyages/{id}, GET /v1/voyages/{id}/availability). The
 	// generated code reads and checks the inputs, calls server's methods and writes their answers. Its defaults for

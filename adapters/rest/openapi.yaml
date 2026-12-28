@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: Boldly REST API
-  version: 1.12.0
+  version: 1.13.0
   description: |
     Boldly runs expedition cruises to the frontier of space. This API lists its voyages with their treks (shore
     excursions), what is still free on each and what it costs, holds cabins and trek places for a customer while they
@@ -33,6 +33,7 @@ paths:
       summary: List voyages
       description: Lists voyages, soonest departure first, one page at a time. Each voyage comes with its starship, itinerary and treks.
       parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
         - name: pageSize
           in: query
           description: Max voyages to return. Omitted or 0 means the server default (20); more than 100 is reduced to 100.
@@ -49,6 +50,11 @@ paths:
       responses:
         "200":
           description: One page of voyages.
+          headers:
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/VaryLanguage"
           content:
             application/json:
               schema:
@@ -69,6 +75,7 @@ paths:
       summary: Get a voyage
       description: Returns one voyage by its ID, with its starship, itinerary and treks.
       parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
         - name: id
           in: path
           required: true
@@ -80,6 +87,11 @@ paths:
       responses:
         "200":
           description: The voyage.
+          headers:
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/VaryLanguage"
           content:
             application/json:
               schema:
@@ -434,7 +446,30 @@ components:
         The customer's ID, e.g. 00000005-0000-7000-8000-000000000001 (the seed's Elena Marsh). Temporary: until
         sign-in exists, the API trusts this header as it is, so anyone can act as any customer.
 
+  headers:
+    ContentLanguage:
+      description: The language of the answer's texts, one of those we have, e.g. en or pl.
+      required: true
+      schema:
+        type: string
+      example: pl
+    VaryLanguage:
+      description: Tells caches that the answer depends on Accept-Language, so each language is kept separately.
+      required: true
+      schema:
+        type: string
+      example: Accept-Language
+
   parameters:
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      description: |
+        The languages the client wants texts in, most wanted first, in the standard form browsers send. We have
+        English (en) and Polish (pl). Anything else gives English, never an error.
+      schema:
+        type: string
+      example: pl-PL,pl;q=0.9,en;q=0.7
     BookingReference:
       name: reference
       in: path
