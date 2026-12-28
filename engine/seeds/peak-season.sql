@@ -84,7 +84,7 @@ FROM (
         ('Seravi Moonrise Pilgrimage',            'Berth',       4), -- 16 left
         ('Seravi Moonrise Pilgrimage',            'Stateroom',   2)  -- 6 left
     ) AS sold (voyage, class, cabins)
-    JOIN voyage v ON v.name = sold.voyage
+    JOIN voyage v ON v.name->>'en' = sold.voyage
     JOIN cabin_class c ON c.starship_id = v.starship_id AND c.name = sold.class
     CROSS JOIN LATERAL generate_series(1, sold.cabins) AS copy -- one row per cabin sold
 ) AS s;
@@ -103,7 +103,7 @@ FROM (VALUES
     ('Seravi Moonrise Pilgrimage',            'Kharrak clanlands trek',   1, 2), -- 14 of 16 left
     ('Seravi Moonrise Pilgrimage',            'Seravi monastery trek',    1, 2)  -- 6 of 8 left
 ) AS sold (voyage, trek, bookings, places)
-JOIN voyage v ON v.name = sold.voyage
+JOIN voyage v ON v.name->>'en' = sold.voyage
 JOIN trek t ON t.voyage_id = v.id AND t.name = sold.trek
 JOIN sale s ON s.voyage_id = v.id AND s.voyage_n BETWEEN 1 AND sold.bookings
 UNION ALL

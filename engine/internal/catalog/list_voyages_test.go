@@ -102,7 +102,7 @@ func TestListVoyagesMaxPageSize(t *testing.T) {
 	_, err := pool.Exec(ctx, `
 		INSERT INTO starship (id, name, registry) VALUES ('00000001-0000-7000-8000-0000000000aa', 'Test Ship', 'BSV-0001');
 		INSERT INTO voyage (name, starship_id, departs_at, returns_at)
-		SELECT 'Voyage ' || n, '00000001-0000-7000-8000-0000000000aa', now() + n * interval '1 day', now() + n * interval '1 day' + interval '1 hour'
+		SELECT jsonb_build_object('en', 'Voyage ' || n), '00000001-0000-7000-8000-0000000000aa', now() + n * interval '1 day', now() + n * interval '1 day' + interval '1 hour'
 		FROM generate_series(1, 101) AS n;`)
 	if err != nil {
 		t.Fatal(err)

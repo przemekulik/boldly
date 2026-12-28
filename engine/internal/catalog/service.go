@@ -13,6 +13,7 @@ import (
 
 	"github.com/przemekulik/boldly/engine/internal/db"
 	"github.com/przemekulik/boldly/engine/internal/gsd"
+	"github.com/przemekulik/boldly/engine/internal/language"
 	"github.com/przemekulik/boldly/engine/internal/rpcerr"
 	catalogv1 "github.com/przemekulik/boldly/gen/go/boldly/catalog/v1"
 	"github.com/przemekulik/boldly/gen/go/boldly/catalog/v1/catalogv1connect"
@@ -115,7 +116,7 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow) ([]*c
 		v := r.Voyage
 		out[i] = &catalogv1.Voyage{
 			Id:   v.ID,
-			Name: v.Name,
+			Name: v.Name.In(language.English),
 			Starship: &catalogv1.Starship{
 				Id:           r.Starship.ID,
 				Name:         r.Starship.Name,

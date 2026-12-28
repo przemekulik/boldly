@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/przemekulik/boldly/engine/internal/language"
 )
 
 type AuditRecord struct {
@@ -164,7 +165,7 @@ type TrekPrice struct {
 
 type Voyage struct {
 	ID         string
-	Name       string
+	Name       language.Text
 	StarshipID string
 	DepartsAt  time.Time
 	ReturnsAt  time.Time

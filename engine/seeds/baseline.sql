@@ -43,15 +43,20 @@ CREATE FUNCTION pg_temp.d(days int, at time) RETURNS timestamptz
            AT TIME ZONE 'UTC'
     $$;
 
+-- Names in every language we have (ADR 0021): en English, pl Polish.
 INSERT INTO voyage (id, name, starship_id, departs_at, returns_at, status) VALUES
-    ('00000003-0000-7000-8000-000000000001', 'Ostrani Bazaar Weekender',
+    ('00000003-0000-7000-8000-000000000001',
+     '{"en": "Ostrani Bazaar Weekender", "pl": "Weekend na bazarze Ostrani"}',
      '00000001-0000-7000-8000-000000000003', pg_temp.d(3, '09:00'),  pg_temp.d(6, '18:00'),  'scheduled'),
-    ('00000003-0000-7000-8000-000000000002', 'Tau Ceti Frontier Expedition',
+    ('00000003-0000-7000-8000-000000000002',
+     '{"en": "Tau Ceti Frontier Expedition", "pl": "Wyprawa na rubieże Tau Ceti"}',
      '00000001-0000-7000-8000-000000000001', pg_temp.d(14, '10:00'), pg_temp.d(24, '18:00'), 'scheduled'),
-    ('00000003-0000-7000-8000-000000000003', 'Antares Grand Tour: Kharrak Clanlands',
+    ('00000003-0000-7000-8000-000000000003',
+     '{"en": "Antares Grand Tour: Kharrak Clanlands", "pl": "Wielka podróż do Antaresa: ziemie klanów Kharrak"}',
      '00000001-0000-7000-8000-000000000002', pg_temp.d(30, '10:00'), pg_temp.d(44, '18:00'), 'scheduled'),
     -- Delayed by an ion storm: the first disruption, for later demos.
-    ('00000003-0000-7000-8000-000000000004', 'Seravi Moonrise Pilgrimage',
+    ('00000003-0000-7000-8000-000000000004',
+     '{"en": "Seravi Moonrise Pilgrimage", "pl": "Pielgrzymka Seravi o wschodzie księżyca"}',
      '00000001-0000-7000-8000-000000000003', pg_temp.d(45, '09:00'), pg_temp.d(50, '18:00'), 'delayed');
 
 INSERT INTO port_call (voyage_id, seq, destination_id, arrives_at, departs_at) VALUES
@@ -130,7 +135,7 @@ FROM (VALUES
     ('Seravi Moonrise Pilgrimage',            'Berth',       1200,   600,   660), -- 5 days
     ('Seravi Moonrise Pilgrimage',            'Stateroom',   2800,  1400,  1540)
 ) AS p (voyage, class, crd, eur, usd)
-JOIN voyage v ON v.name = p.voyage
+JOIN voyage v ON v.name->>'en' = p.voyage -- the English name (ADR 0021)
 JOIN cabin_class c ON c.starship_id = v.starship_id AND c.name = p.class
 -- Turns the three columns into three rows, one per currency.
 CROSS JOIN LATERAL (VALUES ('CRD', p.crd), ('EUR', p.eur), ('USD', p.usd)) AS x (currency, whole);

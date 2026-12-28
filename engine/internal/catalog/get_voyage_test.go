@@ -130,7 +130,7 @@ func TestVoyageWithoutPortCalls(t *testing.T) {
 	_, err := pool.Exec(ctx, `
 		INSERT INTO starship (id, name, registry) VALUES ('00000001-0000-7000-8000-0000000000aa', 'Test Ship', 'BSV-0001');
 		INSERT INTO voyage (id, name, starship_id, departs_at, returns_at)
-		VALUES ('00000003-0000-7000-8000-0000000000aa', 'Nonstop', '00000001-0000-7000-8000-0000000000aa', now(), now() + interval '1 day');`)
+		VALUES ('00000003-0000-7000-8000-0000000000aa', '{"en": "Nonstop"}', '00000001-0000-7000-8000-0000000000aa', now(), now() + interval '1 day');`)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,3 +16,8 @@ sql:
             go_type: string
           - db_type: timestamptz
             go_type: time.Time
+          # Texts in several languages (ADR 0021), stored as JSON.
+          - column: voyage.name
+            go_type:
+              import: github.com/przemekulik/boldly/engine/internal/language
+              type: Text
