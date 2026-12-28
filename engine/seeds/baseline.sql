@@ -52,20 +52,21 @@ INSERT INTO cabin_class (id, starship_id, seq, name, guests_per_cabin, cabin_cou
      '{"en": "A small cabin for two with a real door, a real bed and a window. On a ship this size, that is luxury.",
        "pl": "Mała kabina dla dwojga z prawdziwymi drzwiami, prawdziwym łóżkiem i oknem. Na statku tej wielkości to luksus."}');
 
-INSERT INTO destination (id, name, kind, description) VALUES
-    ('00000002-0000-7000-8000-000000000001', 'Starbase Polaris', 'station', -- departure hub
+-- Gravity: 1 is Earth's. The descriptions say the same in words.
+INSERT INTO destination (id, name, kind, gravity, atmosphere, description) VALUES
+    ('00000002-0000-7000-8000-000000000001', 'Starbase Polaris', 'station', 1.0, 'oxygen', -- departure hub
      '{"en": "The station where the longer voyages make their first stop. Its ring of windows is the best place to watch ships come and go, and its cafés never close.",
        "pl": "Stacja, na której dłuższe wyprawy mają pierwszy postój. Z pierścienia okien najlepiej widać przylatujące i odlatujące statki, a tutejsze kawiarnie nigdy się nie zamykają."}'),
-    ('00000002-0000-7000-8000-000000000002', 'Vega Prime',       'planet', -- Ostrani homeworld
+    ('00000002-0000-7000-8000-000000000002', 'Vega Prime',       'planet', 0.9, 'oxygen', -- Ostrani homeworld
      '{"en": "A mild, bright planet and the home of the Ostrani. Life turns around the great bazaar, where every family has its own row and every object has a story. Never pay the first price: it would be rude.",
        "pl": "Łagodna, jasna planeta i dom Ostrani. Życie toczy się wokół wielkiego bazaru, gdzie każda rodzina ma swój rząd, a każdy przedmiot swoją historię. Nie płać pierwszej ceny: to nieuprzejme."}'),
-    ('00000002-0000-7000-8000-000000000003', 'Antares IV',       'planet', -- Kharrak homeworld
+    ('00000002-0000-7000-8000-000000000003', 'Antares IV',       'planet', 1.4, 'dense_oxygen', -- Kharrak homeworld
      '{"en": "The home of the Kharrak: deep green valleys, one for each clan. The air is dense and you will feel heavier here, so walk slowly. Your hosts will feed you before they ask your name.",
        "pl": "Dom Kharrak: głębokie zielone doliny, po jednej dla każdego klanu. Powietrze jest gęste, a ciało cięższe niż zwykle, więc chodź powoli. Gospodarze najpierw cię nakarmią, a dopiero potem zapytają o imię."}'),
-    ('00000002-0000-7000-8000-000000000004', 'Ishara',           'moon', -- Seravi monasteries, moon of Antares IV
+    ('00000002-0000-7000-8000-000000000004', 'Ishara',           'moon', 0.3, 'thin_oxygen', -- Seravi monasteries, moon of Antares IV
      '{"en": "The small moon of Antares IV, where the Seravi built their monasteries. Weak gravity makes every step long and slow, and the thin air carries almost no sound.",
        "pl": "Mały księżyc Antares IV, na którym Seravi zbudowali swoje klasztory. Słaba grawitacja sprawia, że każdy krok jest długi i powolny, a rzadkie powietrze prawie nie niesie dźwięku."}'),
-    ('00000002-0000-7000-8000-000000000005', 'Tau Ceti Outpost', 'station', -- the frontier
+    ('00000002-0000-7000-8000-000000000005', 'Tau Ceti Outpost', 'station', 0.8, 'oxygen', -- the frontier
      '{"en": "The last station before the uncharted dark. A small crew, a large telescope and a wall where every visitor signs their name. Beyond it, the maps are still being drawn.",
        "pl": "Ostatnia stacja przed niezbadaną ciemnością. Mała załoga, duży teleskop i ściana, na której podpisuje się każdy gość. Dalej mapy dopiero powstają."}');
 

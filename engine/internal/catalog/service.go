@@ -82,7 +82,10 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow, lang 
 				Name:        p.Destination.Name,
 				Description: p.Destination.Description.In(lang),
 				// "station" → DESTINATION_KIND_STATION; an unknown value becomes UNSPECIFIED (0).
-				Kind: catalogv1.DestinationKind(catalogv1.DestinationKind_value["DESTINATION_KIND_"+strings.ToUpper(p.Destination.Kind)]),
+				Kind:    catalogv1.DestinationKind(catalogv1.DestinationKind_value["DESTINATION_KIND_"+strings.ToUpper(p.Destination.Kind)]),
+				Gravity: p.Destination.Gravity,
+				// "thin_oxygen" → ATMOSPHERE_THIN_OXYGEN, in the same way.
+				Atmosphere: catalogv1.Atmosphere(catalogv1.Atmosphere_value["ATMOSPHERE_"+strings.ToUpper(p.Destination.Atmosphere)]),
 			},
 			ArrivesAt:    timestamppb.New(p.ArrivesAt),
 			ArrivesAtGsd: gsd.Format(p.ArrivesAt),

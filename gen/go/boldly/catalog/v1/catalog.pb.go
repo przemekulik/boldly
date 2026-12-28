@@ -131,6 +131,62 @@ func (DestinationKind) EnumDescriptor() ([]byte, []int) {
 	return file_boldly_catalog_v1_catalog_proto_rawDescGZIP(), []int{1}
 }
 
+// The air at a destination, or inside it for a station.
+type Atmosphere int32
+
+const (
+	Atmosphere_ATMOSPHERE_UNSPECIFIED Atmosphere = 0
+	// As on Earth.
+	Atmosphere_ATMOSPHERE_OXYGEN Atmosphere = 1
+	// Less air than on Earth.
+	Atmosphere_ATMOSPHERE_THIN_OXYGEN Atmosphere = 2
+	// More air than on Earth.
+	Atmosphere_ATMOSPHERE_DENSE_OXYGEN Atmosphere = 3
+)
+
+// Enum value maps for Atmosphere.
+var (
+	Atmosphere_name = map[int32]string{
+		0: "ATMOSPHERE_UNSPECIFIED",
+		1: "ATMOSPHERE_OXYGEN",
+		2: "ATMOSPHERE_THIN_OXYGEN",
+		3: "ATMOSPHERE_DENSE_OXYGEN",
+	}
+	Atmosphere_value = map[string]int32{
+		"ATMOSPHERE_UNSPECIFIED":  0,
+		"ATMOSPHERE_OXYGEN":       1,
+		"ATMOSPHERE_THIN_OXYGEN":  2,
+		"ATMOSPHERE_DENSE_OXYGEN": 3,
+	}
+)
+
+func (x Atmosphere) Enum() *Atmosphere {
+	p := new(Atmosphere)
+	*p = x
+	return p
+}
+
+func (x Atmosphere) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Atmosphere) Descriptor() protoreflect.EnumDescriptor {
+	return file_boldly_catalog_v1_catalog_proto_enumTypes[2].Descriptor()
+}
+
+func (Atmosphere) Type() protoreflect.EnumType {
+	return &file_boldly_catalog_v1_catalog_proto_enumTypes[2]
+}
+
+func (x Atmosphere) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Atmosphere.Descriptor instead.
+func (Atmosphere) EnumDescriptor() ([]byte, []int) {
+	return file_boldly_catalog_v1_catalog_proto_rawDescGZIP(), []int{2}
+}
+
 type ListVoyagesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Max voyages to return. 0 means the server default.
@@ -800,8 +856,11 @@ type Destination struct {
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// Two or three sentences for guests, plain text.
-	Description   string          `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	Kind          DestinationKind `protobuf:"varint,3,opt,name=kind,proto3,enum=boldly.catalog.v1.DestinationKind" json:"kind,omitempty"`
+	Description string          `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	Kind        DestinationKind `protobuf:"varint,3,opt,name=kind,proto3,enum=boldly.catalog.v1.DestinationKind" json:"kind,omitempty"`
+	// Gravity compared with Earth's: 1 is the same, 0.3 is weak, 1.4 is strong.
+	Gravity       float64    `protobuf:"fixed64,5,opt,name=gravity,proto3" json:"gravity,omitempty"`
+	Atmosphere    Atmosphere `protobuf:"varint,6,opt,name=atmosphere,proto3,enum=boldly.catalog.v1.Atmosphere" json:"atmosphere,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -864,6 +923,20 @@ func (x *Destination) GetKind() DestinationKind {
 	return DestinationKind_DESTINATION_KIND_UNSPECIFIED
 }
 
+func (x *Destination) GetGravity() float64 {
+	if x != nil {
+		return x.Gravity
+	}
+	return 0
+}
+
+func (x *Destination) GetAtmosphere() Atmosphere {
+	if x != nil {
+		return x.Atmosphere
+	}
+	return Atmosphere_ATMOSPHERE_UNSPECIFIED
+}
+
 var File_boldly_catalog_v1_catalog_proto protoreflect.FileDescriptor
 
 const file_boldly_catalog_v1_catalog_proto_rawDesc = "" +
@@ -924,12 +997,16 @@ const file_boldly_catalog_v1_catalog_proto_rawDesc = "" +
 	"\tstarts_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12\"\n" +
 	"\rstarts_at_gsd\x18\x04 \x01(\tR\vstartsAtGsd\x123\n" +
 	"\aends_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\x12\x1e\n" +
-	"\vends_at_gsd\x18\x06 \x01(\tR\tendsAtGsd\"\x8b\x01\n" +
+	"\vends_at_gsd\x18\x06 \x01(\tR\tendsAtGsd\"\xe4\x01\n" +
 	"\vDestination\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x04 \x01(\tR\vdescription\x126\n" +
-	"\x04kind\x18\x03 \x01(\x0e2\".boldly.catalog.v1.DestinationKindR\x04kind*\x9f\x01\n" +
+	"\x04kind\x18\x03 \x01(\x0e2\".boldly.catalog.v1.DestinationKindR\x04kind\x12\x18\n" +
+	"\agravity\x18\x05 \x01(\x01R\agravity\x12=\n" +
+	"\n" +
+	"atmosphere\x18\x06 \x01(\x0e2\x1d.boldly.catalog.v1.AtmosphereR\n" +
+	"atmosphere*\x9f\x01\n" +
 	"\fVoyageStatus\x12\x1d\n" +
 	"\x19VOYAGE_STATUS_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17VOYAGE_STATUS_SCHEDULED\x10\x01\x12\x19\n" +
@@ -940,7 +1017,13 @@ const file_boldly_catalog_v1_catalog_proto_rawDesc = "" +
 	"\x1cDESTINATION_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17DESTINATION_KIND_PLANET\x10\x01\x12\x19\n" +
 	"\x15DESTINATION_KIND_MOON\x10\x02\x12\x1c\n" +
-	"\x18DESTINATION_KIND_STATION\x10\x032\xd0\x01\n" +
+	"\x18DESTINATION_KIND_STATION\x10\x03*x\n" +
+	"\n" +
+	"Atmosphere\x12\x1a\n" +
+	"\x16ATMOSPHERE_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11ATMOSPHERE_OXYGEN\x10\x01\x12\x1a\n" +
+	"\x16ATMOSPHERE_THIN_OXYGEN\x10\x02\x12\x1b\n" +
+	"\x17ATMOSPHERE_DENSE_OXYGEN\x10\x032\xd0\x01\n" +
 	"\x0eCatalogService\x12a\n" +
 	"\vListVoyages\x12%.boldly.catalog.v1.ListVoyagesRequest\x1a&.boldly.catalog.v1.ListVoyagesResponse\"\x03\x90\x02\x01\x12[\n" +
 	"\tGetVoyage\x12#.boldly.catalog.v1.GetVoyageRequest\x1a$.boldly.catalog.v1.GetVoyageResponse\"\x03\x90\x02\x01B\xcd\x01\n" +
@@ -958,48 +1041,50 @@ func file_boldly_catalog_v1_catalog_proto_rawDescGZIP() []byte {
 	return file_boldly_catalog_v1_catalog_proto_rawDescData
 }
 
-var file_boldly_catalog_v1_catalog_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_boldly_catalog_v1_catalog_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_boldly_catalog_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_boldly_catalog_v1_catalog_proto_goTypes = []any{
 	(VoyageStatus)(0),             // 0: boldly.catalog.v1.VoyageStatus
 	(DestinationKind)(0),          // 1: boldly.catalog.v1.DestinationKind
-	(*ListVoyagesRequest)(nil),    // 2: boldly.catalog.v1.ListVoyagesRequest
-	(*ListVoyagesResponse)(nil),   // 3: boldly.catalog.v1.ListVoyagesResponse
-	(*GetVoyageRequest)(nil),      // 4: boldly.catalog.v1.GetVoyageRequest
-	(*GetVoyageResponse)(nil),     // 5: boldly.catalog.v1.GetVoyageResponse
-	(*Voyage)(nil),                // 6: boldly.catalog.v1.Voyage
-	(*Starship)(nil),              // 7: boldly.catalog.v1.Starship
-	(*CabinClass)(nil),            // 8: boldly.catalog.v1.CabinClass
-	(*PortCall)(nil),              // 9: boldly.catalog.v1.PortCall
-	(*Trek)(nil),                  // 10: boldly.catalog.v1.Trek
-	(*Destination)(nil),           // 11: boldly.catalog.v1.Destination
-	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
+	(Atmosphere)(0),               // 2: boldly.catalog.v1.Atmosphere
+	(*ListVoyagesRequest)(nil),    // 3: boldly.catalog.v1.ListVoyagesRequest
+	(*ListVoyagesResponse)(nil),   // 4: boldly.catalog.v1.ListVoyagesResponse
+	(*GetVoyageRequest)(nil),      // 5: boldly.catalog.v1.GetVoyageRequest
+	(*GetVoyageResponse)(nil),     // 6: boldly.catalog.v1.GetVoyageResponse
+	(*Voyage)(nil),                // 7: boldly.catalog.v1.Voyage
+	(*Starship)(nil),              // 8: boldly.catalog.v1.Starship
+	(*CabinClass)(nil),            // 9: boldly.catalog.v1.CabinClass
+	(*PortCall)(nil),              // 10: boldly.catalog.v1.PortCall
+	(*Trek)(nil),                  // 11: boldly.catalog.v1.Trek
+	(*Destination)(nil),           // 12: boldly.catalog.v1.Destination
+	(*timestamppb.Timestamp)(nil), // 13: google.protobuf.Timestamp
 }
 var file_boldly_catalog_v1_catalog_proto_depIdxs = []int32{
-	6,  // 0: boldly.catalog.v1.ListVoyagesResponse.voyages:type_name -> boldly.catalog.v1.Voyage
-	6,  // 1: boldly.catalog.v1.GetVoyageResponse.voyage:type_name -> boldly.catalog.v1.Voyage
-	7,  // 2: boldly.catalog.v1.Voyage.starship:type_name -> boldly.catalog.v1.Starship
-	12, // 3: boldly.catalog.v1.Voyage.departs_at:type_name -> google.protobuf.Timestamp
-	12, // 4: boldly.catalog.v1.Voyage.returns_at:type_name -> google.protobuf.Timestamp
+	7,  // 0: boldly.catalog.v1.ListVoyagesResponse.voyages:type_name -> boldly.catalog.v1.Voyage
+	7,  // 1: boldly.catalog.v1.GetVoyageResponse.voyage:type_name -> boldly.catalog.v1.Voyage
+	8,  // 2: boldly.catalog.v1.Voyage.starship:type_name -> boldly.catalog.v1.Starship
+	13, // 3: boldly.catalog.v1.Voyage.departs_at:type_name -> google.protobuf.Timestamp
+	13, // 4: boldly.catalog.v1.Voyage.returns_at:type_name -> google.protobuf.Timestamp
 	0,  // 5: boldly.catalog.v1.Voyage.status:type_name -> boldly.catalog.v1.VoyageStatus
-	9,  // 6: boldly.catalog.v1.Voyage.itinerary:type_name -> boldly.catalog.v1.PortCall
-	8,  // 7: boldly.catalog.v1.Starship.cabin_classes:type_name -> boldly.catalog.v1.CabinClass
-	11, // 8: boldly.catalog.v1.PortCall.destination:type_name -> boldly.catalog.v1.Destination
-	12, // 9: boldly.catalog.v1.PortCall.arrives_at:type_name -> google.protobuf.Timestamp
-	12, // 10: boldly.catalog.v1.PortCall.departs_at:type_name -> google.protobuf.Timestamp
-	10, // 11: boldly.catalog.v1.PortCall.treks:type_name -> boldly.catalog.v1.Trek
-	12, // 12: boldly.catalog.v1.Trek.starts_at:type_name -> google.protobuf.Timestamp
-	12, // 13: boldly.catalog.v1.Trek.ends_at:type_name -> google.protobuf.Timestamp
+	10, // 6: boldly.catalog.v1.Voyage.itinerary:type_name -> boldly.catalog.v1.PortCall
+	9,  // 7: boldly.catalog.v1.Starship.cabin_classes:type_name -> boldly.catalog.v1.CabinClass
+	12, // 8: boldly.catalog.v1.PortCall.destination:type_name -> boldly.catalog.v1.Destination
+	13, // 9: boldly.catalog.v1.PortCall.arrives_at:type_name -> google.protobuf.Timestamp
+	13, // 10: boldly.catalog.v1.PortCall.departs_at:type_name -> google.protobuf.Timestamp
+	11, // 11: boldly.catalog.v1.PortCall.treks:type_name -> boldly.catalog.v1.Trek
+	13, // 12: boldly.catalog.v1.Trek.starts_at:type_name -> google.protobuf.Timestamp
+	13, // 13: boldly.catalog.v1.Trek.ends_at:type_name -> google.protobuf.Timestamp
 	1,  // 14: boldly.catalog.v1.Destination.kind:type_name -> boldly.catalog.v1.DestinationKind
-	2,  // 15: boldly.catalog.v1.CatalogService.ListVoyages:input_type -> boldly.catalog.v1.ListVoyagesRequest
-	4,  // 16: boldly.catalog.v1.CatalogService.GetVoyage:input_type -> boldly.catalog.v1.GetVoyageRequest
-	3,  // 17: boldly.catalog.v1.CatalogService.ListVoyages:output_type -> boldly.catalog.v1.ListVoyagesResponse
-	5,  // 18: boldly.catalog.v1.CatalogService.GetVoyage:output_type -> boldly.catalog.v1.GetVoyageResponse
-	17, // [17:19] is the sub-list for method output_type
-	15, // [15:17] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	2,  // 15: boldly.catalog.v1.Destination.atmosphere:type_name -> boldly.catalog.v1.Atmosphere
+	3,  // 16: boldly.catalog.v1.CatalogService.ListVoyages:input_type -> boldly.catalog.v1.ListVoyagesRequest
+	5,  // 17: boldly.catalog.v1.CatalogService.GetVoyage:input_type -> boldly.catalog.v1.GetVoyageRequest
+	4,  // 18: boldly.catalog.v1.CatalogService.ListVoyages:output_type -> boldly.catalog.v1.ListVoyagesResponse
+	6,  // 19: boldly.catalog.v1.CatalogService.GetVoyage:output_type -> boldly.catalog.v1.GetVoyageResponse
+	18, // [18:20] is the sub-list for method output_type
+	16, // [16:18] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_boldly_catalog_v1_catalog_proto_init() }
@@ -1012,7 +1097,7 @@ func file_boldly_catalog_v1_catalog_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_boldly_catalog_v1_catalog_proto_rawDesc), len(file_boldly_catalog_v1_catalog_proto_rawDesc)),
-			NumEnums:      2,
+			NumEnums:      3,
 			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,

@@ -79,6 +79,8 @@ type Destination struct {
 	Name        string
 	Kind        string
 	Description language.Text
+	Gravity     float64
+	Atmosphere  string
 }
 
 type Fare struct {

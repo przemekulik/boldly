@@ -2,7 +2,7 @@
 openapi: 3.0.3
 info:
   title: Boldly REST API
-  version: 1.14.0
+  version: 1.15.0
   description: |
     Boldly runs expedition cruises to the frontier of space. This API lists its voyages with their treks (shore
     excursions), what is still free on each and what it costs, holds cabins and trek places for a customer while they
@@ -1067,7 +1067,7 @@ components:
     Destination:
       description: A place a starship can stop.
       type: object
-      required: [id, name, description, kind]
+      required: [id, name, description, kind, gravity, atmosphere]
       properties:
         id:
           type: string
@@ -1084,6 +1084,17 @@ components:
           type: string
           enum: [planet, moon, station]
           example: station
+        gravity:
+          type: number
+          format: double
+          minimum: 0
+          description: "Gravity compared with Earth's: 1 is the same, 0.3 is weak, 1.4 is strong."
+          example: 1
+        atmosphere:
+          type: string
+          enum: [oxygen, thin_oxygen, dense_oxygen]
+          description: The air, compared with Earth's (oxygen). For a station, the air inside it.
+          example: oxygen
 
     Problem:
       description: An error, as Problem Details (RFC 9457).

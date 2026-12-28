@@ -129,6 +129,9 @@ message Destination {
   // Two or three sentences for guests, plain text.
   string description = 4;
   DestinationKind kind = 3;
+  // Gravity compared with Earth's: 1 is the same, 0.3 is weak, 1.4 is strong.
+  double gravity = 5;
+  Atmosphere atmosphere = 6;
 }
 
 enum DestinationKind {
@@ -136,4 +139,15 @@ enum DestinationKind {
   DESTINATION_KIND_PLANET = 1;
   DESTINATION_KIND_MOON = 2;
   DESTINATION_KIND_STATION = 3;
+}
+
+// The air at a destination, or inside it for a station.
+enum Atmosphere {
+  ATMOSPHERE_UNSPECIFIED = 0;
+  // As on Earth.
+  ATMOSPHERE_OXYGEN = 1;
+  // Less air than on Earth.
+  ATMOSPHERE_THIN_OXYGEN = 2;
+  // More air than on Earth.
+  ATMOSPHERE_DENSE_OXYGEN = 3;
 }

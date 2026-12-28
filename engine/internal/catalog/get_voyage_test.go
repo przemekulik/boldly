@@ -49,6 +49,7 @@ func TestGetVoyage(t *testing.T) {
 			{
 				Destination: &catalogv1.Destination{
 					Id: "00000002-0000-7000-8000-000000000003", Name: "Antares IV", Kind: catalogv1.DestinationKind_DESTINATION_KIND_PLANET,
+					Gravity: 1.4, Atmosphere: catalogv1.Atmosphere_ATMOSPHERE_DENSE_OXYGEN,
 					Description: "The home of the Kharrak: deep green valleys, one for each clan. The air is dense and you will feel heavier here, so walk slowly. Your hosts will feed you before they ask your name.",
 				},
 				ArrivesAt: arr1, ArrivesAtGsd: arr1GSD, DepartsAt: dep1, DepartsAtGsd: dep1GSD,
@@ -61,6 +62,7 @@ func TestGetVoyage(t *testing.T) {
 			{
 				Destination: &catalogv1.Destination{
 					Id: "00000002-0000-7000-8000-000000000004", Name: "Ishara", Kind: catalogv1.DestinationKind_DESTINATION_KIND_MOON,
+					Gravity: 0.3, Atmosphere: catalogv1.Atmosphere_ATMOSPHERE_THIN_OXYGEN,
 					Description: "The small moon of Antares IV, where the Seravi built their monasteries. Weak gravity makes every step long and slow, and the thin air carries almost no sound.",
 				},
 				ArrivesAt: arr2, ArrivesAtGsd: arr2GSD, DepartsAt: dep2, DepartsAtGsd: dep2GSD,

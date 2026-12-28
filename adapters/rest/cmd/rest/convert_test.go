@@ -48,6 +48,7 @@ func engineVoyage() *catalogv1.Voyage {
 		Itinerary: []*catalogv1.PortCall{{
 			Destination: &catalogv1.Destination{
 				Id: destinationID, Name: "Starbase Polaris", Description: "A station.", Kind: catalogv1.DestinationKind_DESTINATION_KIND_STATION,
+				Gravity: 0.3, Atmosphere: catalogv1.Atmosphere_ATMOSPHERE_THIN_OXYGEN,
 			},
 			ArrivesAt: timestamppb.New(departs.Add(48 * time.Hour)), ArrivesAtGsd: "3026.972",
 			DepartsAt: timestamppb.New(departs.Add(60 * time.Hour)), DepartsAtGsd: "3026.974",
@@ -76,8 +77,9 @@ func TestToVoyage(t *testing.T) {
 		ReturnsAtGsd: "3027.006",
 		Status:       api.VoyageStatusDelayed,
 		Itinerary: []api.PortCall{{
-			Destination: api.Destination{Id: uuid.MustParse(destinationID), Name: "Starbase Polaris", Description: "A station.", Kind: api.Station},
-			ArrivesAt:   departs.Add(48 * time.Hour), ArrivesAtGsd: "3026.972",
+			Destination: api.Destination{Id: uuid.MustParse(destinationID), Name: "Starbase Polaris", Description: "A station.", Kind: api.Station,
+				Gravity: 0.3, Atmosphere: api.ThinOxygen},
+			ArrivesAt: departs.Add(48 * time.Hour), ArrivesAtGsd: "3026.972",
 			DepartsAt: departs.Add(60 * time.Hour), DepartsAtGsd: "3026.974",
 			Treks: []api.Trek{{
 				Id: uuid.MustParse(trekID), Name: "Hull walk trek", Description: "A walk outside.",
@@ -115,6 +117,10 @@ func TestToVoyageRefusesWhatRESTCantShow(t *testing.T) {
 		{name: "unspecified destination kind", wantErr: "DESTINATION_KIND_UNSPECIFIED",
 			change: func(v *catalogv1.Voyage) {
 				v.Itinerary[0].Destination.Kind = catalogv1.DestinationKind_DESTINATION_KIND_UNSPECIFIED
+			}},
+		{name: "unspecified atmosphere", wantErr: "ATMOSPHERE_UNSPECIFIED",
+			change: func(v *catalogv1.Voyage) {
+				v.Itinerary[0].Destination.Atmosphere = catalogv1.Atmosphere_ATMOSPHERE_UNSPECIFIED
 			}},
 	}
 	for _, tt := range tests {

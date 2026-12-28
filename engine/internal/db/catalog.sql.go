@@ -78,7 +78,7 @@ func (q *Queries) ListCabinClasses(ctx context.Context, starshipIds []string) ([
 }
 
 const listPortCalls = `-- name: ListPortCalls :many
-SELECT pc.voyage_id, pc.seq, pc.arrives_at, pc.departs_at, d.id, d.name, d.kind, d.description
+SELECT pc.voyage_id, pc.seq, pc.arrives_at, pc.departs_at, d.id, d.name, d.kind, d.description, d.gravity, d.atmosphere
 FROM port_call pc
 JOIN destination d ON d.id = pc.destination_id
 WHERE pc.voyage_id = ANY($1::uuid[])
@@ -112,6 +112,8 @@ func (q *Queries) ListPortCalls(ctx context.Context, voyageIds []string) ([]List
 			&i.Destination.Name,
 			&i.Destination.Kind,
 			&i.Destination.Description,
+			&i.Destination.Gravity,
+			&i.Destination.Atmosphere,
 		); err != nil {
 			return nil, err
 		}

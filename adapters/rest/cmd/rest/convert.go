@@ -55,6 +55,11 @@ func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
 			return api.Voyage{}, fmt.Errorf("destination %s has kind %s, which the REST API doesn't know",
 				destinationID, p.GetDestination().GetKind())
 		}
+		atmosphere := api.DestinationAtmosphere(enumWord(p.GetDestination().GetAtmosphere().String(), "ATMOSPHERE_"))
+		if !atmosphere.Valid() {
+			return api.Voyage{}, fmt.Errorf("destination %s has atmosphere %s, which the REST API doesn't know",
+				destinationID, p.GetDestination().GetAtmosphere())
+		}
 		treks := make([]api.Trek, len(p.GetTreks())) // [] rather than null when there are none
 		for j, t := range p.GetTreks() {
 			trekID, err := uuid.Parse(t.GetId())
@@ -74,6 +79,7 @@ func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
 		itinerary[i] = api.PortCall{
 			Destination: api.Destination{
 				Id: destinationID, Name: p.GetDestination().GetName(), Description: p.GetDestination().GetDescription(), Kind: kind,
+				Gravity: p.GetDestination().GetGravity(), Atmosphere: atmosphere,
 			},
 			ArrivesAt:    p.GetArrivesAt().AsTime(),
 			ArrivesAtGsd: p.GetArrivesAtGsd(),

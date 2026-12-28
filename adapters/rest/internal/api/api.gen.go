@@ -56,6 +56,27 @@ func (e Currency) Valid() bool {
 	}
 }
 
+// Defines values for DestinationAtmosphere.
+const (
+	DenseOxygen DestinationAtmosphere = "dense_oxygen"
+	Oxygen      DestinationAtmosphere = "oxygen"
+	ThinOxygen  DestinationAtmosphere = "thin_oxygen"
+)
+
+// Valid indicates whether the value is a known member of the DestinationAtmosphere enum.
+func (e DestinationAtmosphere) Valid() bool {
+	switch e {
+	case DenseOxygen:
+		return true
+	case Oxygen:
+		return true
+	case ThinOxygen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DestinationKind.
 const (
 	Moon    DestinationKind = "moon"
@@ -271,10 +292,20 @@ type Currency string
 
 // Destination A place a starship can stop.
 type Destination struct {
+	// Atmosphere The air, compared with Earth's (oxygen). For a station, the air inside it.
+	//
+	// Example: oxygen
+	Atmosphere DestinationAtmosphere `json:"atmosphere"`
+
 	// Description Two or three sentences for guests, plain text.
 	//
 	// Example: The station where the longer voyages make their first stop. Its ring of windows is the best place to watch ships come and go, and its cafés never close.
 	Description string `json:"description"`
+
+	// Gravity Gravity compared with Earth's: 1 is the same, 0.3 is weak, 1.4 is strong.
+	//
+	// Example: 1
+	Gravity float64 `json:"gravity"`
 
 	// Id Example: 00000002-0000-7000-8000-000000000001
 	Id openapi_types.UUID `json:"id"`
@@ -285,6 +316,11 @@ type Destination struct {
 	// Name Example: Starbase Polaris
 	Name string `json:"name"`
 }
+
+// DestinationAtmosphere The air, compared with Earth's (oxygen). For a station, the air inside it.
+//
+// Example: oxygen
+type DestinationAtmosphere string
 
 // DestinationKind Example: station
 type DestinationKind string
