@@ -16,6 +16,7 @@ Every page in `docs/`, one line each. Which page goes where is decided in
 - [Tasks](reference/tasks.md): every `task` command
 - [Configuration](reference/configuration.md): every setting, with its default
 - [Repository layout](reference/layout.md): where everything is
+- [Peoples](reference/peoples.md): who lives where in Boldly's universe, for writing texts that agree
 
 ## Decisions and plans
 - [Decisions (ADRs)](adr/): each important decision and its reasons
