@@ -119,7 +119,7 @@ Done so far: phases 0, 1 and 2.
 | 0 | Foundations | new repo, name, domain glossary, monorepo layout, `mise` tool pins, Taskfile, ADRs |
 | 1 | Walking skeleton | Postgres schema + seed, Go engine (catalog read), logging foundation (ADR, `slog` JSON, access logs, `trace_id`), REST adapter, compose, CI → GHCR |
 | 2 | Booking core + reset | cabin classes, treks, fares (CRD/EUR/USD), customers and travellers (names only); holds → confirm → cancel, no overbooking, idempotency keys, outbox table, audit records (same transaction as the change), REST calls for all of it; scenario packs `baseline` and `peak-season`, `task demo:reset` |
-| 3 | Public UI v1 | content model first (ADR: descriptions, pictures, species, languages; then the content itself), `web` booking flow via REST |
+| 3 | Public UI v1 | content model first (ADRs 0021 and 0022, then the content itself), `web` booking flow via REST |
 | 4 | k8s + GitOps | kind, CNPG, Kustomize components, Argo CD app-of-apps, reset Job + `demo/<customer>` branch flow, cosign/SBOM/Trivy, distroless |
 | 5 | Observability | OTel in all modules, LGTM, logs shipped to Loki and linked to traces, inspector drawer, dashboards |
 | 6 | Identity | Keycloak realm-as-code, UI login, partner client-creds, `BOLDLY_<ADAPTER>_AUTH_MODE`; first demo scenario: moving the login check to a gateway (ADR 0016) |
@@ -148,4 +148,4 @@ Phases 7–11 can be done in any order or skipped. Each adapter is independent.
 - Discovery cards (phase 9): an MCP server card for the `mcp` adapter and an A2A agent card for the concierge, so other programs can find them and learn how to connect. Both standards are still changing; check their state then.
 - AI gateway demos (phases 9 and 11): which ones to script, e.g. limits on AI use per caller, checking prompts for misuse, hiding personal data before it reaches a model, routing between models.
 - Agent to agent (after phase 9): a partner's travel agent talks to Boldly's concierge over A2A.
-- Galaxy map (after v1): a map of destinations, voyages and routes. It needs a position for every destination, so decide coordinates with the content model in phase 3, even if the map comes later.
+- Galaxy map (after v1): a map of destinations, voyages and routes. It needs a position for every destination; decide the coordinates together with the map (ADR 0022).
