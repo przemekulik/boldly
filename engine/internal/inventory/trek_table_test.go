@@ -1,5 +1,5 @@
-// Integration tests for the trek tables (migrations 00008 and 00009): the rules Postgres itself keeps, what the engine
-// may do with them, and how the seed fills them.
+// Integration tests for the trek tables (migrations 00008, 00009 and 00017): the rules Postgres itself keeps, what the
+// engine may do with them, and how the seed fills them.
 
 package inventory
 
@@ -16,6 +16,12 @@ const (
 	weekendTrek = "00000006-0000-7000-8000-000000000001" // Ostrani Bazaar Weekender's trek
 )
 
+// Seed IDs of trek types.
+const (
+	bazaarType    = "0000000a-0000-7000-8000-000000000001" // Ostrani bazaar trek
+	spacewalkType = "0000000a-0000-7000-8000-000000000002" // Frontier spacewalk
+)
+
 func TestSeedTreksFitTheirPortCallsAndAreAllFree(t *testing.T) {
 	pool := testdb.New(t, testdb.Seeded)
 
@@ -29,6 +35,13 @@ func TestSeedTreksFitTheirPortCallsAndAreAllFree(t *testing.T) {
 			query: `SELECT count(*) FROM trek t
 				JOIN port_call p ON p.voyage_id = t.voyage_id AND p.seq = t.port_call_seq
 				WHERE t.starts_at < p.arrives_at OR t.ends_at > p.departs_at`,
+		},
+		{
+			name: "a trek's type belongs to another destination than its port call",
+			query: `SELECT count(*) FROM trek t
+				JOIN port_call p ON p.voyage_id = t.voyage_id AND p.seq = t.port_call_seq
+				JOIN trek_type tt ON tt.id = t.trek_type_id
+				WHERE tt.destination_id <> p.destination_id`,
 		},
 		{
 			name: "a trek has no places, or some are taken",
@@ -65,25 +78,27 @@ func TestSeedTreksFitTheirPortCallsAndAreAllFree(t *testing.T) {
 func TestAddingTrek(t *testing.T) {
 	tests := []struct {
 		name     string
-		values   string // for port_call_seq, name, starts_at, ends_at
+		values   string // for port_call_seq, trek_type_id, starts_at, ends_at
 		wantCode string // Postgres error code; "" for accepted
 	}{
 		{name: "another trek at the same stop is accepted",
-			values: "2, 'Night market trek', now(), now() + interval '1 hour'"},
-		{name: "same name at another stop is accepted",
-			values: "1, 'Frontier spacewalk', now(), now() + interval '1 hour'"},
-		{name: "same name at the same stop is refused", wantCode: "23505", // unique_violation
-			values: "2, 'Frontier spacewalk', now(), now() + interval '1 hour'"},
+			values: "2, '" + bazaarType + "', now(), now() + interval '1 hour'"},
+		{name: "same type at another stop is accepted",
+			values: "1, '" + spacewalkType + "', now(), now() + interval '1 hour'"},
+		{name: "same type at the same stop is refused", wantCode: "23505", // unique_violation
+			values: "2, '" + spacewalkType + "', now(), now() + interval '1 hour'"},
 		{name: "stop the voyage doesn't have is refused", wantCode: "23503", // foreign_key_violation
-			values: "9, 'Night market trek', now(), now() + interval '1 hour'"},
+			values: "9, '" + bazaarType + "', now(), now() + interval '1 hour'"},
+		{name: "unknown trek type is refused", wantCode: "23503",
+			values: "2, '0000000a-0000-7000-8000-0000000000ff', now(), now() + interval '1 hour'"},
 		{name: "end before the start is refused", wantCode: "23514", // check_violation
-			values: "2, 'Night market trek', now(), now() - interval '1 hour'"},
+			values: "2, '" + bazaarType + "', now(), now() - interval '1 hour'"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			pool := testdb.New(t, testdb.Seeded)
 			_, err := testdb.Owner(t, pool).Exec(t.Context(),
-				"INSERT INTO trek (voyage_id, port_call_seq, name, starts_at, ends_at) VALUES ('"+tauCeti+"', "+tt.values+")")
+				"INSERT INTO trek (voyage_id, port_call_seq, trek_type_id, starts_at, ends_at) VALUES ('"+tauCeti+"', "+tt.values+")")
 			if got := pgCode(err); got != tt.wantCode || (err != nil && got == "") {
 				t.Errorf("got %v, want code %q", err, tt.wantCode)
 			}

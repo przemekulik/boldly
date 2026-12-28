@@ -21,6 +21,10 @@ sql:
             go_type:
               import: github.com/przemekulik/boldly/engine/internal/language
               type: Text
+          - column: trek_type.name
+            go_type:
+              import: github.com/przemekulik/boldly/engine/internal/language
+              type: Text
           - column: cabin_class.name
             go_type:
               import: github.com/przemekulik/boldly/engine/internal/language

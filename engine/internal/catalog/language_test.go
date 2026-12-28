@@ -64,7 +64,7 @@ func TestAnswersInTheLanguageAskedFor(t *testing.T) {
 }
 
 // The names inside a voyage follow the language too, not only its own.
-func TestCabinClassNamesAreTranslated(t *testing.T) {
+func TestNamesInsideAVoyageAreTranslated(t *testing.T) {
 	svc, _ := newService(t, testdb.Seeded)
 	req := connect.NewRequest(&catalogv1.GetVoyageRequest{Id: "00000003-0000-7000-8000-000000000002"})
 	req.Header().Set("Accept-Language", "pl")
@@ -72,11 +72,20 @@ func TestCabinClassNamesAreTranslated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []string
+	var classes, treks []string
 	for _, c := range res.Msg.GetVoyage().GetStarship().GetCabinClasses() {
-		got = append(got, c.GetName())
+		classes = append(classes, c.GetName())
 	}
-	if want := []string{"Koja", "Kabina", "Apartament flagowy"}; !slices.Equal(got, want) {
-		t.Errorf("got cabin classes %q, want %q", got, want)
+	for _, p := range res.Msg.GetVoyage().GetItinerary() {
+		for _, trek := range p.GetTreks() {
+			treks = append(treks, trek.GetName())
+		}
+	}
+	if want := []string{"Koja", "Kabina", "Apartament flagowy"}; !slices.Equal(classes, want) {
+		t.Errorf("got cabin classes %q, want %q", classes, want)
+	}
+	want := []string{"Wyprawa do obserwatorium", "Spacer kosmiczny na rubieżach", "Wyprawa na bazar Ostrani"}
+	if !slices.Equal(treks, want) {
+		t.Errorf("got treks %q, want %q", treks, want)
 	}
 }

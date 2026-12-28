@@ -25,10 +25,12 @@ WHERE pc.voyage_id = ANY(sqlc.arg(voyage_ids)::uuid[])
 ORDER BY pc.voyage_id, pc.seq;
 
 -- name: ListTreks :many
--- Treks for many voyages in one round trip, soonest first within each port call.
-SELECT * FROM trek
-WHERE voyage_id = ANY(sqlc.arg(voyage_ids)::uuid[])
-ORDER BY voyage_id, port_call_seq, starts_at, id;
+-- Treks for many voyages in one round trip, each with its type, soonest first within each port call.
+SELECT sqlc.embed(t), sqlc.embed(tt)
+FROM trek t
+JOIN trek_type tt ON tt.id = t.trek_type_id
+WHERE t.voyage_id = ANY(sqlc.arg(voyage_ids)::uuid[])
+ORDER BY t.voyage_id, t.port_call_seq, t.starts_at, t.id;
 
 -- name: ListCabinClasses :many
 -- Cabin classes for many starships in one round trip, each ship's simplest first.

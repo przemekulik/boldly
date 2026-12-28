@@ -1,7 +1,8 @@
 -- Baseline scenario: a small, deterministic catalog.
 -- Loaded into empty tables by task demo:reset (ADR 0014), which rebuilds them first.
 -- IDs are fixed so demo scripts can rely on them. The first UUID block is the
--- entity type (1 starship, 2 destination, 3 voyage, 4 cabin class, 5 customer, 6 trek), the last block a counter.
+-- entity type (1 starship, 2 destination, 3 voyage, 4 cabin class, 5 customer, 6 trek, a trek type), the last block a
+-- counter.
 -- Dates are relative to today (UTC), so voyages are always in the future.
 
 BEGIN;
@@ -90,33 +91,47 @@ SELECT v.id, c.id, c.cabin_count
 FROM voyage v
 JOIN cabin_class c ON c.starship_id = v.starship_id;
 
+-- Trek types: what is the same each time a trek is offered, at the destination where it takes place (ADR 0022).
+INSERT INTO trek_type (id, destination_id, name) VALUES
+    ('0000000a-0000-7000-8000-000000000001', '00000002-0000-7000-8000-000000000002', -- Vega Prime
+     '{"en": "Ostrani bazaar trek", "pl": "Wyprawa na bazar Ostrani"}'),
+    ('0000000a-0000-7000-8000-000000000002', '00000002-0000-7000-8000-000000000005', -- Tau Ceti Outpost
+     '{"en": "Frontier spacewalk", "pl": "Spacer kosmiczny na rubieżach"}'),
+    ('0000000a-0000-7000-8000-000000000003', '00000002-0000-7000-8000-000000000005', -- Tau Ceti Outpost
+     '{"en": "Outpost observatory trek", "pl": "Wyprawa do obserwatorium"}'),
+    ('0000000a-0000-7000-8000-000000000004', '00000002-0000-7000-8000-000000000003', -- Antares IV
+     '{"en": "Kharrak clanlands trek", "pl": "Wyprawa na ziemie klanów Kharrak"}'),
+    ('0000000a-0000-7000-8000-000000000005', '00000002-0000-7000-8000-000000000004', -- Ishara
+     '{"en": "Seravi monastery trek", "pl": "Wyprawa do klasztoru Seravi"}');
+
 -- Treks: each takes place while the ship is in port. Tau Ceti Outpost has two, Starbase Polaris none.
-INSERT INTO trek (id, voyage_id, port_call_seq, name, starts_at, ends_at) VALUES
+INSERT INTO trek (id, voyage_id, port_call_seq, trek_type_id, starts_at, ends_at) VALUES
     -- Ostrani Bazaar Weekender: Vega Prime
-    ('00000006-0000-7000-8000-000000000001', '00000003-0000-7000-8000-000000000001', 1, 'Ostrani bazaar trek',      pg_temp.d(4, '10:00'),  pg_temp.d(4, '14:00')),
+    ('00000006-0000-7000-8000-000000000001', '00000003-0000-7000-8000-000000000001', 1, '0000000a-0000-7000-8000-000000000001', pg_temp.d(4, '10:00'),  pg_temp.d(4, '14:00')), -- Ostrani bazaar
     -- Tau Ceti Frontier Expedition: Tau Ceti Outpost, Vega Prime
-    ('00000006-0000-7000-8000-000000000002', '00000003-0000-7000-8000-000000000002', 2, 'Frontier spacewalk',       pg_temp.d(19, '09:00'), pg_temp.d(19, '12:00')),
-    ('00000006-0000-7000-8000-000000000003', '00000003-0000-7000-8000-000000000002', 2, 'Outpost observatory trek', pg_temp.d(18, '20:00'), pg_temp.d(18, '23:00')),
-    ('00000006-0000-7000-8000-000000000004', '00000003-0000-7000-8000-000000000002', 3, 'Ostrani bazaar trek',      pg_temp.d(22, '10:00'), pg_temp.d(22, '14:00')),
+    ('00000006-0000-7000-8000-000000000002', '00000003-0000-7000-8000-000000000002', 2, '0000000a-0000-7000-8000-000000000002', pg_temp.d(19, '09:00'), pg_temp.d(19, '12:00')), -- spacewalk
+    ('00000006-0000-7000-8000-000000000003', '00000003-0000-7000-8000-000000000002', 2, '0000000a-0000-7000-8000-000000000003', pg_temp.d(18, '20:00'), pg_temp.d(18, '23:00')), -- observatory
+    ('00000006-0000-7000-8000-000000000004', '00000003-0000-7000-8000-000000000002', 3, '0000000a-0000-7000-8000-000000000001', pg_temp.d(22, '10:00'), pg_temp.d(22, '14:00')), -- Ostrani bazaar
     -- Antares Grand Tour: Antares IV, Ishara, Vega Prime
-    ('00000006-0000-7000-8000-000000000005', '00000003-0000-7000-8000-000000000003', 2, 'Kharrak clanlands trek',   pg_temp.d(35, '08:00'), pg_temp.d(35, '18:00')),
-    ('00000006-0000-7000-8000-000000000006', '00000003-0000-7000-8000-000000000003', 3, 'Seravi monastery trek',    pg_temp.d(37, '09:00'), pg_temp.d(37, '13:00')),
-    ('00000006-0000-7000-8000-000000000007', '00000003-0000-7000-8000-000000000003', 4, 'Ostrani bazaar trek',      pg_temp.d(41, '10:00'), pg_temp.d(41, '14:00')),
+    ('00000006-0000-7000-8000-000000000005', '00000003-0000-7000-8000-000000000003', 2, '0000000a-0000-7000-8000-000000000004', pg_temp.d(35, '08:00'), pg_temp.d(35, '18:00')), -- Kharrak clanlands
+    ('00000006-0000-7000-8000-000000000006', '00000003-0000-7000-8000-000000000003', 3, '0000000a-0000-7000-8000-000000000005', pg_temp.d(37, '09:00'), pg_temp.d(37, '13:00')), -- Seravi monastery
+    ('00000006-0000-7000-8000-000000000007', '00000003-0000-7000-8000-000000000003', 4, '0000000a-0000-7000-8000-000000000001', pg_temp.d(41, '10:00'), pg_temp.d(41, '14:00')), -- Ostrani bazaar
     -- Seravi Moonrise Pilgrimage: Antares IV, Ishara
-    ('00000006-0000-7000-8000-000000000008', '00000003-0000-7000-8000-000000000004', 1, 'Kharrak clanlands trek',   pg_temp.d(46, '09:00'), pg_temp.d(46, '17:00')),
-    ('00000006-0000-7000-8000-000000000009', '00000003-0000-7000-8000-000000000004', 2, 'Seravi monastery trek',    pg_temp.d(48, '09:00'), pg_temp.d(48, '13:00'));
+    ('00000006-0000-7000-8000-000000000008', '00000003-0000-7000-8000-000000000004', 1, '0000000a-0000-7000-8000-000000000004', pg_temp.d(46, '09:00'), pg_temp.d(46, '17:00')), -- Kharrak clanlands
+    ('00000006-0000-7000-8000-000000000009', '00000003-0000-7000-8000-000000000004', 2, '0000000a-0000-7000-8000-000000000005', pg_temp.d(48, '09:00'), pg_temp.d(48, '13:00')); -- Seravi monastery
 
 -- Places per trek, all free. The spacewalk has only 4, so a demo can sell it out quickly.
 INSERT INTO trek_inventory (trek_id, capacity)
 SELECT t.id, p.places
 FROM trek t
+JOIN trek_type tt ON tt.id = t.trek_type_id
 JOIN (VALUES
     ('Ostrani bazaar trek',      20),
     ('Frontier spacewalk',        4),
     ('Outpost observatory trek', 12),
     ('Kharrak clanlands trek',   16),
     ('Seravi monastery trek',     8)
-) AS p (name, places) ON p.name = t.name;
+) AS p (name, places) ON p.name = tt.name->>'en';
 
 -- Fares per cabin, written in whole credits, euros and dollars and stored in hundredths (ADR 0020). The three are set
 -- independently, not converted. The join finds each class on the voyage's own starship, so a fare can never be for a
@@ -150,7 +165,8 @@ FROM (VALUES
     ('Kharrak clanlands trek',   300, 150, 165),
     ('Seravi monastery trek',    200, 100, 110)
 ) AS p (name, crd, eur, usd)
-JOIN trek t ON t.name = p.name
+JOIN trek_type tt ON tt.name->>'en' = p.name
+JOIN trek t ON t.trek_type_id = tt.id
 CROSS JOIN LATERAL (VALUES ('CRD', p.crd), ('EUR', p.eur), ('USD', p.usd)) AS x (currency, whole);
 
 COMMIT;

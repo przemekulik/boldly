@@ -145,9 +145,9 @@ type Trek struct {
 	ID          string
 	VoyageID    string
 	PortCallSeq int32
-	Name        string
 	StartsAt    time.Time
 	EndsAt      time.Time
+	TrekTypeID  string
 }
 
 type TrekInventory struct {
@@ -161,6 +161,12 @@ type TrekPrice struct {
 	TrekID   string
 	Currency string
 	Amount   int64
+}
+
+type TrekType struct {
+	ID            string
+	DestinationID string
+	Name          language.Text
 }
 
 type Voyage struct {

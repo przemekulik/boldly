@@ -120,28 +120,38 @@ func (q *Queries) ListPortCalls(ctx context.Context, voyageIds []string) ([]List
 }
 
 const listTreks = `-- name: ListTreks :many
-SELECT id, voyage_id, port_call_seq, name, starts_at, ends_at FROM trek
-WHERE voyage_id = ANY($1::uuid[])
-ORDER BY voyage_id, port_call_seq, starts_at, id
+SELECT t.id, t.voyage_id, t.port_call_seq, t.starts_at, t.ends_at, t.trek_type_id, tt.id, tt.destination_id, tt.name
+FROM trek t
+JOIN trek_type tt ON tt.id = t.trek_type_id
+WHERE t.voyage_id = ANY($1::uuid[])
+ORDER BY t.voyage_id, t.port_call_seq, t.starts_at, t.id
 `
 
-// Treks for many voyages in one round trip, soonest first within each port call.
-func (q *Queries) ListTreks(ctx context.Context, voyageIds []string) ([]Trek, error) {
+type ListTreksRow struct {
+	Trek     Trek
+	TrekType TrekType
+}
+
+// Treks for many voyages in one round trip, each with its type, soonest first within each port call.
+func (q *Queries) ListTreks(ctx context.Context, voyageIds []string) ([]ListTreksRow, error) {
 	rows, err := q.db.Query(ctx, listTreks, voyageIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Trek
+	var items []ListTreksRow
 	for rows.Next() {
-		var i Trek
+		var i ListTreksRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.VoyageID,
-			&i.PortCallSeq,
-			&i.Name,
-			&i.StartsAt,
-			&i.EndsAt,
+			&i.Trek.ID,
+			&i.Trek.VoyageID,
+			&i.Trek.PortCallSeq,
+			&i.Trek.StartsAt,
+			&i.Trek.EndsAt,
+			&i.Trek.TrekTypeID,
+			&i.TrekType.ID,
+			&i.TrekType.DestinationID,
+			&i.TrekType.Name,
 		); err != nil {
 			return nil, err
 		}

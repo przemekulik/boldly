@@ -104,7 +104,8 @@ FROM (VALUES
     ('Seravi Moonrise Pilgrimage',            'Seravi monastery trek',    1, 2)  -- 6 of 8 left
 ) AS sold (voyage, trek, bookings, places)
 JOIN voyage v ON v.name->>'en' = sold.voyage
-JOIN trek t ON t.voyage_id = v.id AND t.name = sold.trek
+JOIN trek_type tt ON tt.name->>'en' = sold.trek
+JOIN trek t ON t.voyage_id = v.id AND t.trek_type_id = tt.id
 JOIN sale s ON s.voyage_id = v.id AND s.voyage_n BETWEEN 1 AND sold.bookings
 UNION ALL
 SELECT 1, '00000006-0000-7000-8000-000000000002', 2; -- Elena's spacewalk

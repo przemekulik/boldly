@@ -22,8 +22,9 @@ func TestPeakSeasonLeavesTheseCabinsAndPlaces(t *testing.T) {
 		SELECT (v.name->>'en') || ': ' || (c.name->>'en'), i.capacity - i.held - i.booked FROM cabin_inventory i
 		JOIN voyage v ON v.id = i.voyage_id JOIN cabin_class c ON c.id = i.cabin_class_id
 		UNION ALL
-		SELECT (v.name->>'en') || ': ' || t.name, i.capacity - i.held - i.booked FROM trek_inventory i
-		JOIN trek t ON t.id = i.trek_id JOIN voyage v ON v.id = t.voyage_id`)
+		SELECT (v.name->>'en') || ': ' || (tt.name->>'en'), i.capacity - i.held - i.booked FROM trek_inventory i
+		JOIN trek t ON t.id = i.trek_id JOIN voyage v ON v.id = t.voyage_id
+		JOIN trek_type tt ON tt.id = t.trek_type_id`)
 	if err != nil {
 		t.Fatal(err)
 	}

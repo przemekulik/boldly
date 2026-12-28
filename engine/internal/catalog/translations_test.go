@@ -16,7 +16,8 @@ func TestDemoDataIsTranslated(t *testing.T) {
 	pool := testdb.New(t, testdb.Seeded)
 	rows, err := pool.Query(t.Context(), `
 		SELECT 'voyage ' || id, name FROM voyage
-		UNION ALL SELECT 'cabin class ' || id, name FROM cabin_class`)
+		UNION ALL SELECT 'cabin class ' || id, name FROM cabin_class
+		UNION ALL SELECT 'trek type ' || id, name FROM trek_type`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +48,7 @@ func TestDemoDataIsTranslated(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	for _, kind := range []string{"voyage", "cabin class"} {
+	for _, kind := range []string{"voyage", "cabin class", "trek type"} {
 		if checked[kind] == 0 {
 			t.Errorf("found no %s to check", kind)
 		}

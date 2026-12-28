@@ -60,11 +60,12 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow, lang 
 		return nil, fmt.Errorf("list treks: %w", err)
 	}
 	treks := map[stop][]*catalogv1.Trek{}
-	for _, t := range trekRows {
+	for _, r := range trekRows {
+		t := r.Trek
 		at := stop{voyageID: t.VoyageID, seq: t.PortCallSeq}
 		treks[at] = append(treks[at], &catalogv1.Trek{
 			Id:          t.ID,
-			Name:        t.Name,
+			Name:        r.TrekType.Name.In(lang), // the name belongs to the trek's type (ADR 0022)
 			StartsAt:    timestamppb.New(t.StartsAt),
 			StartsAtGsd: gsd.Format(t.StartsAt),
 			EndsAt:      timestamppb.New(t.EndsAt),
