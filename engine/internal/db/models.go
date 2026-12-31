@@ -176,11 +176,13 @@ type TrekType struct {
 }
 
 type Voyage struct {
-	ID          string
-	Name        language.Text
-	StarshipID  string
-	DepartsAt   time.Time
-	ReturnsAt   time.Time
-	Status      string
-	Description language.Text
+	ID            string
+	Name          language.Text
+	StarshipID    string
+	DepartsAt     time.Time
+	ReturnsAt     time.Time
+	Status        string
+	Description   language.Text
+	DepartsFromID string
+	ReturnsToID   string
 }

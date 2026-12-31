@@ -35,7 +35,7 @@ SELECT people, name
 FROM (VALUES
     ('human',   ARRAY['Okafor', 'Lindqvist', 'Moreau', 'Tanaka', 'Reyes']),
     ('Ostrani', ARRAY['Quill', 'Tarn', 'Obbe', 'Sandry', 'Veck']),
-    ('Kharrak', ARRAY['of clan Okh''ar', 'of clan Vuhl', 'of clan Torrgat', 'of clan Zhurak', 'of clan Haldrun']),
+    ('Kharrak', ARRAY['of the Deep Valley', 'of the Misty Valley', 'of the River Valley', 'of the Stone Valley', 'of the Upper Valley']),
     ('Seravi',  ARRAY[NULL]) -- single names
 ) AS p (people, list)
 CROSS JOIN LATERAL unnest(p.list) AS name;
@@ -60,7 +60,7 @@ CREATE TEMP TABLE sale (
     voyage_n       int  NOT NULL -- its number among the bookings of its voyage, to share out the treks below
 );
 
--- Elena's booking of one of the two Flag Suites to Tau Ceti: the one a demo looks up or cancels.
+-- Elena's booking of one of the two Flag Suites to Cygnus X-1: the one a demo looks up or cancels.
 INSERT INTO sale VALUES (1, 'BLD-7Q4K2', '00000005-0000-7000-8000-000000000001', '00000003-0000-7000-8000-000000000002',
     '00000004-0000-7000-8000-000000000003', 'EUR', 2, pg_temp.d(-2, '12:00'), 0);
 
@@ -76,8 +76,8 @@ FROM (
     FROM (VALUES
         ('Ostrani Bazaar Weekender',              'Berth',      20), -- sold out
         ('Ostrani Bazaar Weekender',              'Stateroom',   8), -- sold out
-        ('Tau Ceti Frontier Expedition',          'Berth',      27), -- 3 left
-        ('Tau Ceti Frontier Expedition',          'Stateroom',  15), -- 1 left; of the Flag Suites too, with Elena's
+        ('Cygnus X-1 Expedition',                 'Berth',      27), -- 3 left
+        ('Cygnus X-1 Expedition',                 'Stateroom',  15), -- 1 left; of the Flag Suites too, with Elena's
         ('Antares Grand Tour: Kharrak Clanlands', 'Berth',      36), -- 12 left
         ('Antares Grand Tour: Kharrak Clanlands', 'Stateroom',  19), -- 5 left
         ('Antares Grand Tour: Kharrak Clanlands', 'Flag Suite',  4), -- sold out
@@ -94,9 +94,9 @@ CREATE TEMP TABLE sale_trek AS
 SELECT s.n, t.id AS trek_id, sold.places
 FROM (VALUES
     ('Ostrani Bazaar Weekender',              'Ostrani bazaar trek',      9, 2), -- 2 of 20 left
-    ('Tau Ceti Frontier Expedition',          'Frontier spacewalk',       1, 1), -- 1 of 4 left, with Elena's 2
-    ('Tau Ceti Frontier Expedition',          'Outpost observatory trek', 5, 2), -- 2 of 12 left
-    ('Tau Ceti Frontier Expedition',          'Ostrani bazaar trek',      7, 2), -- 6 of 20 left
+    ('Cygnus X-1 Expedition',                 'Frontier spacewalk',       1, 1), -- 1 of 4 left, with Elena's 2
+    ('Cygnus X-1 Expedition',                 'Observatory trek',         5, 2), -- 2 of 12 left
+    ('Cygnus X-1 Expedition',                 'Ostrani bazaar trek',      7, 2), -- 6 of 20 left
     ('Antares Grand Tour: Kharrak Clanlands', 'Kharrak clanlands trek',   8, 2), -- sold out
     ('Antares Grand Tour: Kharrak Clanlands', 'Seravi monastery trek',    3, 2), -- 2 of 8 left
     ('Antares Grand Tour: Kharrak Clanlands', 'Ostrani bazaar trek',      6, 2), -- 8 of 20 left

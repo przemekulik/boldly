@@ -1,6 +1,6 @@
 # 0022: Catalog content
 
-- Status: accepted
+- Status: accepted (amended 2026-12-31: where a voyage starts and ends)
 - Date: 2026-12-28
 
 ## Context
@@ -27,9 +27,13 @@ else belongs in the texts. How texts are translated and stored is ADR 0021.
    shows them, and the concierge will compare them with a traveller's needs.
 6. **Species are part of the texts, not of the data.** Guests choose voyages, not species. One page in `docs/` says who
    the peoples are, so that the texts agree.
+7. **A voyage says where it starts and where it ends, each as a destination.** These are places like any other, with a
+   description and environment facts, so they need no new kind of thing. They are stored for each voyage, so one voyage
+   can start or end somewhere else. They are not port calls: no trek is offered there, and the itinerary holds only the
+   stops between them.
 
 ## Consequences
-- The baseline data needs 25 descriptions, 25 picture texts and 17 translated names in each language, and 25 pictures.
+- The baseline data needs 26 descriptions, 26 picture texts and 17 translated names in each language, and 26 pictures.
 - Treks keep their IDs, so holds, bookings and prices don't change.
 - The database can't easily check that a trek's type belongs to the destination of its port call. A test on the demo
   data checks it, and the length of the descriptions.

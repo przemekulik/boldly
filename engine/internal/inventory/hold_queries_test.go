@@ -15,7 +15,7 @@ import (
 	"github.com/przemekulik/boldly/engine/internal/testdb"
 )
 
-// constellationBerth is a cabin class of another ship, so not on the Tau Ceti voyage.
+// constellationBerth is a cabin class of another ship, so not on the Cygnus X-1 voyage.
 const constellationBerth = "00000004-0000-7000-8000-000000000004"
 
 func TestClaimCabinsTakesOnlyWhatIsLeft(t *testing.T) {
@@ -122,7 +122,7 @@ func TestLockExpiredHoldPicksOnlyExpiredActiveUnlockedHolds(t *testing.T) {
 	first := beginTx(t, pool)
 	got, err := q.WithTx(first).LockExpiredHold(t.Context(), nil)
 	if err != nil || got.ID != expired || got.CustomerID != elena || got.VoyageID != tauCeti {
-		t.Fatalf("got %+v, %v; want hold %s of Elena on the Tau Ceti voyage", got, err, expired)
+		t.Fatalf("got %+v, %v; want hold %s of Elena on the Cygnus X-1 voyage", got, err, expired)
 	}
 
 	// With both expired holds locked, nothing is left: not the one whose time isn't up, not the confirmed one.

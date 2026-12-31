@@ -51,7 +51,7 @@ func TestGetVoyagePricesGivesEveryClassAndTrekInAllCurrencies(t *testing.T) {
 			{CabinClassId: "00000004-0000-7000-8000-000000000003", Fares: inAll(15000, 7500, 8200)}, // Flag Suite
 		},
 		Treks: []*pricingv1.TrekPrices{
-			{TrekId: "00000006-0000-7000-8000-000000000003", Prices: inAll(160, 80, 90)}, // Outpost observatory trek
+			{TrekId: "00000006-0000-7000-8000-000000000003", Prices: inAll(160, 80, 90)}, // Observatory trek
 			{TrekId: spacewalk, Prices: inAll(600, 300, 325)},
 			{TrekId: "00000006-0000-7000-8000-000000000004", Prices: inAll(120, 60, 65)}, // Ostrani bazaar trek
 		},

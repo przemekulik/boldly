@@ -42,12 +42,12 @@ func TestPeakSeasonLeavesTheseCabinsAndPlaces(t *testing.T) {
 		"Ostrani Bazaar Weekender: Stateroom":           0,
 		"Ostrani Bazaar Weekender: Ostrani bazaar trek": 2,
 
-		"Tau Ceti Frontier Expedition: Berth":                    3,
-		"Tau Ceti Frontier Expedition: Stateroom":                1,
-		"Tau Ceti Frontier Expedition: Flag Suite":               1,
-		"Tau Ceti Frontier Expedition: Frontier spacewalk":       1,
-		"Tau Ceti Frontier Expedition: Outpost observatory trek": 2,
-		"Tau Ceti Frontier Expedition: Ostrani bazaar trek":      6,
+		"Cygnus X-1 Expedition: Berth":               3,
+		"Cygnus X-1 Expedition: Stateroom":           1,
+		"Cygnus X-1 Expedition: Flag Suite":          1,
+		"Cygnus X-1 Expedition: Frontier spacewalk":  1,
+		"Cygnus X-1 Expedition: Observatory trek":    2,
+		"Cygnus X-1 Expedition: Ostrani bazaar trek": 6,
 
 		"Antares Grand Tour: Kharrak Clanlands: Berth":                  12,
 		"Antares Grand Tour: Kharrak Clanlands: Stateroom":              5,

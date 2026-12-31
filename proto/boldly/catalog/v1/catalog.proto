@@ -54,9 +54,13 @@ message Voyage {
   google.protobuf.Timestamp departs_at = 4;
   // departs_at as a Galactic Standard Date, e.g. "3026.882". See docs/glossary.md.
   string departs_at_gsd = 8;
+  // Where the guests board. Not part of the itinerary.
+  Destination departs_from = 11;
   google.protobuf.Timestamp returns_at = 5;
   // returns_at as a Galactic Standard Date.
   string returns_at_gsd = 9;
+  // Where the voyage ends. Not part of the itinerary; often the same place as departs_from.
+  Destination returns_to = 12;
   VoyageStatus status = 6;
   // Port calls in visiting order.
   repeated PortCall itinerary = 7;
@@ -122,7 +126,7 @@ message Trek {
   string ends_at_gsd = 6;
 }
 
-// A place a starship can stop.
+// A place a starship can stop at, depart from or return to.
 message Destination {
   string id = 1;
   string name = 2;

@@ -23,10 +23,10 @@ import (
 	"github.com/przemekulik/boldly/internal/caller"
 )
 
-// flagSuite has 2 cabins on the Tau Ceti voyage, for 2 guests each.
+// flagSuite has 2 cabins on the Cygnus X-1 voyage, for 2 guests each.
 const flagSuite = "00000004-0000-7000-8000-000000000003"
 
-// spacewalk is the Frontier spacewalk, a trek on the Tau Ceti voyage with 4 places.
+// spacewalk is the Frontier spacewalk, a trek on the Cygnus X-1 voyage with 4 places.
 const spacewalk = "00000006-0000-7000-8000-000000000002"
 
 // euros is an amount in the contract's form, given in whole euros.

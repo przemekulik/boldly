@@ -11,7 +11,7 @@ import (
 )
 
 const getVoyage = `-- name: GetVoyage :one
-SELECT v.id, v.name, v.starship_id, v.departs_at, v.returns_at, v.status, v.description, s.id, s.name, s.registry, s.description
+SELECT v.id, v.name, v.starship_id, v.departs_at, v.returns_at, v.status, v.description, v.departs_from_id, v.returns_to_id, s.id, s.name, s.registry, s.description
 FROM voyage v
 JOIN starship s ON s.id = v.starship_id
 WHERE v.id = $1
@@ -33,6 +33,8 @@ func (q *Queries) GetVoyage(ctx context.Context, id string) (GetVoyageRow, error
 		&i.Voyage.ReturnsAt,
 		&i.Voyage.Status,
 		&i.Voyage.Description,
+		&i.Voyage.DepartsFromID,
+		&i.Voyage.ReturnsToID,
 		&i.Starship.ID,
 		&i.Starship.Name,
 		&i.Starship.Registry,
@@ -66,6 +68,40 @@ func (q *Queries) ListCabinClasses(ctx context.Context, starshipIds []string) ([
 			&i.GuestsPerCabin,
 			&i.CabinCount,
 			&i.Description,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDestinations = `-- name: ListDestinations :many
+SELECT id, name, kind, description, gravity, atmosphere
+FROM destination
+WHERE id = ANY($1::uuid[])
+`
+
+// Several destinations in one round trip: where voyages start and end.
+func (q *Queries) ListDestinations(ctx context.Context, ids []string) ([]Destination, error) {
+	rows, err := q.db.Query(ctx, listDestinations, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Destination
+	for rows.Next() {
+		var i Destination
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Kind,
+			&i.Description,
+			&i.Gravity,
+			&i.Atmosphere,
 		); err != nil {
 			return nil, err
 		}
@@ -172,7 +208,7 @@ func (q *Queries) ListTreks(ctx context.Context, voyageIds []string) ([]ListTrek
 
 const listVoyages = `-- name: ListVoyages :many
 
-SELECT v.id, v.name, v.starship_id, v.departs_at, v.returns_at, v.status, v.description, s.id, s.name, s.registry, s.description
+SELECT v.id, v.name, v.starship_id, v.departs_at, v.returns_at, v.status, v.description, v.departs_from_id, v.returns_to_id, s.id, s.name, s.registry, s.description
 FROM voyage v
 JOIN starship s ON s.id = v.starship_id
 WHERE (v.departs_at, v.id) > ($1::timestamptz, $2::uuid)
@@ -211,6 +247,8 @@ func (q *Queries) ListVoyages(ctx context.Context, arg ListVoyagesParams) ([]Lis
 			&i.Voyage.ReturnsAt,
 			&i.Voyage.Status,
 			&i.Voyage.Description,
+			&i.Voyage.DepartsFromID,
+			&i.Voyage.ReturnsToID,
 			&i.Starship.ID,
 			&i.Starship.Name,
 			&i.Starship.Registry,

@@ -23,6 +23,8 @@ const (
 	destinationID = "00000002-0000-7000-8000-000000000001"
 	cabinClassID  = "00000004-0000-7000-8000-000000000001"
 	trekID        = "00000006-0000-7000-8000-000000000001"
+	startID       = "00000002-0000-7000-8000-000000000006"
+	endID         = "00000002-0000-7000-8000-000000000007"
 )
 
 var (
@@ -42,9 +44,17 @@ func engineVoyage() *catalogv1.Voyage {
 		},
 		DepartsAt:    timestamppb.New(departs),
 		DepartsAtGsd: "3026.967",
+		DepartsFrom: &catalogv1.Destination{
+			Id: startID, Name: "Luna Dock", Description: "A dock.", Kind: catalogv1.DestinationKind_DESTINATION_KIND_STATION,
+			Gravity: 0.17, Atmosphere: catalogv1.Atmosphere_ATMOSPHERE_OXYGEN,
+		},
 		ReturnsAt:    timestamppb.New(returns),
 		ReturnsAtGsd: "3027.006",
-		Status:       catalogv1.VoyageStatus_VOYAGE_STATUS_DELAYED,
+		ReturnsTo: &catalogv1.Destination{
+			Id: endID, Name: "Far Moon", Description: "A moon.", Kind: catalogv1.DestinationKind_DESTINATION_KIND_MOON,
+			Gravity: 0.2, Atmosphere: catalogv1.Atmosphere_ATMOSPHERE_THIN_OXYGEN,
+		},
+		Status: catalogv1.VoyageStatus_VOYAGE_STATUS_DELAYED,
 		Itinerary: []*catalogv1.PortCall{{
 			Destination: &catalogv1.Destination{
 				Id: destinationID, Name: "Starbase Polaris", Description: "A station.", Kind: catalogv1.DestinationKind_DESTINATION_KIND_STATION,
@@ -73,9 +83,13 @@ func TestToVoyage(t *testing.T) {
 		},
 		DepartsAt:    departs,
 		DepartsAtGsd: "3026.967",
+		DepartsFrom: api.Destination{Id: uuid.MustParse(startID), Name: "Luna Dock", Description: "A dock.", Kind: api.Station,
+			Gravity: 0.17, Atmosphere: api.Oxygen},
 		ReturnsAt:    returns,
 		ReturnsAtGsd: "3027.006",
-		Status:       api.VoyageStatusDelayed,
+		ReturnsTo: api.Destination{Id: uuid.MustParse(endID), Name: "Far Moon", Description: "A moon.", Kind: api.Moon,
+			Gravity: 0.2, Atmosphere: api.ThinOxygen},
+		Status: api.VoyageStatusDelayed,
 		Itinerary: []api.PortCall{{
 			Destination: api.Destination{Id: uuid.MustParse(destinationID), Name: "Starbase Polaris", Description: "A station.", Kind: api.Station,
 				Gravity: 0.3, Atmosphere: api.ThinOxygen},
@@ -118,6 +132,10 @@ func TestToVoyageRefusesWhatRESTCantShow(t *testing.T) {
 			change: func(v *catalogv1.Voyage) {
 				v.Itinerary[0].Destination.Kind = catalogv1.DestinationKind_DESTINATION_KIND_UNSPECIFIED
 			}},
+		{name: "no place of departure", wantErr: "where voyage " + voyageID + " departs from",
+			change: func(v *catalogv1.Voyage) { v.DepartsFrom = nil }},
+		{name: "no place of return", wantErr: "where voyage " + voyageID + " returns to",
+			change: func(v *catalogv1.Voyage) { v.ReturnsTo = nil }},
 		{name: "unspecified atmosphere", wantErr: "ATMOSPHERE_UNSPECIFIED",
 			change: func(v *catalogv1.Voyage) {
 				v.Itinerary[0].Destination.Atmosphere = catalogv1.Atmosphere_ATMOSPHERE_UNSPECIFIED

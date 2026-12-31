@@ -394,11 +394,15 @@ type Voyage struct {
 	// Dates are grouped here for readability; field numbers are identity, not order.
 	DepartsAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=departs_at,json=departsAt,proto3" json:"departs_at,omitempty"`
 	// departs_at as a Galactic Standard Date, e.g. "3026.882". See docs/glossary.md.
-	DepartsAtGsd string                 `protobuf:"bytes,8,opt,name=departs_at_gsd,json=departsAtGsd,proto3" json:"departs_at_gsd,omitempty"`
-	ReturnsAt    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=returns_at,json=returnsAt,proto3" json:"returns_at,omitempty"`
+	DepartsAtGsd string `protobuf:"bytes,8,opt,name=departs_at_gsd,json=departsAtGsd,proto3" json:"departs_at_gsd,omitempty"`
+	// Where the guests board. Not part of the itinerary.
+	DepartsFrom *Destination           `protobuf:"bytes,11,opt,name=departs_from,json=departsFrom,proto3" json:"departs_from,omitempty"`
+	ReturnsAt   *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=returns_at,json=returnsAt,proto3" json:"returns_at,omitempty"`
 	// returns_at as a Galactic Standard Date.
-	ReturnsAtGsd string       `protobuf:"bytes,9,opt,name=returns_at_gsd,json=returnsAtGsd,proto3" json:"returns_at_gsd,omitempty"`
-	Status       VoyageStatus `protobuf:"varint,6,opt,name=status,proto3,enum=boldly.catalog.v1.VoyageStatus" json:"status,omitempty"`
+	ReturnsAtGsd string `protobuf:"bytes,9,opt,name=returns_at_gsd,json=returnsAtGsd,proto3" json:"returns_at_gsd,omitempty"`
+	// Where the voyage ends. Not part of the itinerary; often the same place as departs_from.
+	ReturnsTo *Destination `protobuf:"bytes,12,opt,name=returns_to,json=returnsTo,proto3" json:"returns_to,omitempty"`
+	Status    VoyageStatus `protobuf:"varint,6,opt,name=status,proto3,enum=boldly.catalog.v1.VoyageStatus" json:"status,omitempty"`
 	// Port calls in visiting order.
 	Itinerary     []*PortCall `protobuf:"bytes,7,rep,name=itinerary,proto3" json:"itinerary,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -477,6 +481,13 @@ func (x *Voyage) GetDepartsAtGsd() string {
 	return ""
 }
 
+func (x *Voyage) GetDepartsFrom() *Destination {
+	if x != nil {
+		return x.DepartsFrom
+	}
+	return nil
+}
+
 func (x *Voyage) GetReturnsAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.ReturnsAt
@@ -489,6 +500,13 @@ func (x *Voyage) GetReturnsAtGsd() string {
 		return x.ReturnsAtGsd
 	}
 	return ""
+}
+
+func (x *Voyage) GetReturnsTo() *Destination {
+	if x != nil {
+		return x.ReturnsTo
+	}
+	return nil
 }
 
 func (x *Voyage) GetStatus() VoyageStatus {
@@ -850,7 +868,7 @@ func (x *Trek) GetEndsAtGsd() string {
 	return ""
 }
 
-// A place a starship can stop.
+// A place a starship can stop at, depart from or return to.
 type Destination struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -952,7 +970,7 @@ const file_boldly_catalog_v1_catalog_proto_rawDesc = "" +
 	"\x10GetVoyageRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"F\n" +
 	"\x11GetVoyageResponse\x121\n" +
-	"\x06voyage\x18\x01 \x01(\v2\x19.boldly.catalog.v1.VoyageR\x06voyage\"\xbd\x03\n" +
+	"\x06voyage\x18\x01 \x01(\v2\x19.boldly.catalog.v1.VoyageR\x06voyage\"\xbf\x04\n" +
 	"\x06Voyage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -961,10 +979,13 @@ const file_boldly_catalog_v1_catalog_proto_rawDesc = "" +
 	"\bstarship\x18\x03 \x01(\v2\x1b.boldly.catalog.v1.StarshipR\bstarship\x129\n" +
 	"\n" +
 	"departs_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tdepartsAt\x12$\n" +
-	"\x0edeparts_at_gsd\x18\b \x01(\tR\fdepartsAtGsd\x129\n" +
+	"\x0edeparts_at_gsd\x18\b \x01(\tR\fdepartsAtGsd\x12A\n" +
+	"\fdeparts_from\x18\v \x01(\v2\x1e.boldly.catalog.v1.DestinationR\vdepartsFrom\x129\n" +
 	"\n" +
 	"returns_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\treturnsAt\x12$\n" +
-	"\x0ereturns_at_gsd\x18\t \x01(\tR\freturnsAtGsd\x127\n" +
+	"\x0ereturns_at_gsd\x18\t \x01(\tR\freturnsAtGsd\x12=\n" +
+	"\n" +
+	"returns_to\x18\f \x01(\v2\x1e.boldly.catalog.v1.DestinationR\treturnsTo\x127\n" +
 	"\x06status\x18\x06 \x01(\x0e2\x1f.boldly.catalog.v1.VoyageStatusR\x06status\x129\n" +
 	"\titinerary\x18\a \x03(\v2\x1b.boldly.catalog.v1.PortCallR\titinerary\"\xb0\x01\n" +
 	"\bStarship\x12\x0e\n" +
@@ -1064,27 +1085,29 @@ var file_boldly_catalog_v1_catalog_proto_depIdxs = []int32{
 	7,  // 1: boldly.catalog.v1.GetVoyageResponse.voyage:type_name -> boldly.catalog.v1.Voyage
 	8,  // 2: boldly.catalog.v1.Voyage.starship:type_name -> boldly.catalog.v1.Starship
 	13, // 3: boldly.catalog.v1.Voyage.departs_at:type_name -> google.protobuf.Timestamp
-	13, // 4: boldly.catalog.v1.Voyage.returns_at:type_name -> google.protobuf.Timestamp
-	0,  // 5: boldly.catalog.v1.Voyage.status:type_name -> boldly.catalog.v1.VoyageStatus
-	10, // 6: boldly.catalog.v1.Voyage.itinerary:type_name -> boldly.catalog.v1.PortCall
-	9,  // 7: boldly.catalog.v1.Starship.cabin_classes:type_name -> boldly.catalog.v1.CabinClass
-	12, // 8: boldly.catalog.v1.PortCall.destination:type_name -> boldly.catalog.v1.Destination
-	13, // 9: boldly.catalog.v1.PortCall.arrives_at:type_name -> google.protobuf.Timestamp
-	13, // 10: boldly.catalog.v1.PortCall.departs_at:type_name -> google.protobuf.Timestamp
-	11, // 11: boldly.catalog.v1.PortCall.treks:type_name -> boldly.catalog.v1.Trek
-	13, // 12: boldly.catalog.v1.Trek.starts_at:type_name -> google.protobuf.Timestamp
-	13, // 13: boldly.catalog.v1.Trek.ends_at:type_name -> google.protobuf.Timestamp
-	1,  // 14: boldly.catalog.v1.Destination.kind:type_name -> boldly.catalog.v1.DestinationKind
-	2,  // 15: boldly.catalog.v1.Destination.atmosphere:type_name -> boldly.catalog.v1.Atmosphere
-	3,  // 16: boldly.catalog.v1.CatalogService.ListVoyages:input_type -> boldly.catalog.v1.ListVoyagesRequest
-	5,  // 17: boldly.catalog.v1.CatalogService.GetVoyage:input_type -> boldly.catalog.v1.GetVoyageRequest
-	4,  // 18: boldly.catalog.v1.CatalogService.ListVoyages:output_type -> boldly.catalog.v1.ListVoyagesResponse
-	6,  // 19: boldly.catalog.v1.CatalogService.GetVoyage:output_type -> boldly.catalog.v1.GetVoyageResponse
-	18, // [18:20] is the sub-list for method output_type
-	16, // [16:18] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	12, // 4: boldly.catalog.v1.Voyage.departs_from:type_name -> boldly.catalog.v1.Destination
+	13, // 5: boldly.catalog.v1.Voyage.returns_at:type_name -> google.protobuf.Timestamp
+	12, // 6: boldly.catalog.v1.Voyage.returns_to:type_name -> boldly.catalog.v1.Destination
+	0,  // 7: boldly.catalog.v1.Voyage.status:type_name -> boldly.catalog.v1.VoyageStatus
+	10, // 8: boldly.catalog.v1.Voyage.itinerary:type_name -> boldly.catalog.v1.PortCall
+	9,  // 9: boldly.catalog.v1.Starship.cabin_classes:type_name -> boldly.catalog.v1.CabinClass
+	12, // 10: boldly.catalog.v1.PortCall.destination:type_name -> boldly.catalog.v1.Destination
+	13, // 11: boldly.catalog.v1.PortCall.arrives_at:type_name -> google.protobuf.Timestamp
+	13, // 12: boldly.catalog.v1.PortCall.departs_at:type_name -> google.protobuf.Timestamp
+	11, // 13: boldly.catalog.v1.PortCall.treks:type_name -> boldly.catalog.v1.Trek
+	13, // 14: boldly.catalog.v1.Trek.starts_at:type_name -> google.protobuf.Timestamp
+	13, // 15: boldly.catalog.v1.Trek.ends_at:type_name -> google.protobuf.Timestamp
+	1,  // 16: boldly.catalog.v1.Destination.kind:type_name -> boldly.catalog.v1.DestinationKind
+	2,  // 17: boldly.catalog.v1.Destination.atmosphere:type_name -> boldly.catalog.v1.Atmosphere
+	3,  // 18: boldly.catalog.v1.CatalogService.ListVoyages:input_type -> boldly.catalog.v1.ListVoyagesRequest
+	5,  // 19: boldly.catalog.v1.CatalogService.GetVoyage:input_type -> boldly.catalog.v1.GetVoyageRequest
+	4,  // 20: boldly.catalog.v1.CatalogService.ListVoyages:output_type -> boldly.catalog.v1.ListVoyagesResponse
+	6,  // 21: boldly.catalog.v1.CatalogService.GetVoyage:output_type -> boldly.catalog.v1.GetVoyageResponse
+	20, // [20:22] is the sub-list for method output_type
+	18, // [18:20] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_boldly_catalog_v1_catalog_proto_init() }

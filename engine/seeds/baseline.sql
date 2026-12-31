@@ -14,8 +14,8 @@ INSERT INTO starship (id, name, registry, description) VALUES
      '{"en": "Built for long distances, and for guests who like to look out of the window. Its two Flag Suites are the most sought-after rooms in our fleet.",
        "pl": "Zbudowany na dalekie trasy i dla gości, którzy lubią patrzeć przez okno. Jego dwa apartamenty flagowe to najbardziej pożądane pokoje w naszej flocie."}'),
     ('00000001-0000-7000-8000-000000000002', 'Constellation', 'BSV-1017',
-     '{"en": "The largest ship in our fleet, with room for long evenings: a garden deck, a concert hall and a kitchen that cooks for four worlds.",
-       "pl": "Największy statek naszej floty, stworzony na długie wieczory: z ogrodem na pokładzie, salą koncertową i kuchnią, która gotuje dla czterech światów."}'),
+     '{"en": "The largest ship in our fleet, with a concert hall and a kitchen that cooks for four worlds. Its garden fills a ring around the hull, where \"down\" is always towards the ship, so you can walk all the way round.",
+       "pl": "Największy statek naszej floty, z salą koncertową i kuchnią, która gotuje dla czterech światów. Ogród wypełnia pierścień wokół kadłuba. „Dół” jest tam zawsze w stronę statku, więc możesz obejść go dookoła."}'),
     ('00000001-0000-7000-8000-000000000003', 'Intrepid',      'BSV-7465',
      '{"en": "Small, quick and friendly. Intrepid sails our short voyages, and by the second day the crew knows every guest by name.",
        "pl": "Mały, szybki i przyjazny. Intrepid lata na naszych krótkich trasach, a już drugiego dnia załoga zna każdego gościa po imieniu."}');
@@ -26,8 +26,8 @@ INSERT INTO starship (id, name, registry, description) VALUES
 INSERT INTO cabin_class (id, starship_id, seq, name, guests_per_cabin, cabin_count, description) VALUES
     -- Endeavour
     ('00000004-0000-7000-8000-000000000001', '00000001-0000-7000-8000-000000000001', 1, '{"en": "Berth", "pl": "Koja"}', 4, 30,
-     '{"en": "Four bunks, four lockers and a shared round window. The simplest way to the frontier, and the easiest way to make friends on it.",
-       "pl": "Cztery koje, cztery szafki i jedno wspólne okrągłe okno. Najprostszy sposób na podróż na rubieże i najłatwiejszy, by znaleźć tam przyjaciół."}'),
+     '{"en": "Four bunks, four lockers and one long window to share. The simplest way to the frontier, and the easiest way to make friends on it.",
+       "pl": "Cztery koje, cztery szafki i jedno wspólne długie okno. Najprostszy sposób na podróż na rubieże i najłatwiejszy, by znaleźć tam przyjaciół."}'),
     ('00000004-0000-7000-8000-000000000002', '00000001-0000-7000-8000-000000000001', 2, '{"en": "Stateroom", "pl": "Kabina"}', 2, 16,
      '{"en": "A quiet cabin for two with a wide bed, a writing desk and a window of your own. Made for voyages long enough to finish a book.",
        "pl": "Cicha kabina dla dwojga z szerokim łóżkiem, biurkiem i własnym oknem. W sam raz na podróż, podczas której zdążysz przeczytać całą książkę."}'),
@@ -36,8 +36,8 @@ INSERT INTO cabin_class (id, starship_id, seq, name, guests_per_cabin, cabin_cou
        "pl": "Dwa pokoje na dziobie dla dwojga gości, ze szklaną ścianą i widokiem na gwiazdy przed statkiem. Na pokładzie są tylko dwa takie apartamenty."}'),
     -- Constellation
     ('00000004-0000-7000-8000-000000000004', '00000001-0000-7000-8000-000000000002', 1, '{"en": "Berth", "pl": "Koja"}', 4, 48,
-     '{"en": "Bunks for four on the garden deck, a few steps from the trees. Lively in the evening and calm after lights-out.",
-       "pl": "Koje dla czterech osób na pokładzie z ogrodem, kilka kroków od drzew. Wieczorem gwarno, po zgaszeniu świateł spokojnie."}'),
+     '{"en": "Bunks for four on the lower deck, beside a long window that looks down into space. A glass lift takes you up to the garden. Lively in the evening and calm after lights-out.",
+       "pl": "Koje dla czterech osób na dolnym pokładzie, przy długim oknie, z którego patrzysz w dół, w kosmos. Szklana winda zawiezie cię do ogrodu. Wieczorem gwarno, po zgaszeniu świateł spokojnie."}'),
     ('00000004-0000-7000-8000-000000000005', '00000001-0000-7000-8000-000000000002', 2, '{"en": "Stateroom", "pl": "Kabina"}', 2, 24,
      '{"en": "A cabin for two with a sofa, a window and a door that keeps the concert hall''s music outside, unless you leave it open.",
        "pl": "Kabina dla dwojga z sofą, oknem i drzwiami, za którymi zostaje muzyka z sali koncertowej, chyba że zostawisz je otwarte."}'),
@@ -54,21 +54,24 @@ INSERT INTO cabin_class (id, starship_id, seq, name, guests_per_cabin, cabin_cou
 
 -- Gravity: 1 is Earth's. The descriptions say the same in words.
 INSERT INTO destination (id, name, kind, gravity, atmosphere, description) VALUES
-    ('00000002-0000-7000-8000-000000000001', 'Starbase Polaris', 'station', 1.0, 'oxygen', -- departure hub
-     '{"en": "The station where the longer voyages make their first stop. Its ring of windows is the best place to watch ships come and go, and its cafés never close.",
-       "pl": "Stacja, na której dłuższe wyprawy mają pierwszy postój. Z pierścienia okien najlepiej widać przylatujące i odlatujące statki, a tutejsze kawiarnie nigdy się nie zamykają."}'),
+    ('00000002-0000-7000-8000-000000000001', 'Starbase Polaris', 'station', 1.0, 'oxygen', -- the first stop of longer voyages
+     '{"en": "A city inside a sphere, alone in open space. Its streets and parks stand on rings at different angles, so you may look up and see someone else''s square above you. People of four worlds meet here, and ships of every size come and go all day.",
+       "pl": "Miasto zamknięte w kuli, samotne w otwartej przestrzeni. Ulice i parki leżą na pierścieniach pod różnymi kątami, więc nad głową możesz zobaczyć czyjś plac. Spotykają się tu mieszkańcy czterech światów, a statki każdej wielkości przylatują i odlatują przez cały dzień."}'),
     ('00000002-0000-7000-8000-000000000002', 'Vega Prime',       'planet', 0.9, 'oxygen', -- Ostrani homeworld
-     '{"en": "A mild, bright planet and the home of the Ostrani. Life turns around the great bazaar, where every family has its own row and every object has a story. Never pay the first price: it would be rude.",
-       "pl": "Łagodna, jasna planeta i dom Ostrani. Życie toczy się wokół wielkiego bazaru, gdzie każda rodzina ma swój rząd, a każdy przedmiot swoją historię. Nie płać pierwszej ceny: to nieuprzejme."}'),
+     '{"en": "The bright, mild home of the Ostrani, where the bazaar is the city. Every street belongs to a family and has its own colours, on sails stretched against the white sun. Every object has a story. Never pay the first price: it would be rude.",
+       "pl": "Jasny, łagodny dom Ostrani, gdzie bazar jest całym miastem. Każda ulica należy do jednej rodziny i ma własne barwy na żaglach, które chronią przed białym słońcem. Każdy przedmiot ma swoją historię. Nie płać pierwszej ceny: to nieuprzejme."}'),
     ('00000002-0000-7000-8000-000000000003', 'Antares IV',       'planet', 1.4, 'dense_oxygen', -- Kharrak homeworld
-     '{"en": "The home of the Kharrak: deep green valleys, one for each clan. The air is dense and you will feel heavier here, so walk slowly. Your hosts will feed you before they ask your name.",
-       "pl": "Dom Kharrak: głębokie zielone doliny, po jednej dla każdego klanu. Powietrze jest gęste, a ciało cięższe niż zwykle, więc chodź powoli. Gospodarze najpierw cię nakarmią, a dopiero potem zapytają o imię."}'),
+     '{"en": "The home of the Kharrak: long green valleys in the mist under a large red sun, one for each clan, with an old stone hall at its heart. The air is dense and you will feel heavier, so walk slowly. Your hosts will feed you before they ask your name.",
+       "pl": "Dom Kharrak: długie zielone doliny we mgle pod wielkim czerwonym słońcem. Każda należy do jednego klanu, a jej sercem jest stary kamienny dom. Powietrze jest gęste, a ciało cięższe, więc chodź powoli. Gospodarze najpierw cię nakarmią, a dopiero potem zapytają o imię."}'),
     ('00000002-0000-7000-8000-000000000004', 'Ishara',           'moon', 0.3, 'thin_oxygen', -- Seravi monasteries, moon of Antares IV
-     '{"en": "The small moon of Antares IV, where the Seravi built their monasteries. Weak gravity makes every step long and slow, and the thin air carries almost no sound.",
-       "pl": "Mały księżyc Antares IV, na którym Seravi zbudowali swoje klasztory. Słaba grawitacja sprawia, że każdy krok jest długi i powolny, a rzadkie powietrze prawie nie niesie dźwięku."}'),
-    ('00000002-0000-7000-8000-000000000005', 'Tau Ceti Outpost', 'station', 0.8, 'oxygen', -- the frontier
-     '{"en": "The last station before the uncharted dark. A small crew, a large telescope and a wall where every visitor signs their name. Beyond it, the maps are still being drawn.",
-       "pl": "Ostatnia stacja przed niezbadaną ciemnością. Mała załoga, duży teleskop i ściana, na której podpisuje się każdy gość. Dalej mapy dopiero powstają."}');
+     '{"en": "The small moon of Antares IV. Weak gravity makes every step long and slow, and the thin air carries almost no sound, so the Seravi speak with light, from tower to tower. When the green planet rises, all their monasteries light up.",
+       "pl": "Mały księżyc Antares IV. Przy słabej grawitacji każdy krok jest długi i powolny, a rzadkie powietrze prawie nie niesie dźwięku, więc Seravi rozmawiają światłem, z wieży do wieży. Gdy wschodzi zielona planeta, rozświetlają się wszystkie klasztory."}'),
+    ('00000002-0000-7000-8000-000000000005', 'Cygnus X-1 Station', 'station', 0.8, 'oxygen', -- the frontier
+     '{"en": "A small research station at a safe distance from a black hole: a black circle in a ring of light, right outside the window. The rooms are simple, the kitchen table is long, and the crew is glad to have visitors. Sign your name on the wall before you leave.",
+       "pl": "Mała stacja badawcza w bezpiecznej odległości od czarnej dziury: za oknem widać czarne koło w pierścieniu światła. Pokoje są proste, stół w kuchni długi, a załoga cieszy się z każdego gościa. Zanim odlecisz, podpisz się na ścianie."}'),
+    ('00000002-0000-7000-8000-000000000006', 'Luna Dock', 'station', 0.17, 'oxygen', -- on Earth's Moon: every voyage starts and ends here
+     '{"en": "Every voyage starts and ends here, on Earth''s Moon. Shuttles from Earth arrive all day. From the great window in the departure hall you see the whole Earth, and in one sixth of its gravity even your luggage feels light.",
+       "pl": "Tu, na Księżycu, zaczyna się i kończy każda podróż. Promy z Ziemi przylatują przez cały dzień. Z wielkiego okna w hali odlotów widać całą Ziemię, a przy jednej szóstej jej grawitacji nawet bagaż wydaje się lekki."}');
 
 -- "Today" for all demo dates: the setting boldly.today if it is given
 -- (task demo:reset TODAY=2026-12-01, and the tests), otherwise the real date (UTC).
@@ -79,33 +82,38 @@ CREATE FUNCTION pg_temp.d(days int, at time) RETURNS timestamptz
            AT TIME ZONE 'UTC'
     $$;
 
-INSERT INTO voyage (id, name, description, starship_id, departs_at, returns_at, status) VALUES
+-- Every voyage starts and ends at Luna Dock: the last two values of each row.
+INSERT INTO voyage (id, name, description, starship_id, departs_at, returns_at, status, departs_from_id, returns_to_id) VALUES
     ('00000003-0000-7000-8000-000000000001',
      '{"en": "Ostrani Bazaar Weekender", "pl": "Weekend na bazarze Ostrani"}',
      '{"en": "Three days to Vega Prime and back, made for a first trip to space. Spend a day and a half among the stalls of the great Ostrani bazaar, and come home with something you bargained for yourself.",
        "pl": "Trzy dni na Vega Prime i z powrotem, w sam raz na pierwszą podróż w kosmos. Spędź półtora dnia wśród straganów wielkiego bazaru Ostrani i wróć z czymś, co udało ci się utargować."}',
-     '00000001-0000-7000-8000-000000000003', pg_temp.d(3, '09:00'),  pg_temp.d(6, '18:00'),  'scheduled'),
+     '00000001-0000-7000-8000-000000000003', pg_temp.d(3, '09:00'),  pg_temp.d(6, '18:00'),  'scheduled',
+     '00000002-0000-7000-8000-000000000006', '00000002-0000-7000-8000-000000000006'),
     ('00000003-0000-7000-8000-000000000002',
-     '{"en": "Tau Ceti Frontier Expedition", "pl": "Wyprawa na rubieże Tau Ceti"}',
-     '{"en": "Ten days to the edge of the charted routes. Step outside the last outpost on a spacewalk, look at stars few people have named, and return by way of the markets of Vega Prime.",
-       "pl": "Dziesięć dni na skraj znanych szlaków. Wyjdź na spacer kosmiczny z ostatniej placówki, spójrz na gwiazdy, którym mało kto nadał nazwy, i wracaj przez targowiska Vega Prime."}',
-     '00000001-0000-7000-8000-000000000001', pg_temp.d(14, '10:00'), pg_temp.d(24, '18:00'), 'scheduled'),
+     '{"en": "Cygnus X-1 Expedition", "pl": "Wyprawa do Cygnus X-1"}',
+     '{"en": "Ten days to the edge of the charted routes and back. Spend a night at a research station near a black hole, see its ring of light with your own eyes, and return by way of the great bazaar of Vega Prime.",
+       "pl": "Dziesięć dni na skraj znanych szlaków i z powrotem. Spędź noc na stacji badawczej w pobliżu czarnej dziury, zobacz na własne oczy jej pierścień światła i wracaj przez wielki bazar Vega Prime."}',
+     '00000001-0000-7000-8000-000000000001', pg_temp.d(14, '10:00'), pg_temp.d(24, '18:00'), 'scheduled',
+     '00000002-0000-7000-8000-000000000006', '00000002-0000-7000-8000-000000000006'),
     ('00000003-0000-7000-8000-000000000003',
      '{"en": "Antares Grand Tour: Kharrak Clanlands", "pl": "Wielka podróż do Antaresa: ziemie klanów Kharrak"}',
      '{"en": "Our longest voyage: two weeks, four stops and all three peoples. Eat at a Kharrak clan''s table, walk through a silent Seravi monastery, and finish among the traders of Vega Prime.",
        "pl": "Nasza najdłuższa podróż: dwa tygodnie, cztery postoje i wszystkie trzy ludy. Zjedz przy stole klanu Kharrak, przejdź przez milczący klasztor Seravi i zakończ wyprawę wśród kupców Vega Prime."}',
-     '00000001-0000-7000-8000-000000000002', pg_temp.d(30, '10:00'), pg_temp.d(44, '18:00'), 'scheduled'),
+     '00000001-0000-7000-8000-000000000002', pg_temp.d(30, '10:00'), pg_temp.d(44, '18:00'), 'scheduled',
+     '00000002-0000-7000-8000-000000000006', '00000002-0000-7000-8000-000000000006'),
     -- Delayed by an ion storm: the first disruption, for later demos.
     ('00000003-0000-7000-8000-000000000004',
      '{"en": "Seravi Moonrise Pilgrimage", "pl": "Pielgrzymka Seravi o wschodzie księżyca"}',
-     '{"en": "A quiet voyage in five days. Watch the moon Ishara rise over Antares IV, the hour when the Seravi begin to sing, then travel on to the monasteries where the songs come from.",
-       "pl": "Pięć dni spokojnej podróży. Zobacz, jak księżyc Ishara wschodzi nad Antares IV, o godzinie, w której Seravi zaczynają śpiewać, a potem odwiedź klasztory, z których płyną te pieśni."}',
-     '00000001-0000-7000-8000-000000000003', pg_temp.d(45, '09:00'), pg_temp.d(50, '18:00'), 'delayed');
+     '{"en": "A quiet voyage in five days. From Antares IV, watch the moon Ishara rise and tiny lights appear on it, one by one. Then travel to the moon itself, where the Seravi speak with light.",
+       "pl": "Pięć dni spokojnej podróży. Z Antares IV zobaczysz, jak wschodzi księżyc Ishara, a na nim jedno po drugim zapalają się maleńkie światła. Potem polecisz na sam księżyc, gdzie Seravi rozmawiają światłem."}',
+     '00000001-0000-7000-8000-000000000003', pg_temp.d(45, '09:00'), pg_temp.d(50, '18:00'), 'delayed',
+     '00000002-0000-7000-8000-000000000006', '00000002-0000-7000-8000-000000000006');
 
 INSERT INTO port_call (voyage_id, seq, destination_id, arrives_at, departs_at) VALUES
     -- Ostrani Bazaar Weekender: Vega Prime
     ('00000003-0000-7000-8000-000000000001', 1, '00000002-0000-7000-8000-000000000002', pg_temp.d(4, '08:00'),  pg_temp.d(5, '18:00')),
-    -- Tau Ceti Frontier Expedition: Starbase Polaris -> Tau Ceti Outpost -> Vega Prime
+    -- Cygnus X-1 Expedition: Starbase Polaris -> Cygnus X-1 Station -> Vega Prime
     ('00000003-0000-7000-8000-000000000002', 1, '00000002-0000-7000-8000-000000000001', pg_temp.d(15, '08:00'), pg_temp.d(15, '20:00')),
     ('00000003-0000-7000-8000-000000000002', 2, '00000002-0000-7000-8000-000000000005', pg_temp.d(18, '08:00'), pg_temp.d(20, '18:00')),
     ('00000003-0000-7000-8000-000000000002', 3, '00000002-0000-7000-8000-000000000002', pg_temp.d(22, '08:00'), pg_temp.d(22, '18:00')),
@@ -115,7 +123,7 @@ INSERT INTO port_call (voyage_id, seq, destination_id, arrives_at, departs_at) V
     ('00000003-0000-7000-8000-000000000003', 3, '00000002-0000-7000-8000-000000000004', pg_temp.d(37, '08:00'), pg_temp.d(37, '20:00')),
     ('00000003-0000-7000-8000-000000000003', 4, '00000002-0000-7000-8000-000000000002', pg_temp.d(41, '08:00'), pg_temp.d(41, '18:00')),
     -- Seravi Moonrise Pilgrimage: Antares IV -> Ishara
-    ('00000003-0000-7000-8000-000000000004', 1, '00000002-0000-7000-8000-000000000003', pg_temp.d(46, '08:00'), pg_temp.d(46, '18:00')),
+    ('00000003-0000-7000-8000-000000000004', 1, '00000002-0000-7000-8000-000000000003', pg_temp.d(46, '08:00'), pg_temp.d(46, '23:00')), -- stays for the moonrise
     ('00000003-0000-7000-8000-000000000004', 2, '00000002-0000-7000-8000-000000000004', pg_temp.d(48, '08:00'), pg_temp.d(48, '20:00'));
 
 -- Customers (personal data, but invented): one of each name pattern the table supports. Their peoples are only
@@ -123,8 +131,8 @@ INSERT INTO port_call (voyage_id, seq, destination_id, arrives_at, departs_at) V
 INSERT INTO customer (id, given_name, family_name) VALUES
     ('00000005-0000-7000-8000-000000000001', 'Elena',   'Marsh'),        -- human, from Earth
     ('00000005-0000-7000-8000-000000000002', 'Dask',    'Pell'),         -- Ostrani trader, Vega Prime
-    ('00000005-0000-7000-8000-000000000003', 'Dravek',  'son of Okh''ar'), -- Kharrak, Antares IV; '' is one ' in SQL
-    ('00000005-0000-7000-8000-000000000004', 'K''Lunae', NULL);          -- Seravi monastic, Ishara: a single name
+    ('00000005-0000-7000-8000-000000000003', 'Dravek',  'of the Long Valley'), -- Kharrak, Antares IV
+    ('00000005-0000-7000-8000-000000000004', 'K''Lunae', NULL);          -- Seravi monastic, Ishara: a single name; '' is one ' in SQL
 
 -- Inventory: every voyage gets one row per cabin class of its own starship, all cabins free. Made from the join,
 -- not listed by hand, so a voyage can never get a cabin class of another ship (migration 00002).
@@ -139,28 +147,28 @@ INSERT INTO trek_type (id, destination_id, name, description) VALUES
      '{"en": "Ostrani bazaar trek", "pl": "Wyprawa na bazar Ostrani"}',
      '{"en": "Walk the great bazaar with an Ostrani guide who teaches you to bargain properly. Ask for the story behind what you buy: it is part of the price.",
        "pl": "Przejdź przez wielki bazar z przewodnikiem Ostrani, który nauczy cię prawdziwej sztuki targowania. Zapytaj o historię tego, co kupujesz: jest wliczona w cenę."}'),
-    ('0000000a-0000-7000-8000-000000000002', '00000002-0000-7000-8000-000000000005', -- Tau Ceti Outpost
+    ('0000000a-0000-7000-8000-000000000002', '00000002-0000-7000-8000-000000000005', -- Cygnus X-1 Station
      '{"en": "Frontier spacewalk", "pl": "Spacer kosmiczny na rubieżach"}',
-     '{"en": "Leave the outpost in a suit and float at the edge of the charted routes, held by a single line. Very small groups, with a guide for every step. No experience needed.",
-       "pl": "Wyjdź ze stacji w skafandrze i unoś się na skraju znanych szlaków, na jednej linie. Bardzo małe grupy i przewodnik przy każdym kroku. Doświadczenie nie jest potrzebne."}'),
-    ('0000000a-0000-7000-8000-000000000003', '00000002-0000-7000-8000-000000000005', -- Tau Ceti Outpost
-     '{"en": "Outpost observatory trek", "pl": "Wyprawa do obserwatorium"}',
-     '{"en": "An evening at the outpost''s great telescope with the astronomers who work there. If you find something that isn''t on the map, they will write it down.",
-       "pl": "Wieczór przy wielkim teleskopie stacji, razem z pracującymi tu astronomami. Jeśli znajdziesz coś, czego nie ma na mapie, na pewno to zapiszą."}'),
+     '{"en": "Leave the station in a suit and float in front of a black hole, held by a single line. All you see is the ring of light, and all you hear is your own breath. Very small groups, with a guide for every step. No experience needed.",
+       "pl": "Wyjdź ze stacji w skafandrze i unoś się przed czarną dziurą, na jednej linie. Widzisz tylko pierścień światła, słyszysz tylko własny oddech. Bardzo małe grupy i przewodnik przy każdym kroku. Doświadczenie nie jest potrzebne."}'),
+    ('0000000a-0000-7000-8000-000000000003', '00000002-0000-7000-8000-000000000005', -- Cygnus X-1 Station
+     '{"en": "Observatory trek", "pl": "Wyprawa do obserwatorium"}',
+     '{"en": "An evening at the station''s telescope with the scientists who work there. They show you how light bends around the black hole, and how much about it nobody understands yet. Bring your questions.",
+       "pl": "Wieczór przy teleskopie stacji, razem z pracującymi tu naukowcami. Pokażą ci, jak światło zakrzywia się wokół czarnej dziury i jak wiele wciąż pozostaje zagadką. Przygotuj pytania."}'),
     ('0000000a-0000-7000-8000-000000000004', '00000002-0000-7000-8000-000000000003', -- Antares IV
      '{"en": "Kharrak clanlands trek", "pl": "Wyprawa na ziemie klanów Kharrak"}',
      '{"en": "A full day in the valley of a Kharrak clan: a slow walk, a very long lunch and family songs you will be asked to join. Strong gravity, so take it easy.",
        "pl": "Cały dzień w dolinie klanu Kharrak: powolny spacer, bardzo długi obiad i rodzinne pieśni, do których i ty dołączysz. Silna grawitacja, więc oszczędzaj siły."}'),
     ('0000000a-0000-7000-8000-000000000005', '00000002-0000-7000-8000-000000000004', -- Ishara
      '{"en": "Seravi monastery trek", "pl": "Wyprawa do klasztoru Seravi"}',
-     '{"en": "A morning in a Seravi monastery, spent in silence. The monks show you their hand-drawn star charts without a word, and most guests find they don''t miss talking.",
-       "pl": "Poranek w klasztorze Seravi, spędzony w ciszy. Mnisi bez słowa pokażą ci swoje ręcznie rysowane mapy gwiazd, a większość gości odkrywa, że wcale nie brakuje im rozmów."}');
+     '{"en": "A morning in a Seravi monastery, spent in silence. The monks show you their hand-drawn star charts without a word. When Antares IV rises, the towers light up one after another, and you light a lamp of your own.",
+       "pl": "Poranek w klasztorze Seravi, spędzony w ciszy. Mnisi bez słowa pokażą ci swoje ręcznie rysowane mapy gwiazd. Gdy wschodzi Antares IV, wieże rozświetlają się jedna po drugiej, a ty zapalasz własną lampę."}');
 
--- Treks: each takes place while the ship is in port. Tau Ceti Outpost has two, Starbase Polaris none.
+-- Treks: each takes place while the ship is in port. Cygnus X-1 Station has two, Starbase Polaris none.
 INSERT INTO trek (id, voyage_id, port_call_seq, trek_type_id, starts_at, ends_at) VALUES
     -- Ostrani Bazaar Weekender: Vega Prime
     ('00000006-0000-7000-8000-000000000001', '00000003-0000-7000-8000-000000000001', 1, '0000000a-0000-7000-8000-000000000001', pg_temp.d(4, '10:00'),  pg_temp.d(4, '14:00')), -- Ostrani bazaar
-    -- Tau Ceti Frontier Expedition: Tau Ceti Outpost, Vega Prime
+    -- Cygnus X-1 Expedition: Cygnus X-1 Station, Vega Prime
     ('00000006-0000-7000-8000-000000000002', '00000003-0000-7000-8000-000000000002', 2, '0000000a-0000-7000-8000-000000000002', pg_temp.d(19, '09:00'), pg_temp.d(19, '12:00')), -- spacewalk
     ('00000006-0000-7000-8000-000000000003', '00000003-0000-7000-8000-000000000002', 2, '0000000a-0000-7000-8000-000000000003', pg_temp.d(18, '20:00'), pg_temp.d(18, '23:00')), -- observatory
     ('00000006-0000-7000-8000-000000000004', '00000003-0000-7000-8000-000000000002', 3, '0000000a-0000-7000-8000-000000000001', pg_temp.d(22, '10:00'), pg_temp.d(22, '14:00')), -- Ostrani bazaar
@@ -180,7 +188,7 @@ JOIN trek_type tt ON tt.id = t.trek_type_id
 JOIN (VALUES
     ('Ostrani bazaar trek',      20),
     ('Frontier spacewalk',        4),
-    ('Outpost observatory trek', 12),
+    ('Observatory trek',         12),
     ('Kharrak clanlands trek',   16),
     ('Seravi monastery trek',     8)
 ) AS p (name, places) ON p.name = tt.name->>'en';
@@ -193,9 +201,9 @@ SELECT v.id, c.id, x.currency, x.whole * 100
 FROM (VALUES
     ('Ostrani Bazaar Weekender',              'Berth',        800,   400,   440), -- 3 days
     ('Ostrani Bazaar Weekender',              'Stateroom',   1800,   900,   990),
-    ('Tau Ceti Frontier Expedition',          'Berth',       2400,  1200,  1300), -- 10 days
-    ('Tau Ceti Frontier Expedition',          'Stateroom',   6000,  3000,  3300),
-    ('Tau Ceti Frontier Expedition',          'Flag Suite', 15000,  7500,  8200),
+    ('Cygnus X-1 Expedition',                 'Berth',       2400,  1200,  1300), -- 10 days
+    ('Cygnus X-1 Expedition',                 'Stateroom',   6000,  3000,  3300),
+    ('Cygnus X-1 Expedition',                 'Flag Suite', 15000,  7500,  8200),
     ('Antares Grand Tour: Kharrak Clanlands', 'Berth',       3000,  1500,  1650), -- 14 days
     ('Antares Grand Tour: Kharrak Clanlands', 'Stateroom',   8000,  4000,  4400),
     ('Antares Grand Tour: Kharrak Clanlands', 'Flag Suite', 20000, 10000, 11000),
@@ -213,7 +221,7 @@ SELECT t.id, x.currency, x.whole * 100
 FROM (VALUES
     ('Ostrani bazaar trek',      120,  60,  65),
     ('Frontier spacewalk',       600, 300, 325),
-    ('Outpost observatory trek', 160,  80,  90),
+    ('Observatory trek',         160,  80,  90),
     ('Kharrak clanlands trek',   300, 150, 165),
     ('Seravi monastery trek',    200, 100, 110)
 ) AS p (name, crd, eur, usd)

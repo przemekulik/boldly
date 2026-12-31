@@ -13,7 +13,7 @@ import (
 	pricingv1 "github.com/przemekulik/boldly/gen/go/boldly/pricing/v1"
 )
 
-// request builds a PlaceHold request for the Tau Ceti voyage, in EUR, with key "key-1" and the given claims.
+// request builds a PlaceHold request for the Cygnus X-1 voyage, in EUR, with key "key-1" and the given claims.
 func request(claims ...*inventoryv1.CabinClaim) *inventoryv1.PlaceHoldRequest {
 	return &inventoryv1.PlaceHoldRequest{
 		VoyageId: tauCeti, Cabins: claims, Currency: pricingv1.Currency_CURRENCY_EUR, IdempotencyKey: "key-1",

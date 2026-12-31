@@ -11,7 +11,7 @@ import (
 	"github.com/przemekulik/boldly/engine/internal/db"
 )
 
-// returnBooked runs ReturnBooked on the Tau Ceti voyage in a transaction of its own, as the booking module will:
+// returnBooked runs ReturnBooked on the Cygnus X-1 voyage in a transaction of its own, as the booking module will:
 // commit on success, else rollback.
 func returnBooked(t *testing.T, pool *pgxpool.Pool, cabins []BookedCabins, treks []BookedTrek) error {
 	t.Helper()

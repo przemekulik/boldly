@@ -16,6 +16,7 @@ Every page in `docs/`, one line each. Which page goes where is decided in
 - [Tasks](reference/tasks.md): every `task` command
 - [Configuration](reference/configuration.md): every setting, with its default
 - [Repository layout](reference/layout.md): where everything is
+- [Places](reference/places.md): what each destination is and looks like, for texts and pictures that agree
 - [Peoples](reference/peoples.md): who lives where in Boldly's universe, for writing texts that agree
 - [Style guide](reference/style-guide.md): how the website and its pictures look
 

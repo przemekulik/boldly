@@ -55,7 +55,7 @@ func count(t *testing.T, pool *pgxpool.Pool, query string) int {
 	return n
 }
 
-// cabinsLeft is what GetVoyageAvailability says is left of one class on the Tau Ceti voyage.
+// cabinsLeft is what GetVoyageAvailability says is left of one class on the Cygnus X-1 voyage.
 func cabinsLeft(t *testing.T, svc *Service, class string) int32 {
 	t.Helper()
 	rows, err := svc.q.ListVoyageAvailability(t.Context(), tauCeti)
@@ -71,7 +71,7 @@ func cabinsLeft(t *testing.T, svc *Service, class string) int32 {
 	return 0
 }
 
-// placesLeft is what the availability query says is left of one trek on the Tau Ceti voyage.
+// placesLeft is what the availability query says is left of one trek on the Cygnus X-1 voyage.
 func placesLeft(t *testing.T, svc *Service, trek string) int32 {
 	t.Helper()
 	rows, err := svc.q.ListTrekAvailability(t.Context(), tauCeti)
@@ -110,7 +110,7 @@ func TestPlaceHoldGivesHoldAndWritesEverythingOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	if hold.GetVoyageId() != tauCeti || len(hold.GetCabins()) != 2 || hold.GetExpiresAtGsd() == "" {
-		t.Errorf("got %v, want a Tau Ceti hold with 2 cabin lines and an expiry date", hold)
+		t.Errorf("got %v, want a Cygnus X-1 hold with 2 cabin lines and an expiry date", hold)
 	}
 	if until := time.Until(hold.GetExpiresAt().AsTime()); until < 14*time.Minute || until > 15*time.Minute {
 		t.Errorf("hold expires in %v, want about 15 minutes", until)

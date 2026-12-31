@@ -39,7 +39,7 @@ func placeActive(t *testing.T, svc *Service) string {
 	return hold.GetId()
 }
 
-// counters gives held and booked, summed over all classes of the Tau Ceti voyage.
+// counters gives held and booked, summed over all classes of the Cygnus X-1 voyage.
 func counters(t *testing.T, pool *pgxpool.Pool) (held, booked int) {
 	t.Helper()
 	err := pool.QueryRow(t.Context(), "SELECT sum(held), sum(booked) FROM cabin_inventory WHERE voyage_id = $1", tauCeti).

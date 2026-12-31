@@ -42,8 +42,22 @@ type stop struct {
 	seq      int32
 }
 
-// toVoyages turns database rows into API messages. It loads all port calls, all treks and all cabin classes with one
-// query each, however many voyages there are. lang is the code of the language for the texts, e.g. "pl".
+// toDestination turns a destination's database row into its API message, with the text in the language lang.
+func toDestination(d db.Destination, lang string) *catalogv1.Destination {
+	return &catalogv1.Destination{
+		Id:          d.ID,
+		Name:        d.Name,
+		Description: d.Description.In(lang),
+		// "station" → DESTINATION_KIND_STATION; an unknown value becomes UNSPECIFIED (0).
+		Kind:    catalogv1.DestinationKind(catalogv1.DestinationKind_value["DESTINATION_KIND_"+strings.ToUpper(d.Kind)]),
+		Gravity: d.Gravity,
+		// "thin_oxygen" → ATMOSPHERE_THIN_OXYGEN, in the same way.
+		Atmosphere: catalogv1.Atmosphere(catalogv1.Atmosphere_value["ATMOSPHERE_"+strings.ToUpper(d.Atmosphere)]),
+	}
+}
+
+// toVoyages turns database rows into API messages. It loads all port calls, all treks, all cabin classes and all places
+// where voyages start and end with one query each, however many voyages there are. lang is the code of the language for the texts, e.g. "pl".
 func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow, lang string) ([]*catalogv1.Voyage, error) {
 	// 1. One query for the port calls of all these voyages.
 	ids := make([]string, len(rows))
@@ -77,16 +91,7 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow, lang 
 	itineraries := map[string][]*catalogv1.PortCall{}
 	for _, p := range portCalls {
 		itineraries[p.VoyageID] = append(itineraries[p.VoyageID], &catalogv1.PortCall{
-			Destination: &catalogv1.Destination{
-				Id:          p.Destination.ID,
-				Name:        p.Destination.Name,
-				Description: p.Destination.Description.In(lang),
-				// "station" → DESTINATION_KIND_STATION; an unknown value becomes UNSPECIFIED (0).
-				Kind:    catalogv1.DestinationKind(catalogv1.DestinationKind_value["DESTINATION_KIND_"+strings.ToUpper(p.Destination.Kind)]),
-				Gravity: p.Destination.Gravity,
-				// "thin_oxygen" → ATMOSPHERE_THIN_OXYGEN, in the same way.
-				Atmosphere: catalogv1.Atmosphere(catalogv1.Atmosphere_value["ATMOSPHERE_"+strings.ToUpper(p.Destination.Atmosphere)]),
-			},
+			Destination:  toDestination(p.Destination, lang),
 			ArrivesAt:    timestamppb.New(p.ArrivesAt),
 			ArrivesAtGsd: gsd.Format(p.ArrivesAt),
 			DepartsAt:    timestamppb.New(p.DepartsAt),
@@ -116,7 +121,22 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow, lang 
 		})
 	}
 
-	// 5. Build each voyage, with its starship, cabin classes and itinerary from steps 3 and 4.
+	// 5. One query for the places where the voyages start and end: a map from a destination's ID to the destination.
+	//    Most voyages share them, and asking for the same ID twice gives one row.
+	var portIDs []string
+	for _, r := range rows {
+		portIDs = append(portIDs, r.Voyage.DepartsFromID, r.Voyage.ReturnsToID)
+	}
+	portRows, err := s.q.ListDestinations(ctx, portIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list destinations: %w", err)
+	}
+	ports := map[string]*catalogv1.Destination{}
+	for _, d := range portRows {
+		ports[d.ID] = toDestination(d, lang)
+	}
+
+	// 6. Build each voyage from the maps of steps 3 to 5.
 	out := make([]*catalogv1.Voyage, len(rows))
 	for i, r := range rows {
 		v := r.Voyage
@@ -133,8 +153,10 @@ func (s *Service) toVoyages(ctx context.Context, rows []db.ListVoyagesRow, lang 
 			},
 			DepartsAt:    timestamppb.New(v.DepartsAt),
 			DepartsAtGsd: gsd.Format(v.DepartsAt),
+			DepartsFrom:  ports[v.DepartsFromID],
 			ReturnsAt:    timestamppb.New(v.ReturnsAt),
 			ReturnsAtGsd: gsd.Format(v.ReturnsAt),
+			ReturnsTo:    ports[v.ReturnsToID],
 			// "delayed" → VOYAGE_STATUS_DELAYED; an unknown value becomes UNSPECIFIED (0).
 			Status:    catalogv1.VoyageStatus(catalogv1.VoyageStatus_value["VOYAGE_STATUS_"+strings.ToUpper(v.Status)]),
 			Itinerary: itineraries[v.ID],

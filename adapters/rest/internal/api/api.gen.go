@@ -290,7 +290,7 @@ type CreateBookingRequest struct {
 // Example: EUR
 type Currency string
 
-// Destination A place a starship can stop.
+// Destination A place a starship can stop at, depart from or return to.
 type Destination struct {
 	// Atmosphere The air, compared with Earth's (oxygen). For a station, the air inside it.
 	//
@@ -299,7 +299,7 @@ type Destination struct {
 
 	// Description Two or three sentences for guests, plain text.
 	//
-	// Example: The station where the longer voyages make their first stop. Its ring of windows is the best place to watch ships come and go, and its cafés never close.
+	// Example: A city inside a sphere, alone in open space. Its streets and parks stand on rings at different angles, so you may look up and see someone else's square above you. People of four worlds meet here, and ships of every size come and go all day.
 	Description string `json:"description"`
 
 	// Gravity Gravity compared with Earth's: 1 is the same, 0.3 is weak, 1.4 is strong.
@@ -424,7 +424,7 @@ type PortCall struct {
 	// DepartsAtGsd departsAt as a Galactic Standard Date.
 	DepartsAtGsd string `json:"departsAtGsd"`
 
-	// Destination A place a starship can stop.
+	// Destination A place a starship can stop at, depart from or return to.
 	Destination Destination `json:"destination"`
 
 	// Treks The treks offered at this stop, soonest first; empty if there are none.
@@ -489,7 +489,7 @@ type Traveller struct {
 type Trek struct {
 	// Description Two or three sentences for guests, plain text.
 	//
-	// Example: Leave the outpost in a suit and float at the edge of the charted routes, held by a single line. Very small groups, with a guide for every step. No experience needed.
+	// Example: Leave the station in a suit and float in front of a black hole, held by a single line. All you see is the ring of light, and all you hear is your own breath. Very small groups, with a guide for every step. No experience needed.
 	Description string    `json:"description"`
 	EndsAt      time.Time `json:"endsAt"`
 
@@ -551,9 +551,12 @@ type Voyage struct {
 	// Example: 3026.882
 	DepartsAtGsd string `json:"departsAtGsd"`
 
+	// DepartsFrom Where the guests board. Not part of the itinerary.
+	DepartsFrom Destination `json:"departsFrom"`
+
 	// Description Two or three sentences for guests, plain text.
 	//
-	// Example: Ten days to the edge of the charted routes. Step outside the last outpost on a spacewalk, look at stars few people have named, and return by way of the markets of Vega Prime.
+	// Example: Ten days to the edge of the charted routes and back. Spend a night at a research station near a black hole, see its ring of light with your own eyes, and return by way of the great bazaar of Vega Prime.
 	Description string `json:"description"`
 
 	// Id Example: 00000003-0000-7000-8000-000000000002
@@ -564,12 +567,15 @@ type Voyage struct {
 
 	// Name Marketing name.
 	//
-	// Example: Tau Ceti Frontier Expedition
+	// Example: Cygnus X-1 Expedition
 	Name      string    `json:"name"`
 	ReturnsAt time.Time `json:"returnsAt"`
 
 	// ReturnsAtGsd returnsAt as a Galactic Standard Date.
 	ReturnsAtGsd string `json:"returnsAtGsd"`
+
+	// ReturnsTo Where the voyage ends. Not part of the itinerary; often the same place as departsFrom.
+	ReturnsTo Destination `json:"returnsTo"`
 
 	// Starship A vessel that carries guests.
 	Starship Starship     `json:"starship"`

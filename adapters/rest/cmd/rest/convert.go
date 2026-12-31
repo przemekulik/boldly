@@ -16,6 +16,27 @@ import (
 	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 )
 
+// toDestination turns one destination from the engine into the REST shape; it fails as toVoyage does.
+func toDestination(d *catalogv1.Destination) (api.Destination, error) {
+	id, err := uuid.Parse(d.GetId())
+	if err != nil {
+		return api.Destination{}, fmt.Errorf("destination id %q: %w", d.GetId(), err)
+	}
+	kind := api.DestinationKind(enumWord(d.GetKind().String(), "DESTINATION_KIND_"))
+	if !kind.Valid() {
+		return api.Destination{}, fmt.Errorf("destination %s has kind %s, which the REST API doesn't know", id, d.GetKind())
+	}
+	atmosphere := api.DestinationAtmosphere(enumWord(d.GetAtmosphere().String(), "ATMOSPHERE_"))
+	if !atmosphere.Valid() {
+		return api.Destination{}, fmt.Errorf("destination %s has atmosphere %s, which the REST API doesn't know",
+			id, d.GetAtmosphere())
+	}
+	return api.Destination{
+		Id: id, Name: d.GetName(), Description: d.GetDescription(), Kind: kind,
+		Gravity: d.GetGravity(), Atmosphere: atmosphere,
+	}, nil
+}
+
 // toVoyage turns one voyage from the engine into the REST shape. It fails only if the engine sent something the
 // REST API can't show (an ID that isn't a UUID, an unknown status or kind): that is our fault, not the client's.
 func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
@@ -46,19 +67,9 @@ func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
 
 	itinerary := make([]api.PortCall, len(v.GetItinerary()))
 	for i, p := range v.GetItinerary() {
-		destinationID, err := uuid.Parse(p.GetDestination().GetId())
+		destination, err := toDestination(p.GetDestination())
 		if err != nil {
-			return api.Voyage{}, fmt.Errorf("destination id %q: %w", p.GetDestination().GetId(), err)
-		}
-		kind := api.DestinationKind(enumWord(p.GetDestination().GetKind().String(), "DESTINATION_KIND_"))
-		if !kind.Valid() {
-			return api.Voyage{}, fmt.Errorf("destination %s has kind %s, which the REST API doesn't know",
-				destinationID, p.GetDestination().GetKind())
-		}
-		atmosphere := api.DestinationAtmosphere(enumWord(p.GetDestination().GetAtmosphere().String(), "ATMOSPHERE_"))
-		if !atmosphere.Valid() {
-			return api.Voyage{}, fmt.Errorf("destination %s has atmosphere %s, which the REST API doesn't know",
-				destinationID, p.GetDestination().GetAtmosphere())
+			return api.Voyage{}, err
 		}
 		treks := make([]api.Trek, len(p.GetTreks())) // [] rather than null when there are none
 		for j, t := range p.GetTreks() {
@@ -77,16 +88,22 @@ func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
 			}
 		}
 		itinerary[i] = api.PortCall{
-			Destination: api.Destination{
-				Id: destinationID, Name: p.GetDestination().GetName(), Description: p.GetDestination().GetDescription(), Kind: kind,
-				Gravity: p.GetDestination().GetGravity(), Atmosphere: atmosphere,
-			},
+			Destination:  destination,
 			ArrivesAt:    p.GetArrivesAt().AsTime(),
 			ArrivesAtGsd: p.GetArrivesAtGsd(),
 			DepartsAt:    p.GetDepartsAt().AsTime(),
 			DepartsAtGsd: p.GetDepartsAtGsd(),
 			Treks:        treks,
 		}
+	}
+
+	departsFrom, err := toDestination(v.GetDepartsFrom())
+	if err != nil {
+		return api.Voyage{}, fmt.Errorf("where voyage %s departs from: %w", id, err)
+	}
+	returnsTo, err := toDestination(v.GetReturnsTo())
+	if err != nil {
+		return api.Voyage{}, fmt.Errorf("where voyage %s returns to: %w", id, err)
 	}
 
 	return api.Voyage{
@@ -99,8 +116,10 @@ func toVoyage(v *catalogv1.Voyage) (api.Voyage, error) {
 		},
 		DepartsAt:    v.GetDepartsAt().AsTime(),
 		DepartsAtGsd: v.GetDepartsAtGsd(),
+		DepartsFrom:  departsFrom,
 		ReturnsAt:    v.GetReturnsAt().AsTime(),
 		ReturnsAtGsd: v.GetReturnsAtGsd(),
+		ReturnsTo:    returnsTo,
 		Status:       status,
 		Itinerary:    itinerary,
 	}, nil

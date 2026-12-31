@@ -14,8 +14,9 @@ personal). It decides what is audited and what never goes into logs: see [ADR 00
 |---|---|---|---|
 | **Starship** | public | A vessel that carries guests. Has a name and a registry code (e.g. `BSV-1701`). In code: `starship`. | — |
 | **Cabin class** | public | A category of quarters on a starship (Berth, Stateroom, Flag Suite), with a guest capacity per cabin and a cabin count. | Individual cabins: we don't model cabin numbers. |
-| **Destination** | public | A place a starship can stop: a planet, moon or station. Has environment facts (gravity, atmosphere). | Port call |
+| **Destination** | public | A place a starship can stop at, depart from or return to: a planet, moon or station. Has environment facts (gravity, atmosphere). | Port call |
 | **Voyage** | public | One scheduled departure of a starship: dates, itinerary, status. The thing a guest books. | Itinerary (the route) |
+| **Departure place, return place** | public | The destinations where a voyage starts and ends, e.g. Luna Dock. Not port calls, so not in the itinerary. In code: `departs_from`, `returns_to`. | Port call |
 | **Itinerary** | public | The ordered list of port calls of a voyage. | — |
 | **Port call** | public | One stop of a voyage at a destination, with arrival and departure times. | Destination (the place) |
 | **Trek** | public | A shore excursion offered at a destination during a port call, with its own capacity. Always a common noun ("Nebula Rim trek"). | Trek type |

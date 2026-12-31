@@ -79,7 +79,7 @@ paths:
         - name: id
           in: path
           required: true
-          description: The voyage's ID; the example is the seed's Tau Ceti Frontier Expedition.
+          description: The voyage's ID; the example is the seed's Cygnus X-1 Expedition.
           schema:
             type: string
             format: uuid
@@ -121,7 +121,7 @@ paths:
         - name: id
           in: path
           required: true
-          description: The voyage's ID; the example is the seed's Tau Ceti Frontier Expedition.
+          description: The voyage's ID; the example is the seed's Cygnus X-1 Expedition.
           schema:
             type: string
             format: uuid
@@ -160,7 +160,7 @@ paths:
         - name: id
           in: path
           required: true
-          description: The voyage's ID; the example is the seed's Tau Ceti Frontier Expedition.
+          description: The voyage's ID; the example is the seed's Cygnus X-1 Expedition.
           schema:
             type: string
             format: uuid
@@ -496,7 +496,7 @@ components:
     Voyage:
       description: One scheduled departure of a starship. The thing a guest books.
       type: object
-      required: [id, name, description, starship, departsAt, departsAtGsd, returnsAt, returnsAtGsd, status, itinerary]
+      required: [id, name, description, starship, departsAt, departsAtGsd, departsFrom, returnsAt, returnsAtGsd, returnsTo, status, itinerary]
       properties:
         id:
           type: string
@@ -505,11 +505,11 @@ components:
         name:
           type: string
           description: Marketing name.
-          example: Tau Ceti Frontier Expedition
+          example: Cygnus X-1 Expedition
         description:
           type: string
           description: Two or three sentences for guests, plain text.
-          example: "Ten days to the edge of the charted routes. Step outside the last outpost on a spacewalk, look at stars few people have named, and return by way of the markets of Vega Prime."
+          example: "Ten days to the edge of the charted routes and back. Spend a night at a research station near a black hole, see its ring of light with your own eyes, and return by way of the great bazaar of Vega Prime."
         starship:
           $ref: "#/components/schemas/Starship"
         departsAt:
@@ -521,12 +521,20 @@ components:
             departsAt as a Galactic Standard Date, Boldly's in-universe date: the year plus 1000, then the
             fraction of the year that has passed, to 3 decimals.
           example: "3026.882"
+        departsFrom:
+          description: Where the guests board. Not part of the itinerary.
+          allOf:
+            - $ref: "#/components/schemas/Destination"
         returnsAt:
           type: string
           format: date-time
         returnsAtGsd:
           type: string
           description: returnsAt as a Galactic Standard Date.
+        returnsTo:
+          description: Where the voyage ends. Not part of the itinerary; often the same place as departsFrom.
+          allOf:
+            - $ref: "#/components/schemas/Destination"
         status:
           type: string
           enum: [scheduled, delayed, cancelled, completed]
@@ -614,7 +622,7 @@ components:
           - cabinClassId: "00000004-0000-7000-8000-000000000003" # Flag Suite
             cabinsLeft: 2
         treks:
-          - trekId: "00000006-0000-7000-8000-000000000003" # Outpost observatory trek
+          - trekId: "00000006-0000-7000-8000-000000000003" # Observatory trek
             placesLeft: 12
           - trekId: "00000006-0000-7000-8000-000000000002" # Frontier spacewalk
             placesLeft: 4
@@ -757,7 +765,7 @@ components:
         currency:
           $ref: "#/components/schemas/Currency"
       example:
-        voyageId: "00000003-0000-7000-8000-000000000002" # Tau Ceti Frontier Expedition
+        voyageId: "00000003-0000-7000-8000-000000000002" # Cygnus X-1 Expedition
         currency: EUR
         cabins:
           - cabinClassId: "00000004-0000-7000-8000-000000000001" # Berth
@@ -1050,7 +1058,7 @@ components:
         description:
           type: string
           description: Two or three sentences for guests, plain text.
-          example: "Leave the outpost in a suit and float at the edge of the charted routes, held by a single line. Very small groups, with a guide for every step. No experience needed."
+          example: "Leave the station in a suit and float in front of a black hole, held by a single line. All you see is the ring of light, and all you hear is your own breath. Very small groups, with a guide for every step. No experience needed."
         startsAt:
           type: string
           format: date-time
@@ -1065,7 +1073,7 @@ components:
           description: endsAt as a Galactic Standard Date.
 
     Destination:
-      description: A place a starship can stop.
+      description: A place a starship can stop at, depart from or return to.
       type: object
       required: [id, name, description, kind, gravity, atmosphere]
       properties:
@@ -1079,7 +1087,7 @@ components:
         description:
           type: string
           description: Two or three sentences for guests, plain text.
-          example: "The station where the longer voyages make their first stop. Its ring of windows is the best place to watch ships come and go, and its cafés never close."
+          example: "A city inside a sphere, alone in open space. Its streets and parks stand on rings at different angles, so you may look up and see someone else's square above you. People of four worlds meet here, and ships of every size come and go all day."
         kind:
           type: string
           enum: [planet, moon, station]

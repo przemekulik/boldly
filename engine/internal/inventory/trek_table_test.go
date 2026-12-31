@@ -9,10 +9,10 @@ import (
 	"github.com/przemekulik/boldly/engine/internal/testdb"
 )
 
-// Seed IDs of treks: two on the Tau Ceti voyage, and one of another voyage.
+// Seed IDs of treks: two on the Cygnus X-1 voyage, and one of another voyage.
 const (
 	spacewalk   = "00000006-0000-7000-8000-000000000002" // Frontier spacewalk: 4 places
-	observatory = "00000006-0000-7000-8000-000000000003" // Outpost observatory trek: 12 places
+	observatory = "00000006-0000-7000-8000-000000000003" // Observatory trek: 12 places
 	weekendTrek = "00000006-0000-7000-8000-000000000001" // Ostrani Bazaar Weekender's trek
 )
 
@@ -59,22 +59,22 @@ func TestSeedTreksFitTheirPortCallsAndAreAllFree(t *testing.T) {
 		}
 	}
 
-	// The demo story: several treks at Tau Ceti Outpost, none at Starbase Polaris.
-	var outpost, polaris int
+	// The demo story: several treks at Cygnus X-1 Station, none at Starbase Polaris.
+	var cygnus, polaris int
 	err := pool.QueryRow(t.Context(), `SELECT
-		count(*) FILTER (WHERE d.name = 'Tau Ceti Outpost'), count(*) FILTER (WHERE d.name = 'Starbase Polaris')
+		count(*) FILTER (WHERE d.name = 'Cygnus X-1 Station'), count(*) FILTER (WHERE d.name = 'Starbase Polaris')
 		FROM trek t
 		JOIN port_call p ON p.voyage_id = t.voyage_id AND p.seq = t.port_call_seq
-		JOIN destination d ON d.id = p.destination_id`).Scan(&outpost, &polaris)
+		JOIN destination d ON d.id = p.destination_id`).Scan(&cygnus, &polaris)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if outpost != 2 || polaris != 0 {
-		t.Errorf("got %d treks at Tau Ceti Outpost and %d at Starbase Polaris, want 2 and 0", outpost, polaris)
+	if cygnus != 2 || polaris != 0 {
+		t.Errorf("got %d treks at Cygnus X-1 Station and %d at Starbase Polaris, want 2 and 0", cygnus, polaris)
 	}
 }
 
-// Each case adds one trek to the Tau Ceti voyage, as the owner, because the engine may not add treks.
+// Each case adds one trek to the Cygnus X-1 voyage, as the owner, because the engine may not add treks.
 func TestAddingTrek(t *testing.T) {
 	tests := []struct {
 		name     string

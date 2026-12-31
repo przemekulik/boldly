@@ -35,8 +35,8 @@ func TestSeedGivesFourCustomersWithNamesAsWritten(t *testing.T) {
 	want := []name{
 		{"Elena", family("Marsh")},
 		{"Dask", family("Pell")},
-		{"Dravek", family("son of Okh'ar")}, // spaces and an apostrophe survive unchanged
-		{"K'Lunae", nil},
+		{"Dravek", family("of the Long Valley")}, // spaces survive unchanged
+		{"K'Lunae", nil},                         // and so does an apostrophe
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("customers (-want +got):\n%s", diff)

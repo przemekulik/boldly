@@ -13,7 +13,7 @@ import (
 	"github.com/przemekulik/boldly/engine/internal/testdb"
 )
 
-// Seed IDs used below: Elena Marsh and Dask Pell, and the Tau Ceti voyage's Berth and Flag Suite.
+// Seed IDs used below: Elena Marsh and Dask Pell, and the Cygnus X-1 voyage's Berth and Flag Suite.
 const (
 	elena     = "00000005-0000-7000-8000-000000000001"
 	dask      = "00000005-0000-7000-8000-000000000002"

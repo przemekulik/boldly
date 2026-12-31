@@ -12,7 +12,7 @@ import (
 	"github.com/przemekulik/boldly/engine/internal/testdb"
 )
 
-// Seed IDs used below: the Tau Ceti voyage, its Berth, and its Frontier spacewalk.
+// Seed IDs used below: the Cygnus X-1 voyage, its Berth, and its Frontier spacewalk.
 const (
 	tauCeti   = "00000003-0000-7000-8000-000000000002"
 	berth     = "00000004-0000-7000-8000-000000000001"

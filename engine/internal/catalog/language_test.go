@@ -90,7 +90,7 @@ func TestNamesInsideAVoyageAreTranslated(t *testing.T) {
 	}
 }
 
-// All five descriptions in a voyage follow the language: each one asked for in Polish differs from the English one.
+// All seven descriptions in a voyage follow the language: each one asked for in Polish differs from the English one.
 func TestDescriptionsAreTranslated(t *testing.T) {
 	svc, _ := newService(t, testdb.Seeded)
 	descriptions := func(acceptLanguage string) map[string]string { // what is described → its description
@@ -108,6 +108,8 @@ func TestDescriptionsAreTranslated(t *testing.T) {
 			"cabin class": v.GetStarship().GetCabinClasses()[0].GetDescription(),
 			"destination": stop.GetDestination().GetDescription(),
 			"trek":        stop.GetTreks()[0].GetDescription(),
+			"start":       v.GetDepartsFrom().GetDescription(),
+			"end":         v.GetReturnsTo().GetDescription(),
 		}
 	}
 	english, polish := descriptions("en"), descriptions("pl")

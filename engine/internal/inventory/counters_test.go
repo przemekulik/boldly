@@ -54,7 +54,7 @@ func TestSeedGivesEachVoyageItsShipsCabinClassesAllFree(t *testing.T) {
 
 // Postgres itself refuses counters that sell more cabins than exist, or go below 0, whatever the Go code does.
 func TestCountersOutOfRangeAreRefused(t *testing.T) {
-	// The Flag Suites of the Tau Ceti Frontier Expedition: capacity 2.
+	// The Flag Suites of the Cygnus X-1 Expedition: capacity 2.
 	const row = `voyage_id = '00000003-0000-7000-8000-000000000002'
 		AND cabin_class_id = '00000004-0000-7000-8000-000000000003'`
 	tests := []struct {

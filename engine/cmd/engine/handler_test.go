@@ -54,7 +54,7 @@ func TestCatalogOverHTTP(t *testing.T) {
 			wantStatus: http.StatusOK, // 200
 			want: answer{Voyages: []voyageJSON{
 				{"Ostrani Bazaar Weekender", "VOYAGE_STATUS_SCHEDULED"},
-				{"Tau Ceti Frontier Expedition", "VOYAGE_STATUS_SCHEDULED"},
+				{"Cygnus X-1 Expedition", "VOYAGE_STATUS_SCHEDULED"},
 				{"Antares Grand Tour: Kharrak Clanlands", "VOYAGE_STATUS_SCHEDULED"},
 				{"Seravi Moonrise Pilgrimage", "VOYAGE_STATUS_DELAYED"},
 			}},
@@ -123,7 +123,7 @@ func TestCatalogPagesOverHTTP(t *testing.T) {
 
 	wantNames := []string{
 		"Ostrani Bazaar Weekender",
-		"Tau Ceti Frontier Expedition",
+		"Cygnus X-1 Expedition",
 		"Antares Grand Tour: Kharrak Clanlands",
 		"Seravi Moonrise Pilgrimage",
 	}
@@ -173,7 +173,7 @@ func TestUnknownAddress(t *testing.T) {
 	}
 }
 
-// The router serves InventoryService too: the Tau Ceti Frontier Expedition's ship has 3 cabin classes.
+// The router serves InventoryService too: the Cygnus X-1 Expedition's ship has 3 cabin classes.
 func TestInventoryOverHTTP(t *testing.T) {
 	server := httptest.NewServer(newHandler(testdb.New(t, testdb.Seeded), 15*time.Minute, discard))
 	defer server.Close()

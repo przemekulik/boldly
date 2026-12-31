@@ -15,7 +15,7 @@ import (
 	inventoryv1 "github.com/przemekulik/boldly/gen/go/boldly/inventory/v1"
 )
 
-// The Tau Ceti Frontier Expedition, on Endeavour (Berth 30, Stateroom 16, Flag Suite 2).
+// The Cygnus X-1 Expedition, on Endeavour (Berth 30, Stateroom 16, Flag Suite 2).
 const tauCeti = "00000003-0000-7000-8000-000000000002"
 
 func TestGetVoyageAvailability(t *testing.T) {

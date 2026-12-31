@@ -16,6 +16,12 @@ FROM voyage v
 JOIN starship s ON s.id = v.starship_id
 WHERE v.id = sqlc.arg(id);
 
+-- name: ListDestinations :many
+-- Several destinations in one round trip: where voyages start and end.
+SELECT *
+FROM destination
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
 -- name: ListPortCalls :many
 -- Port calls for many voyages in one round trip (avoids one query per voyage).
 SELECT pc.voyage_id, pc.seq, pc.arrives_at, pc.departs_at, sqlc.embed(d)

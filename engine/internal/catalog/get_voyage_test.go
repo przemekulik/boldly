@@ -20,17 +20,22 @@ func TestGetVoyage(t *testing.T) {
 	departs, departsGSD := ts(day(t, 45, "09:00"))
 	returns, returnsGSD := ts(day(t, 50, "18:00"))
 	arr1, arr1GSD := ts(day(t, 46, "08:00"))
-	dep1, dep1GSD := ts(day(t, 46, "18:00"))
+	dep1, dep1GSD := ts(day(t, 46, "23:00"))
 	arr2, arr2GSD := ts(day(t, 48, "08:00"))
 	dep2, dep2GSD := ts(day(t, 48, "20:00"))
 	clanlandsStart, clanlandsStartGSD := ts(day(t, 46, "09:00"))
 	clanlandsEnd, clanlandsEndGSD := ts(day(t, 46, "17:00"))
 	monasteryStart, monasteryStartGSD := ts(day(t, 48, "09:00"))
 	monasteryEnd, monasteryEndGSD := ts(day(t, 48, "13:00"))
+	lunaDock := &catalogv1.Destination{
+		Id: "00000002-0000-7000-8000-000000000006", Name: "Luna Dock", Kind: catalogv1.DestinationKind_DESTINATION_KIND_STATION,
+		Gravity: 0.17, Atmosphere: catalogv1.Atmosphere_ATMOSPHERE_OXYGEN,
+		Description: "Every voyage starts and ends here, on Earth's Moon. Shuttles from Earth arrive all day. From the great window in the departure hall you see the whole Earth, and in one sixth of its gravity even your luggage feels light.",
+	}
 	seravi := &catalogv1.Voyage{
 		Id:          "00000003-0000-7000-8000-000000000004",
 		Name:        "Seravi Moonrise Pilgrimage",
-		Description: "A quiet voyage in five days. Watch the moon Ishara rise over Antares IV, the hour when the Seravi begin to sing, then travel on to the monasteries where the songs come from.",
+		Description: "A quiet voyage in five days. From Antares IV, watch the moon Ishara rise and tiny lights appear on it, one by one. Then travel to the moon itself, where the Seravi speak with light.",
 		Starship: &catalogv1.Starship{
 			Id: "00000001-0000-7000-8000-000000000003", Name: "Intrepid", Registry: "BSV-7465",
 			Description: "Small, quick and friendly. Intrepid sails our short voyages, and by the second day the crew knows every guest by name.",
@@ -42,15 +47,15 @@ func TestGetVoyage(t *testing.T) {
 					Description: "A small cabin for two with a real door, a real bed and a window. On a ship this size, that is luxury."},
 			},
 		},
-		DepartsAt: departs, DepartsAtGsd: departsGSD,
-		ReturnsAt: returns, ReturnsAtGsd: returnsGSD,
+		DepartsAt: departs, DepartsAtGsd: departsGSD, DepartsFrom: lunaDock,
+		ReturnsAt: returns, ReturnsAtGsd: returnsGSD, ReturnsTo: lunaDock,
 		Status: catalogv1.VoyageStatus_VOYAGE_STATUS_DELAYED,
 		Itinerary: []*catalogv1.PortCall{
 			{
 				Destination: &catalogv1.Destination{
 					Id: "00000002-0000-7000-8000-000000000003", Name: "Antares IV", Kind: catalogv1.DestinationKind_DESTINATION_KIND_PLANET,
 					Gravity: 1.4, Atmosphere: catalogv1.Atmosphere_ATMOSPHERE_DENSE_OXYGEN,
-					Description: "The home of the Kharrak: deep green valleys, one for each clan. The air is dense and you will feel heavier here, so walk slowly. Your hosts will feed you before they ask your name.",
+					Description: "The home of the Kharrak: long green valleys in the mist under a large red sun, one for each clan, with an old stone hall at its heart. The air is dense and you will feel heavier, so walk slowly. Your hosts will feed you before they ask your name.",
 				},
 				ArrivesAt: arr1, ArrivesAtGsd: arr1GSD, DepartsAt: dep1, DepartsAtGsd: dep1GSD,
 				Treks: []*catalogv1.Trek{{
@@ -63,12 +68,12 @@ func TestGetVoyage(t *testing.T) {
 				Destination: &catalogv1.Destination{
 					Id: "00000002-0000-7000-8000-000000000004", Name: "Ishara", Kind: catalogv1.DestinationKind_DESTINATION_KIND_MOON,
 					Gravity: 0.3, Atmosphere: catalogv1.Atmosphere_ATMOSPHERE_THIN_OXYGEN,
-					Description: "The small moon of Antares IV, where the Seravi built their monasteries. Weak gravity makes every step long and slow, and the thin air carries almost no sound.",
+					Description: "The small moon of Antares IV. Weak gravity makes every step long and slow, and the thin air carries almost no sound, so the Seravi speak with light, from tower to tower. When the green planet rises, all their monasteries light up.",
 				},
 				ArrivesAt: arr2, ArrivesAtGsd: arr2GSD, DepartsAt: dep2, DepartsAtGsd: dep2GSD,
 				Treks: []*catalogv1.Trek{{
 					Id: "00000006-0000-7000-8000-000000000009", Name: "Seravi monastery trek",
-					Description: "A morning in a Seravi monastery, spent in silence. The monks show you their hand-drawn star charts without a word, and most guests find they don't miss talking.",
+					Description: "A morning in a Seravi monastery, spent in silence. The monks show you their hand-drawn star charts without a word. When Antares IV rises, the towers light up one after another, and you light a lamp of your own.",
 					StartsAt:    monasteryStart, StartsAtGsd: monasteryStartGSD, EndsAt: monasteryEnd, EndsAtGsd: monasteryEndGSD,
 				}},
 			},
@@ -106,7 +111,7 @@ func TestGetVoyage(t *testing.T) {
 	}
 }
 
-// Each stop shows its own treks: none at Starbase Polaris, two at Tau Ceti Outpost with the sooner one first.
+// Each stop shows its own treks: none at Starbase Polaris, two at Cygnus X-1 Station with the sooner one first.
 func TestGetVoyageListsTreksPerPortCall(t *testing.T) {
 	svc, _ := newService(t, testdb.Seeded)
 	res, err := svc.GetVoyage(t.Context(),
@@ -123,9 +128,9 @@ func TestGetVoyageListsTreksPerPortCall(t *testing.T) {
 		got[p.GetDestination().GetName()] = names
 	}
 	want := map[string][]string{
-		"Starbase Polaris": {},
-		"Tau Ceti Outpost": {"Outpost observatory trek", "Frontier spacewalk"},
-		"Vega Prime":       {"Ostrani bazaar trek"},
+		"Starbase Polaris":   {},
+		"Cygnus X-1 Station": {"Observatory trek", "Frontier spacewalk"},
+		"Vega Prime":         {"Ostrani bazaar trek"},
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("treks (-want +got):\n%s", diff)
@@ -140,9 +145,13 @@ func TestVoyageWithoutPortCalls(t *testing.T) {
 	_, err := pool.Exec(ctx, `
 		INSERT INTO starship (id, name, registry, description)
 		VALUES ('00000001-0000-7000-8000-0000000000aa', 'Test Ship', 'BSV-0001', '{"en": "For tests"}');
-		INSERT INTO voyage (id, name, description, starship_id, departs_at, returns_at)
+		INSERT INTO destination (id, name, kind, gravity, atmosphere, description)
+		VALUES ('00000002-0000-7000-8000-0000000000aa', 'Test Start', 'station', 1, 'oxygen', '{"en": "For tests"}'),
+			('00000002-0000-7000-8000-0000000000bb', 'Test End', 'station', 1, 'oxygen', '{"en": "For tests"}');
+		INSERT INTO voyage (id, name, description, starship_id, departs_at, returns_at, departs_from_id, returns_to_id)
 		VALUES ('00000003-0000-7000-8000-0000000000aa', '{"en": "Nonstop"}', '{"en": "For tests"}',
-			'00000001-0000-7000-8000-0000000000aa', now(), now() + interval '1 day');`)
+			'00000001-0000-7000-8000-0000000000aa', now(), now() + interval '1 day',
+			'00000002-0000-7000-8000-0000000000aa', '00000002-0000-7000-8000-0000000000bb');`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,6 +163,10 @@ func TestVoyageWithoutPortCalls(t *testing.T) {
 	v := res.Msg.GetVoyage()
 	if len(v.GetItinerary()) != 0 {
 		t.Errorf("got %d port calls, want none", len(v.GetItinerary()))
+	}
+	// It may end somewhere else than it starts; every voyage of the seed ends where it starts.
+	if from, to := v.GetDepartsFrom().GetName(), v.GetReturnsTo().GetName(); from != "Test Start" || to != "Test End" {
+		t.Errorf("got a voyage from %q to %q, want from Test Start to Test End", from, to)
 	}
 	// Status was left to the column default ('scheduled').
 	if v.GetStatus() != catalogv1.VoyageStatus_VOYAGE_STATUS_SCHEDULED {

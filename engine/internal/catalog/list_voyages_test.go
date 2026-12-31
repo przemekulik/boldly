@@ -33,7 +33,7 @@ func TestListVoyages(t *testing.T) {
 	}
 	wantIDs := []string{
 		"00000003-0000-7000-8000-000000000001", // Ostrani Bazaar Weekender, day 3
-		"00000003-0000-7000-8000-000000000002", // Tau Ceti Frontier Expedition, day 14
+		"00000003-0000-7000-8000-000000000002", // Cygnus X-1 Expedition, day 14
 		"00000003-0000-7000-8000-000000000003", // Antares Grand Tour, day 30
 		"00000003-0000-7000-8000-000000000004", // Seravi Moonrise Pilgrimage, day 45
 	}
@@ -102,9 +102,12 @@ func TestListVoyagesMaxPageSize(t *testing.T) {
 	_, err := pool.Exec(ctx, `
 		INSERT INTO starship (id, name, registry, description)
 		VALUES ('00000001-0000-7000-8000-0000000000aa', 'Test Ship', 'BSV-0001', '{"en": "For tests"}');
-		INSERT INTO voyage (name, description, starship_id, departs_at, returns_at)
+		INSERT INTO destination (id, name, kind, gravity, atmosphere, description)
+		VALUES ('00000002-0000-7000-8000-0000000000aa', 'Test Dock', 'station', 1, 'oxygen', '{"en": "For tests"}');
+		INSERT INTO voyage (name, description, starship_id, departs_at, returns_at, departs_from_id, returns_to_id)
 		SELECT jsonb_build_object('en', 'Voyage ' || n), '{"en": "For tests"}',
-			'00000001-0000-7000-8000-0000000000aa', now() + n * interval '1 day', now() + n * interval '1 day' + interval '1 hour'
+			'00000001-0000-7000-8000-0000000000aa', now() + n * interval '1 day', now() + n * interval '1 day' + interval '1 hour',
+			'00000002-0000-7000-8000-0000000000aa', '00000002-0000-7000-8000-0000000000aa'
 		FROM generate_series(1, 101) AS n;`)
 	if err != nil {
 		t.Fatal(err)

@@ -19,7 +19,7 @@ import (
 	"github.com/przemekulik/boldly/internal/caller"
 )
 
-// The seed's Tau Ceti voyage with 2 Berths, 1 Flag Suite and 2 places on the Frontier spacewalk, as in openapi.yaml's
+// The seed's Cygnus X-1 voyage with 2 Berths, 1 Flag Suite and 2 places on the Frontier spacewalk, as in openapi.yaml's
 // example.
 const holdBody = `{"voyageId":"00000003-0000-7000-8000-000000000002","currency":"EUR","cabins":[` +
 	`{"cabinClassId":"00000004-0000-7000-8000-000000000001","cabins":2},` +

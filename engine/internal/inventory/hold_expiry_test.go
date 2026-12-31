@@ -34,7 +34,7 @@ func waitUntilBlocked(t *testing.T, pool *pgxpool.Pool) {
 	})
 }
 
-// setHeldSuites sets the Tau Ceti voyage's counter of held Flag Suites, to break it and to repair it.
+// setHeldSuites sets the Cygnus X-1 voyage's counter of held Flag Suites, to break it and to repair it.
 func setHeldSuites(t *testing.T, pool *pgxpool.Pool, held int) {
 	t.Helper()
 	_, err := pool.Exec(t.Context(),
